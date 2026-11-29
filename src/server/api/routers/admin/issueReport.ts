@@ -67,16 +67,16 @@ export const issueReportRouter = createTRPCRouter({
 		.input(issueReportSubmissionSchema)
 		.mutation(async ({ ctx, input }) => {
 			const { user } = ctx.session;
-			if (user.isImpersonating) {
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "Stop viewing as another user before sending a report.",
-				});
-			}
+			// While viewing as another user, the report belongs to the real signed-in user.
+			const reporterId = user.isImpersonating ? user.impersonatorId : user.id;
+			const reporterEmail = user.isImpersonating
+				? user.impersonatorEmail
+				: user.email;
+			if (!reporterId) throw new TRPCError({ code: "UNAUTHORIZED" });
 
 			const { recipients } = await loadRecipients(ctx.db);
 			const allowedEmails = new Set(recipients.map((r) => r.email));
-			const ownEmail = user.email?.toLowerCase();
+			const ownEmail = reporterEmail?.toLowerCase();
 			const ccEmails = input.ccEmails.filter(
 				(email) => allowedEmails.has(email) && email !== ownEmail,
 			);
@@ -84,10 +84,12 @@ export const issueReportRouter = createTRPCRouter({
 			// The background worker creates the Jira ticket and sends the email.
 			await ctx.db.transaction(async (tx) => {
 				const [{ insertId }] = await tx.insert(issueReports).values({
-					reporterUserId: user.id,
+					reporterUserId: reporterId,
 					type: input.type,
 					subject: input.subject,
-					body: input.body,
+					body: user.isImpersonating
+						? `${input.body}\n\n(Sent while viewing as ${user.name ?? user.email ?? user.id}.)`
+						: input.body,
 					priority: input.priority,
 					pageUrl: input.pageUrl,
 					userAgent: input.userAgent,
