@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
+import z from "zod";
 import { env } from "~/env";
 import type { PermissionsObject } from "~/lib/types";
 import { hasPermission } from "~/lib/utils";
@@ -64,53 +65,55 @@ export const pyConfigRouter = createTRPCRouter({
 		return result.success ? result.data.config.name : "";
 	}),
 
-	getPearsonVerificationEmail: protectedProcedure.mutation(async ({ ctx }) => {
-		const canView = await canViewBuiltInLogin(
-			ctx.db,
-			ctx.session.user,
-			"qglobal",
-		);
-		if (!canView) {
-			throw new TRPCError({
-				code: "UNAUTHORIZED",
-				message: "You don't have permission to view this login",
-			});
-		}
+	getVerificationEmail: protectedProcedure
+		.input(z.object({ key: z.enum(["qglobal", "mhs"]) }))
+		.mutation(async ({ ctx, input }) => {
+			const canView = await canViewBuiltInLogin(
+				ctx.db,
+				ctx.session.user,
+				input.key,
+			);
+			if (!canView) {
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "You don't have permission to view this login",
+				});
+			}
 
-		const cookieHeader = ctx.headers.get("cookie") ?? "";
+			const cookieHeader = ctx.headers.get("cookie") ?? "";
 
-		const response = await fetch(
-			`${env.PY_API}/gmail/pearson-verification-code`,
-			{
-				headers: { Cookie: cookieHeader },
-			},
-		);
+			const response = await fetch(
+				`${env.PY_API}/gmail/verification-code/${input.key}`,
+				{
+					headers: { Cookie: cookieHeader },
+				},
+			);
 
-		if (response.status === 404) {
-			throw new TRPCError({
-				code: "NOT_FOUND",
-				message: "No Pearson verification code email found.",
-			});
-		}
-		if (!response.ok) {
-			throw new TRPCError({
-				code: "INTERNAL_SERVER_ERROR",
-				message: "Failed to fetch verification code email.",
-			});
-		}
+			if (response.status === 404) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "No verification code email found.",
+				});
+			}
+			if (!response.ok) {
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Failed to fetch verification code email.",
+				});
+			}
 
-		return (await response.json()) as {
-			id: string;
-			thread_id: string | null;
-			subject: string | null;
-			from: string | null;
-			to: string | null;
-			date: string | null;
-			snippet: string | null;
-			body_text: string | null;
-			body_html: string | null;
-		};
-	}),
+			return (await response.json()) as {
+				id: string;
+				thread_id: string | null;
+				subject: string | null;
+				from: string | null;
+				to: string | null;
+				date: string | null;
+				snippet: string | null;
+				body_text: string | null;
+				body_html: string | null;
+			};
+		}),
 
 	update: protectedProcedure
 		.input(pythonConfigSchema)

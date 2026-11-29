@@ -946,8 +946,14 @@ def preview_dds_request(
     return Response(content=pdf_bytes, media_type="application/pdf")
 
 
-def _can_view_qglobal_login(current_user: dict) -> bool:
-    """Whether the user may see the QGlobal login: a global login permission, or
+VERIFICATION_EMAIL_QUERIES = {
+    "qglobal": 'to:ratingscales@driftwoodeval.com subject:"Pearson Verification Code Requested"',
+    "mhs": 'from:customerservice@mhs.com subject:"is your code"',
+}
+
+
+def _can_view_builtin_login(current_user: dict, key: str) -> bool:
+    """Whether the user may see a built-in login: a global login permission, or
     a permission on the login itself."""
     permissions = current_user["permissions"]
     if has_permission(permissions, "settings:qsuite:services") or has_permission(
@@ -960,7 +966,7 @@ def _can_view_qglobal_login(current_user: dict) -> bool:
         with conn.cursor() as cursor:
             cursor.execute(
                 f"SELECT id FROM {TABLE_LOGIN} WHERE builtInKey = %s",
-                ("qglobal",),
+                (key,),
             )
             row = cursor.fetchone()
     finally:
@@ -971,15 +977,17 @@ def _can_view_qglobal_login(current_user: dict) -> bool:
     return login_permissions_allow_view(permissions, row["id"])
 
 
-@app.get("/gmail/pearson-verification-code")
-def get_pearson_verification_code(current_user: dict = Depends(get_current_user)):
-    if not _can_view_qglobal_login(current_user):
+@app.get("/gmail/verification-code/{key}")
+def get_verification_code_email(
+    key: str, current_user: dict = Depends(get_current_user)
+):
+    query = VERIFICATION_EMAIL_QUERIES.get(key)
+    if query is None:
+        raise HTTPException(status_code=404, detail="Unknown login")
+    if not _can_view_builtin_login(current_user, key):
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    messages = list_gmail_messages(
-        query='to:ratingscales@driftwoodeval.com subject:"Pearson Verification Code Requested"',
-        max_results=1,
-    )
+    messages = list_gmail_messages(query=query, max_results=1)
     if not messages:
         raise HTTPException(status_code=404, detail="No matching email found")
 

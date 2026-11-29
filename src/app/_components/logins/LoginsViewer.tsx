@@ -87,16 +87,16 @@ function CredentialField({
 	);
 }
 
-function PearsonVerificationCode() {
+function VerificationCode({ loginKey }: { loginKey: "qglobal" | "mhs" }) {
 	const { enabled } = useRedaction();
 	const { mutate, data, isPending } =
-		api.pyConfig.getPearsonVerificationEmail.useMutation({
+		api.pyConfig.getVerificationEmail.useMutation({
 			onError: (error) => toast.error(error.message),
 		});
 
 	const emailText = data?.body_text ?? data?.snippet;
 	const code = emailText
-		? (/verification code is:?\s*(\d+)/i.exec(emailText)?.[1] ??
+		? (/verification code(?: is)?:?\s*(\d+)/i.exec(emailText)?.[1] ??
 			/\b\d{6}\b/.exec(emailText)?.[0])
 		: undefined;
 
@@ -110,7 +110,7 @@ function PearsonVerificationCode() {
 		<div className="space-y-2 border-t pt-2">
 			<Button
 				disabled={isPending}
-				onClick={() => mutate()}
+				onClick={() => mutate({ key: loginKey })}
 				size="sm"
 				type="button"
 				variant="outline"
@@ -231,7 +231,9 @@ function LoginCard({
 						value={field.value}
 					/>
 				))}
-				{login.builtInKey === "qglobal" && <PearsonVerificationCode />}
+				{(login.builtInKey === "qglobal" || login.builtInKey === "mhs") && (
+					<VerificationCode loginKey={login.builtInKey} />
+				)}
 			</CardContent>
 		</Card>
 	);

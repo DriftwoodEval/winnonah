@@ -330,7 +330,7 @@ export const FIXTURES: Fixtures = {
 	"logins.history": loginHistory,
 	"faxCategorization.list": faxList,
 	"faxCategorization.getPendingCount": faxPendingCount,
-	"pyConfig.getPearsonVerificationEmail": {
+	"pyConfig.getVerificationEmail": {
 		id: "msg-1",
 		thread_id: null,
 		subject: "Your Pearson verification code",

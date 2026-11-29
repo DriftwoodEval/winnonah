@@ -28,7 +28,7 @@ export const BUILT_IN_LOGINS = [
 		name: "MHS",
 		url: "https://assessments.mhs.com",
 		notes:
-			"MHS Online Assessment Center. Used to send and check questionnaires that are delivered through MHS.",
+			"MHS Online Assessment Center. Used to send and check questionnaires that are delivered through MHS. MHS may ask for a verification code at sign-in: use Fetch token email to get it.",
 		fields: [
 			{ name: "username", label: "User", secret: false },
 			{ name: "password", label: "Password", secret: true },
