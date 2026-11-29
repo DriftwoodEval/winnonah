@@ -173,6 +173,20 @@ export const CACHE_KEY_PUNCHLIST = "google:sheets:punchlist";
 // small regardless of how large the sheet grows.
 const MAX_IN_CLAUSE_SIZE = 500;
 
+// The sheet's header carries a suffix (e.g. "PA Expiration (Aetna, ...)"),
+// so the column is matched by prefix and exposed under the plain name.
+const PA_EXPIRATION_HEADER = "PA Expiration";
+
+const normalizePunchHeader = (header: unknown): string =>
+	String(header ?? "").startsWith(PA_EXPIRATION_HEADER)
+		? PA_EXPIRATION_HEADER
+		: String(header ?? "");
+
+const findPaExpirationIndex = (headers: unknown[]): number =>
+	headers.findIndex(
+		(header) => normalizePunchHeader(header) === PA_EXPIRATION_HEADER,
+	);
+
 export const getPunchData = async (session: Session) => {
 	const { PUNCHLIST_ID, PUNCHLIST_RANGE } = env;
 	const sheetsApi = getSheetsClient(session);
@@ -244,7 +258,7 @@ export const getPunchData = async (session: Session) => {
 			punchClient["Client Name"] = name;
 
 			headers.slice(1).forEach((header, index) => {
-				const key = header as keyof PUNCH_SCHEMA;
+				const key = normalizePunchHeader(header) as keyof PUNCH_SCHEMA;
 				if (key) {
 					punchClient[key] = sheetValueToString(
 						key,
@@ -481,7 +495,7 @@ export const updatePunchData = async (
 	const languageIndex = headers.indexOf("Language");
 	const protocolsScannedIndex = headers.indexOf("Protocols scanned?");
 	const paAssignedToIndex = headers.indexOf("PA Assigned to");
-	const paExpirationIndex = headers.indexOf("PA Expiration");
+	const paExpirationIndex = findPaExpirationIndex(headers);
 	const evalQsNeededIndex = headers.indexOf("EVAL Qs Needed");
 
 	const updateRequests: sheets_v4.Schema$ValueRange[] = [];
@@ -1217,7 +1231,7 @@ export const pushToPunch = async (
 	const languageIndex = headers.indexOf("Language");
 	const primaryPayerIndex = headers.indexOf("Primary Payer");
 	const secondaryPayerIndex = headers.indexOf("Secondary Payer");
-	const paExpirationIndex = headers.indexOf("PA Expiration");
+	const paExpirationIndex = findPaExpirationIndex(headers);
 	const locationIndex = headers.indexOf("Location");
 	const daQsNeededIndex = headers.indexOf("DA Qs Needed");
 	const evalQsNeededIndex = headers.indexOf("EVAL Qs Needed");
