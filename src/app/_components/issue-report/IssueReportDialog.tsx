@@ -206,9 +206,9 @@ export function IssueReportDialog({
 
 					{needsScreenshot && (
 						<p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
-							A bug report needs at least one image. Use "Add another
-							screenshot" to capture a page, "Upload image" or paste (Ctrl+V) to
-							add your own, or switch to Feature request.
+							A bug report needs at least one image. Use "Add screenshot" to
+							capture a page, "Upload image" or paste (Ctrl+V) to add your own,
+							or switch to Feature request.
 						</p>
 					)}
 
@@ -251,7 +251,9 @@ export function IssueReportDialog({
 							variant="outline"
 						>
 							<ImagePlus />
-							Add another screenshot
+							{images.length === 0
+								? "Add screenshot"
+								: "Add another screenshot"}
 						</Button>
 						<Button
 							disabled={images.length >= MAX_ISSUE_REPORT_SCREENSHOTS}

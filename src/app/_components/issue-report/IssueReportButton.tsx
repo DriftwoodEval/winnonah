@@ -13,6 +13,8 @@ import type { DraftImage, Shape } from "./ScreenshotEditor";
 
 // Screenshots are scaled down to this width so the email stays small.
 const MAX_SCREENSHOT_WIDTH = 1600;
+// Time for the dialog's close animation to finish before capturing the page.
+const DIALOG_CLOSE_MS = 300;
 
 /**
  * Takes a real screenshot of the current tab with the browser's screen capture,
@@ -163,7 +165,7 @@ export function IssueReportButton() {
 		} else {
 			toast.warning("Could not capture a screenshot", {
 				description:
-					"Bug reports need a screenshot. Try again and allow sharing this tab, or add an image file instead.",
+					"Try again and allow sharing this tab, or add an image file instead.",
 			});
 		}
 		setOpen(true);
@@ -182,12 +184,11 @@ export function IssueReportButton() {
 		setOpen(true);
 	};
 
+	// Closes the dialog so it stays out of the shot, captures the page behind it,
+	// then reopens. Navigating first lets the user capture a different page.
 	const addAnother = () => {
 		setOpen(false);
-		toast.info("Go to another page, then add its screenshot", {
-			description:
-				"Use the bug icon or the Add screenshot button at the bottom of the page.",
-		});
+		setTimeout(() => void captureScreenshot(), DIALOG_CLOSE_MS);
 	};
 
 	// Uploaded files join the draft like captured screenshots, so they can be
