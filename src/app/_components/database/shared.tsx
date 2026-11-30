@@ -7,7 +7,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { TableHead } from "@ui/table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
@@ -178,6 +178,7 @@ export function useSavedView<T extends object>(
 		refetchOnWindowFocus: false,
 		staleTime: Number.POSITIVE_INFINITY,
 	});
+	const utils = api.useUtils();
 	const save = api.users.setDatabaseView.useMutation();
 	const [restored, setRestored] = useState(false);
 
@@ -193,12 +194,37 @@ export function useSavedView<T extends object>(
 	}, [data, restored, table, restore, enabled]);
 
 	const key = JSON.stringify(snapshot);
+	// The view not yet sent to the server. Flushed on unmount so leaving the tab
+	// within the pause doesn't lose it.
+	const pending = useRef<string | null>(null);
+	const saveRef = useRef(save.mutate);
+	saveRef.current = save.mutate;
+
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `key` is the serialized snapshot
 	useEffect(() => {
 		if (!restored) return;
-		const timer = setTimeout(() => save.mutate({ table, view: key }), 500);
+		// The query never refetches, so keep its cache current: remounting the tab
+		// restores from the cache and must see the latest view, not the first load.
+		utils.users.getDatabaseViews.setData(undefined, (prev) => ({
+			...prev,
+			[table]: key,
+		}));
+		pending.current = key;
+		const timer = setTimeout(() => {
+			saveRef.current({ table, view: key });
+			pending.current = null;
+		}, 500);
 		return () => clearTimeout(timer);
 	}, [key, restored, table]);
+
+	useEffect(
+		() => () => {
+			if (pending.current !== null) {
+				saveRef.current({ table, view: pending.current });
+			}
+		},
+		[table],
+	);
 }
 
 /** Fixed column widths (percentages summing to 100) so a virtualized table's
@@ -216,4 +242,39 @@ export function FixedCols({ widths }: { widths: number[] }) {
 			))}
 		</colgroup>
 	);
+}
+
+/**
+ * A string kept in sessionStorage, so it survives switching tabs or pages but
+ * not closing the browser tab. Reads after mount to avoid a hydration mismatch.
+ */
+export function useSessionString(key: string, initial: string) {
+	const [value, setValue] = useState(initial);
+	const [loaded, setLoaded] = useState(false);
+
+	useEffect(() => {
+		try {
+			const saved = sessionStorage.getItem(key);
+			if (saved !== null) setValue(saved);
+		} catch {
+			// Storage can be blocked; the value then lasts until the page unmounts.
+		}
+		setLoaded(true);
+	}, [key]);
+
+	const set = useCallback(
+		(next: string) => {
+			setValue(next);
+			try {
+				sessionStorage.setItem(key, next);
+			} catch {
+				// See above.
+			}
+		},
+		[key],
+	);
+
+	// `loaded` is false until the saved value has been read, so a caller can hold
+	// back anything that depends on it instead of flashing the initial value.
+	return [value, set, loaded] as const;
 }

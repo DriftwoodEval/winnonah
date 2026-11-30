@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AppointmentsDataView } from "./AppointmentsDataView";
 import { ExternalRecordsDataView } from "./ExternalRecordsDataView";
 import { QuestionnaireDataView } from "./QuestionnaireDataView";
+import { useSessionString } from "./shared";
 
 const TABLES = [
 	{
@@ -36,8 +37,19 @@ export function DatabasePage() {
 	const searchParams = useSearchParams();
 
 	const rawTable = searchParams.get("table");
-	const tableId: TableId = isTableId(rawTable) ? rawTable : TABLES[0].id;
+
+	// A visit without ?table= shows the tab last used in this browser session.
+	const [lastTable, setLastTable, lastTableLoaded] = useSessionString(
+		"database-last-table",
+		TABLES[0].id,
+	);
+	const fallbackTable: TableId = isTableId(lastTable)
+		? lastTable
+		: TABLES[0].id;
+	const tableId: TableId = isTableId(rawTable) ? rawTable : fallbackTable;
 	const table = TABLES.find((t) => t.id === tableId) ?? TABLES[0];
+	// Wait for the saved tab to be read so the default tab never flashes.
+	const ready = rawTable !== null || lastTableLoaded;
 
 	return (
 		<div className="container mx-auto flex flex-col gap-4 p-4">
@@ -47,9 +59,10 @@ export function DatabasePage() {
 					<p className="text-sm text-muted-foreground">{table.description}</p>
 				</div>
 				<Tabs
-					onValueChange={(value) =>
-						router.replace(`${pathname}?table=${value}`)
-					}
+					onValueChange={(value) => {
+						setLastTable(value);
+						router.replace(`${pathname}?table=${value}`);
+					}}
 					value={tableId}
 				>
 					<TabsList>
@@ -62,9 +75,9 @@ export function DatabasePage() {
 				</Tabs>
 			</div>
 
-			{tableId === "questionnaires" && <QuestionnaireDataView />}
-			{tableId === "external-records" && <ExternalRecordsDataView />}
-			{tableId === "appointments" && <AppointmentsDataView />}
+			{ready && tableId === "questionnaires" && <QuestionnaireDataView />}
+			{ready && tableId === "external-records" && <ExternalRecordsDataView />}
+			{ready && tableId === "appointments" && <AppointmentsDataView />}
 		</div>
 	);
 }

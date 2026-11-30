@@ -42,6 +42,7 @@ import {
 	type SortDir,
 	SpacerRow,
 	useSavedView,
+	useSessionString,
 	useVirtualRows,
 	VIRTUAL_TABLE_HEADER,
 	VIRTUAL_TABLE_HEIGHT,
@@ -361,7 +362,10 @@ export function AppointmentsDataView() {
 	}, [linkParams]);
 	const [sort, setSort] = useState<SortKey>("date");
 	const [sortDir, setSortDir] = useState<SortDir>("desc");
-	const [clientSearch, setClientSearch] = useState("");
+	const [clientSearch, setClientSearch] = useSessionString(
+		"database-appointments-search",
+		"",
+	);
 
 	useSavedView(
 		"appointments",
