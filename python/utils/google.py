@@ -160,11 +160,18 @@ def get_gmail_service():
     return build_google_service("gmail", "v1", creds)
 
 
-@lru_cache(maxsize=1)
+_calendar_local = threading.local()
+
+
 def get_calendar_service():
-    """Get the Google Calendar service, reusing the same instance across calls."""
-    creds = google_authenticate()
-    return build_google_service("calendar", "v3", creds)
+    """Get the Google Calendar service, reusing one instance per thread. The
+    underlying httplib2 connection is not thread-safe, and the API serves
+    requests from a threadpool, so threads must not share a service."""
+    if not hasattr(_calendar_local, "service"):
+        _calendar_local.service = build_google_service(
+            "calendar", "v3", google_authenticate()
+        )
+    return _calendar_local.service
 
 
 def get_punchlist_rows(column_names: list[str]) -> dict[str, dict[str, str]]:
