@@ -2,10 +2,10 @@
 
 import { Tabs, TabsList, TabsTrigger } from "@ui/tabs";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSessionString } from "~/hooks/use-session-string";
 import { AppointmentsDataView } from "./AppointmentsDataView";
 import { ExternalRecordsDataView } from "./ExternalRecordsDataView";
 import { QuestionnaireDataView } from "./QuestionnaireDataView";
-import { useSessionString } from "./shared";
 
 const TABLES = [
 	{

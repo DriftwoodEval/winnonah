@@ -20,6 +20,7 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import { useSessionString } from "~/hooks/use-session-string";
 import {
 	fuzzyNameRowMatches,
 	nameSearchWords,
@@ -42,7 +43,6 @@ import {
 	type SortDir,
 	SpacerRow,
 	useSavedView,
-	useSessionString,
 	useVirtualRows,
 	VIRTUAL_TABLE_HEADER,
 	VIRTUAL_TABLE_HEIGHT,
