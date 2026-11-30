@@ -24,6 +24,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { usePersistedScroll } from "~/hooks/use-persisted-scroll";
+import { usePersistedWindowScroll } from "~/hooks/use-persisted-window-scroll";
 import { useSessionState } from "~/hooks/use-session-state";
 import { getHexFromColor, isClientColor } from "~/lib/colors";
 import {
@@ -641,47 +642,7 @@ export function Dashboard() {
 		"dashboard-open-items",
 		[],
 	);
-	const [isRestoring, setIsRestoring] = useState(true);
-
-	useEffect(() => {
-		const handleScroll = () => {
-			// Only save if we are not currently in the restoration phase
-			if (!isRestoring) {
-				sessionStorage.setItem("dashboard-scroll-y", window.scrollY.toString());
-			}
-		};
-
-		window.addEventListener("scroll", handleScroll);
-		return () => window.removeEventListener("scroll", handleScroll);
-	}, [isRestoring]);
-
-	useEffect(() => {
-		if (!isLoading && isRestoring) {
-			const savedScroll = sessionStorage.getItem("dashboard-scroll-y");
-			if (savedScroll) {
-				const targetScroll = parseInt(savedScroll, 10);
-
-				// Attempt to scroll multiple times as layout settles
-				const scrollAttempts = [0, 100, 300, 600, 1000];
-				const timeoutIds = scrollAttempts.map((delay, index) =>
-					setTimeout(() => {
-						window.scrollTo(0, targetScroll);
-						// On the last attempt, mark restoration as complete
-						if (index === scrollAttempts.length - 1) {
-							setIsRestoring(false);
-						}
-					}, delay),
-				);
-
-				return () => {
-					for (const id of timeoutIds) {
-						clearTimeout(id);
-					}
-				};
-			}
-			setIsRestoring(false);
-		}
-	}, [isLoading, isRestoring]);
+	usePersistedWindowScroll("dashboard", !isLoading);
 
 	const finalSections = dashboardData?.sections ?? [];
 
