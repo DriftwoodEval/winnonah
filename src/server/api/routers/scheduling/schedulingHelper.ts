@@ -34,6 +34,13 @@ async function parsePyApiError(response: Response): Promise<string> {
 
 const SCHEDULING_HELPER_PERMISSION = "pages:scheduling-helper";
 
+// Calls to the Python API give up after 60 seconds, so a stalled sidecar shows
+// as a prompt error instead of waiting out undici's 5 minute headers timeout.
+// A caller's own `signal` takes precedence.
+const PY_API_TIMEOUT_MS = 60_000;
+const pyFetch = (url: string, init?: RequestInit) =>
+	fetch(url, { signal: AbortSignal.timeout(PY_API_TIMEOUT_MS), ...init });
+
 // Naive business-local wall-clock string, the same shape the mutations accept.
 const toBusinessLocal = (date: Date) =>
 	formatInBusinessTime(date, "yyyy-MM-dd'T'HH:mm:ss");
@@ -119,7 +126,7 @@ export const schedulingHelperRouter = createTRPCRouter({
 				end: input.end.toISOString(),
 			});
 
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/evaluators/availability?${params.toString()}`,
 				{
 					headers: { Cookie: cookieHeader },
@@ -359,7 +366,7 @@ export const schedulingHelperRouter = createTRPCRouter({
 		)
 		.mutation(async ({ ctx, input }) => {
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await fetch(`${env.PY_API}/appointments/placeholder`, {
+			const response = await pyFetch(`${env.PY_API}/appointments/placeholder`, {
 				method: "POST",
 				headers: {
 					Cookie: cookieHeader,
@@ -411,7 +418,7 @@ export const schedulingHelperRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			const response = await fetch(`${env.PY_API}/appointments/shadow`, {
+			const response = await pyFetch(`${env.PY_API}/appointments/shadow`, {
 				method: "POST",
 				headers: {
 					Cookie: ctx.headers.get("cookie") ?? "",
@@ -446,7 +453,7 @@ export const schedulingHelperRouter = createTRPCRouter({
 				input.appointmentId,
 			);
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/appointments/placeholder/${input.appointmentId}`,
 				{ method: "DELETE", headers: { Cookie: cookieHeader } },
 			);
@@ -493,7 +500,7 @@ export const schedulingHelperRouter = createTRPCRouter({
 				: [];
 
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/appointments/placeholder/${input.appointmentId}/booked`,
 				{ method: "POST", headers: { Cookie: cookieHeader } },
 			);
@@ -542,7 +549,7 @@ export const schedulingHelperRouter = createTRPCRouter({
 		.mutation(async ({ ctx, input }) => {
 			const before = await loadPlaceholderForAudit(ctx.db, input.appointmentId);
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/appointments/placeholder/${input.appointmentId}`,
 				{
 					method: "PATCH",
@@ -692,18 +699,21 @@ export const schedulingHelperRouter = createTRPCRouter({
 							.then((o) => o?.prettyName ?? input.officeKey);
 
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await fetch(`${env.PY_API}/evaluators/planned-office`, {
-				method: "POST",
-				headers: {
-					Cookie: cookieHeader,
-					"Content-Type": "application/json",
+			const response = await pyFetch(
+				`${env.PY_API}/evaluators/planned-office`,
+				{
+					method: "POST",
+					headers: {
+						Cookie: cookieHeader,
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({
+						evaluator_npi: input.evaluatorNpi,
+						date: input.date,
+						title: `Planned: ${officePrettyName}`,
+					}),
 				},
-				body: JSON.stringify({
-					evaluator_npi: input.evaluatorNpi,
-					date: input.date,
-					title: `Planned: ${officePrettyName}`,
-				}),
-			});
+			);
 
 			if (!response.ok) {
 				throw new Error(`Failed to plan office: ${response.status}`);
@@ -722,17 +732,20 @@ export const schedulingHelperRouter = createTRPCRouter({
 		.input(z.object({ evaluatorNpi: z.number(), date: z.string() }))
 		.mutation(async ({ ctx, input }) => {
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await fetch(`${env.PY_API}/evaluators/planned-office`, {
-				method: "DELETE",
-				headers: {
-					Cookie: cookieHeader,
-					"Content-Type": "application/json",
+			const response = await pyFetch(
+				`${env.PY_API}/evaluators/planned-office`,
+				{
+					method: "DELETE",
+					headers: {
+						Cookie: cookieHeader,
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({
+						evaluator_npi: input.evaluatorNpi,
+						date: input.date,
+					}),
 				},
-				body: JSON.stringify({
-					evaluator_npi: input.evaluatorNpi,
-					date: input.date,
-				}),
-			});
+			);
 
 			if (!response.ok) {
 				throw new Error(`Failed to unplan office: ${response.status}`);
