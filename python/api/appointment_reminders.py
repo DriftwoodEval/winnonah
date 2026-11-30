@@ -962,7 +962,8 @@ async def handle_incoming_reply(
             if event_id and "[confirmed]" not in current_title.lower():
                 new_title = f"{current_title} [CONFIRMED]".strip()
                 try:
-                    updated = update_gcal_event_title(
+                    updated = await asyncio.to_thread(
+                        update_gcal_event_title,
                         event_id,
                         new_title,
                         client_id=context["clientId"],
@@ -974,7 +975,9 @@ async def handle_incoming_reply(
                             f"Updated calendar event {event_id} title to {new_title!r}."
                         )
                     else:
-                        found = _fix_stale_event_id(context, event_id)
+                        found = await asyncio.to_thread(
+                            _fix_stale_event_id, context, event_id
+                        )
                         if found:
                             effective_event_id = found["event_id"]
                             found_title = found["title"]
@@ -985,7 +988,8 @@ async def handle_incoming_reply(
                                 new_title = found_title
                             else:
                                 new_title = f"{found_title} [CONFIRMED]".strip()
-                                update_gcal_event_title(
+                                await asyncio.to_thread(
+                                    update_gcal_event_title,
                                     found["event_id"],
                                     new_title,
                                     calendar_id=found["calendar_id"],
@@ -1013,7 +1017,8 @@ async def handle_incoming_reply(
 
             if effective_event_id:
                 try:
-                    append_gcal_event_description(
+                    await asyncio.to_thread(
+                        append_gcal_event_description,
                         effective_event_id,
                         description_note,
                         client_id=context["clientId"],
@@ -1064,7 +1069,8 @@ async def handle_incoming_reply(
             event_id = context.get("calendarEventId")
             if event_id:
                 try:
-                    appended = append_gcal_event_description(
+                    appended = await asyncio.to_thread(
+                        append_gcal_event_description,
                         event_id,
                         description_note,
                         client_id=context["clientId"],
@@ -1072,9 +1078,12 @@ async def handle_incoming_reply(
                         appointment_id=context["appointment_id"],
                     )
                     if not appended:
-                        found = _fix_stale_event_id(context, event_id)
+                        found = await asyncio.to_thread(
+                            _fix_stale_event_id, context, event_id
+                        )
                         if found:
-                            append_gcal_event_description(
+                            await asyncio.to_thread(
+                                append_gcal_event_description,
                                 found["event_id"],
                                 description_note,
                                 calendar_id=found["calendar_id"],
@@ -1177,8 +1186,9 @@ async def handle_webhook(
     return {"status": "ok"}
 
 
+# A plain `def` runs on the threadpool; the preview queries the database.
 @router.get("/pyapi/appointment-reminders/preview/{appointment_id}")
-async def preview_appointment_reminders(appointment_id: str):
+def preview_appointment_reminders(appointment_id: str):
     data = get_reminder_preview(appointment_id)
     if data is None:
         raise HTTPException(status_code=404, detail="Appointment not found")

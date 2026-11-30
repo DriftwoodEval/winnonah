@@ -106,10 +106,10 @@ def lookup_phone_by_first_name(first_name: str) -> str | None:
 async def process_message(sender_phone: str) -> None:
     """Reply to sender with today's schedule."""
     logger.info(f"Processing message from {sender_phone}")
-    if not is_known_user(sender_phone):
+    if not await asyncio.to_thread(is_known_user, sender_phone):
         logger.warning(f"Ignoring message from unknown number {sender_phone}")
         return
-    schedule = get_schedule_for_date(now_business())
+    schedule = await asyncio.to_thread(get_schedule_for_date, now_business())
 
     lines = []
 
@@ -118,7 +118,7 @@ async def process_message(sender_phone: str) -> None:
     else:
         lines.append("Today's greeters are")
         for entry in schedule:
-            phone = lookup_phone_by_first_name(entry["name"])
+            phone = await asyncio.to_thread(lookup_phone_by_first_name, entry["name"])
             phone_str = phone or "No number on file"
             lines.append(f"{entry['location']} - {entry['name']} - {phone_str}")
         lines.append(
@@ -127,8 +127,10 @@ async def process_message(sender_phone: str) -> None:
     await send_sms(sender_phone, "\n".join(lines))
 
 
+# A plain `def` runs on the threadpool: the Sheets and database calls block,
+# and on the event loop they would stall every other request.
 @router.get("/pyapi/greeter-proxy/schedule")
-async def get_schedule(date: str | None = None) -> dict:
+def get_schedule(date: str | None = None) -> dict:
     """Returns the greeter schedule with phone numbers for a date (default today), for display in the app."""
     try:
         target_date = datetime.strptime(date, "%Y-%m-%d") if date else now_business()
