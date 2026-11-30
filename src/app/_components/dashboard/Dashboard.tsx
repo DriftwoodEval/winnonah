@@ -24,6 +24,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { usePersistedScroll } from "~/hooks/use-persisted-scroll";
+import { useSessionState } from "~/hooks/use-session-state";
 import { getHexFromColor, isClientColor } from "~/lib/colors";
 import {
 	type DashboardClient,
@@ -636,19 +637,13 @@ export function Dashboard() {
 		return new Set(schedulingData?.clients.map((c) => c.clientId) ?? []);
 	}, [schedulingData]);
 
-	const [openItems, setOpenItems] = useState<string[]>([]);
+	const [openItems, setOpenItems] = useSessionState<string[]>(
+		"dashboard-open-items",
+		[],
+	);
 	const [isRestoring, setIsRestoring] = useState(true);
 
 	useEffect(() => {
-		const savedOpenItems = sessionStorage.getItem("dashboard-open-items");
-		if (savedOpenItems) {
-			try {
-				setOpenItems(JSON.parse(savedOpenItems));
-			} catch (e) {
-				console.error("Failed to parse saved open items", e);
-			}
-		}
-
 		const handleScroll = () => {
 			// Only save if we are not currently in the restoration phase
 			if (!isRestoring) {
@@ -688,11 +683,6 @@ export function Dashboard() {
 		}
 	}, [isLoading, isRestoring]);
 
-	const handleOpenItemsChange = (items: string[]) => {
-		setOpenItems(items);
-		sessionStorage.setItem("dashboard-open-items", JSON.stringify(items));
-	};
-
 	const finalSections = dashboardData?.sections ?? [];
 
 	if (isLoading)
@@ -711,7 +701,7 @@ export function Dashboard() {
 		<div className="mx-4 mt-8 flex grow flex-col items-center">
 			<Accordion
 				className="w-full lg:w-3/4 xl:w-1/2"
-				onValueChange={handleOpenItemsChange}
+				onValueChange={setOpenItems}
 				type="multiple"
 				value={openItems}
 			>

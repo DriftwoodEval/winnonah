@@ -20,7 +20,7 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import { useSessionString } from "~/hooks/use-session-string";
+import { useSessionState } from "~/hooks/use-session-state";
 import {
 	fuzzyNameRowMatches,
 	nameSearchWords,
@@ -362,7 +362,7 @@ export function AppointmentsDataView() {
 	}, [linkParams]);
 	const [sort, setSort] = useState<SortKey>("date");
 	const [sortDir, setSortDir] = useState<SortDir>("desc");
-	const [clientSearch, setClientSearch] = useSessionString(
+	const [clientSearch, setClientSearch] = useSessionState(
 		"database-appointments-search",
 		"",
 	);

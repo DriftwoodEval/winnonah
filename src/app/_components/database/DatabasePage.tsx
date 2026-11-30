@@ -2,7 +2,7 @@
 
 import { Tabs, TabsList, TabsTrigger } from "@ui/tabs";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useSessionString } from "~/hooks/use-session-string";
+import { useSessionState } from "~/hooks/use-session-state";
 import { AppointmentsDataView } from "./AppointmentsDataView";
 import { ExternalRecordsDataView } from "./ExternalRecordsDataView";
 import { QuestionnaireDataView } from "./QuestionnaireDataView";
@@ -39,7 +39,7 @@ export function DatabasePage() {
 	const rawTable = searchParams.get("table");
 
 	// A visit without ?table= shows the tab last used in this browser session.
-	const [lastTable, setLastTable, lastTableLoaded] = useSessionString(
+	const [lastTable, setLastTable, lastTableLoaded] = useSessionState<string>(
 		"database-last-table",
 		TABLES[0].id,
 	);
