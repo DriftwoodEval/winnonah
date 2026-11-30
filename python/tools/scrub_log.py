@@ -8,6 +8,7 @@ JSON lines (redacts PHI keys at any depth) and plain text lines (regex only).
     uv run python -m tools.scrub_log debug.log --from "2026-11-30 14:00" --to "2026-11-30 14:30" > scrubbed.log
 
 --from/--to are Eastern (business) time, "YYYY-MM-DD HH:MM". Either is optional.
+Plain-text lines that start with a timestamp (naive means UTC) are filtered too.
 Lines without a timestamp (stack traces) follow the line before them.
 Output times are rewritten as Eastern "YYYY-MM-DD HH:MM:SS.mmm".
 Output is sorted by time, so several logs can be concatenated into stdin and come
@@ -114,6 +115,24 @@ def record_time(record: dict[str, Any]) -> datetime | None:
     return None
 
 
+# Leading timestamp on a plain-text line, e.g. "2026-11-25 11:05:00.123 | INFO ...".
+TEXT_TIME = re.compile(
+    r"^\s*(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)"
+)
+
+
+def text_time(line: str) -> datetime | None:
+    """Return the UTC time a plain-text line starts with, or None. Naive means UTC."""
+    match = TEXT_TIME.match(line)
+    if not match:
+        return None
+    try:
+        parsed = datetime.fromisoformat(match.group(1).replace(",", "."))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
 def parse_business_time(text: str | None) -> datetime | None:
     if not text:
         return None
@@ -135,18 +154,21 @@ def scrub_lines(
     end: datetime | None = None,
 ) -> Iterable[tuple[datetime, str]]:
     extra = [re.compile(re.escape(n), re.IGNORECASE) for n in names if n]
-    keep = True  # lines with no timestamp share the previous line's decision
+    # Lines with no timestamp share the previous line's decision. Before any
+    # timestamp has been seen, drop them when a time range was requested.
+    keep = not (start or end)
     last_when = datetime.min.replace(tzinfo=UTC)
     for raw_line in lines:
         line = raw_line.rstrip("\n")
         record = parse_record(line)
-        when = record_time(record) if record else None
+        when = record_time(record) if record else text_time(line)
         if when:
             last_when = when
-            time_key = "time" if "time" in record else "timestamp"
-            record[time_key] = utc_to_business(when.astimezone(UTC)).isoformat(
-                sep=" ", timespec="milliseconds"
-            )
+            if record:
+                time_key = "time" if "time" in record else "timestamp"
+                record[time_key] = utc_to_business(when.astimezone(UTC)).isoformat(
+                    sep=" ", timespec="milliseconds"
+                )
             keep = (not start or when >= start) and (not end or when < end)
         if not keep:
             continue
