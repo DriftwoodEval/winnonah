@@ -9,6 +9,7 @@ JSON lines (redacts PHI keys at any depth) and plain text lines (regex only).
 
 --from/--to are Eastern (business) time, "YYYY-MM-DD HH:MM". Either is optional.
 Lines without a timestamp (stack traces) follow the line before them.
+Output times are rewritten as Eastern "YYYY-MM-DD HH:MM:SS.mmm".
 Output is sorted by time, so several logs can be concatenated into stdin and come
 out interleaved (pino "time" is epoch ms, loguru "time" is ISO with an offset).
 Free-text names can't be detected, so pass any you know about with --also.
@@ -24,7 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from driftwood_common.timezone import business_to_utc
+from driftwood_common.timezone import business_to_utc, utc_to_business
 
 # Keys whose values are always replaced, matched case-insensitively. Includes
 # the PHI list in src/lib/logger.ts plus common credential and contact keys.
@@ -142,6 +143,10 @@ def scrub_lines(
         when = record_time(record) if record else None
         if when:
             last_when = when
+            time_key = "time" if "time" in record else "timestamp"
+            record[time_key] = utc_to_business(when.astimezone(UTC)).isoformat(
+                sep=" ", timespec="milliseconds"
+            )
             keep = (not start or when >= start) and (not end or when < end)
         if not keep:
             continue
