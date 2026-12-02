@@ -8,7 +8,6 @@
  */
 
 import { initTRPC, TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
 import superjson from "superjson";
 import { ZodError } from "zod";
 import { invalidateIssueLists } from "~/lib/cache";
@@ -25,9 +24,9 @@ import {
 	extractClientId,
 	serializeAuditInput,
 } from "~/server/api/audit";
-import { auth } from "~/server/auth";
+import { auth, withGoogleTokens } from "~/server/auth";
 import { db } from "~/server/db";
-import { accounts, auditLogs } from "~/server/db/schema";
+import { auditLogs } from "~/server/db/schema";
 
 export type Context = Awaited<ReturnType<typeof createTRPCContext>>;
 /**
@@ -43,18 +42,8 @@ export type Context = Awaited<ReturnType<typeof createTRPCContext>>;
  * @see https://trpc.io/docs/server/context
  */
 export const createTRPCContext = async (opts: { headers: Headers }) => {
-	const session = await auth();
-	// The Google tokens stay server-side, so they are attached here instead of
-	// in the session callback. session.user.id is the viewed-as user while
-	// impersonating, so Google calls act as that user.
-	if (session) {
-		const account = await db.query.accounts.findFirst({
-			where: eq(accounts.userId, session.user.id),
-			columns: { access_token: true, refresh_token: true },
-		});
-		session.user.accessToken = account?.access_token ?? undefined;
-		session.user.refreshToken = account?.refresh_token ?? undefined;
-	}
+	const authSession = await auth();
+	const session = authSession && (await withGoogleTokens(authSession));
 
 	return {
 		db,

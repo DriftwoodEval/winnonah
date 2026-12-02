@@ -3,7 +3,7 @@ import JSZip from "jszip";
 import { NextResponse } from "next/server";
 import { getDriveClient } from "~/lib/integrations/google";
 import { hasPermission } from "~/lib/utils";
-import { auth } from "~/server/auth";
+import { auth, withGoogleTokens } from "~/server/auth";
 import { db } from "~/server/db";
 import { faxCategorizations } from "~/server/db/schema";
 
@@ -55,7 +55,7 @@ export const GET = auth(async (req) => {
 		});
 	}
 
-	const driveApi = getDriveClient(req.auth);
+	const driveApi = getDriveClient(await withGoogleTokens(req.auth));
 	const zip = new JSZip();
 
 	for (const fax of reviewed) {

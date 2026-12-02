@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDriveClient } from "~/lib/integrations/google";
 import { hasPermission } from "~/lib/utils";
-import { auth } from "~/server/auth";
+import { auth, withGoogleTokens } from "~/server/auth";
 
 export const GET = auth(async (req, { params }) => {
 	if (!req.auth) {
@@ -19,7 +19,7 @@ export const GET = auth(async (req, { params }) => {
 	}
 
 	try {
-		const driveApi = getDriveClient(req.auth);
+		const driveApi = getDriveClient(await withGoogleTokens(req.auth));
 		const response = await driveApi.files.get(
 			{ fileId: driveFileId, alt: "media" },
 			{ responseType: "arraybuffer" },
