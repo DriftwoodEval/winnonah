@@ -1,7 +1,8 @@
 import { HomePageContent } from "@components/home/HomePageContent";
 import type { Metadata } from "next";
 import { env } from "~/env";
-import { HydrateClient } from "~/trpc/server";
+import { auth } from "~/server/auth";
+import { api, HydrateClient } from "~/trpc/server";
 import { Guard } from "./_components/layout/Guard";
 
 export const metadata: Metadata = {
@@ -9,6 +10,10 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
+	// Start the widget layout fetch on the server so the grid doesn't wait for
+	// the browser to ask. Signed-out visitors get the login prompt instead.
+	if (await auth()) void api.users.getHomeWidgets.prefetch();
+
 	return (
 		<Guard>
 			<HydrateClient>
