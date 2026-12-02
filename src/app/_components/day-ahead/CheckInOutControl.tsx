@@ -9,8 +9,8 @@ import { Button } from "@ui/button";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
 import { format } from "date-fns";
-import { DoorOpen, LogIn, LogOut, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { DoorOpen, LogIn, LogOut, type LucideIcon, Undo2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import {
 	businessZonedTimeToUtcInstant,
@@ -18,8 +18,6 @@ import {
 	toBusinessZonedTime,
 } from "~/lib/utils";
 import { api } from "~/trpc/react";
-
-type Kind = "arrived" | "started" | "left";
 
 export interface CheckinData {
 	arrivedAt: Date | null;
@@ -40,160 +38,97 @@ interface CheckInOutControlProps extends CheckinData {
 	readOnly?: boolean;
 }
 
-const KIND_CONFIG: Record<
-	Kind,
-	{
-		label: string;
-		icon: typeof DoorOpen;
-		scheduledField: "startTime" | "endTime";
-	}
-> = {
-	arrived: { label: "Arrived", icon: DoorOpen, scheduledField: "startTime" },
-	started: { label: "Started", icon: LogIn, scheduledField: "startTime" },
-	left: { label: "Left", icon: LogOut, scheduledField: "endTime" },
-};
-
 function formatClock(date: Date) {
 	return formatInBusinessTime(date, "h:mm a");
 }
 
-export function CheckInOutControl({
-	appointmentId,
-	startTime,
-	endTime,
-	isToday,
+export interface CheckInStage<K extends string> {
+	kind: K;
+	label: string;
+	icon: LucideIcon;
+	at: Date | null;
+	// Prefilled in the dialog when the stage isn't logged yet.
+	defaultAt: Date;
+	// Shown in the dialog subtitle when set.
+	scheduledAt?: Date;
+}
+
+// Errors are toasted by each mutation's onError; the dialog just stays open.
+const ignoreError = () => {};
+
+/**
+ * A row of check-in stages, each logged in order. An unlogged stage is a button,
+ * a logged one is a time badge; either opens a dialog to set its time. The last
+ * logged stage's dialog can also undo it.
+ */
+export function CheckInStages<K extends string>({
+	stages,
 	compact,
 	readOnly,
-	arrivedAt,
-	startedAt,
-	leftAt,
-}: CheckInOutControlProps) {
-	const utils = api.useUtils();
+	isPending,
+	onSave,
+	onUndo,
+	children,
+}: {
+	stages: CheckInStage<K>[];
+	compact?: boolean;
+	readOnly?: boolean;
+	isPending: boolean;
+	onSave: (kind: K, occurredAt: Date) => Promise<unknown>;
+	onUndo: () => Promise<unknown>;
+	// Extra badges after the stages.
+	children?: ReactNode;
+}) {
 	const dialog = useResponsiveDialog();
-	const [dialogKind, setDialogKind] = useState<Kind>("arrived");
+	const [openIndex, setOpenIndex] = useState(0);
 	// The calendar day is fixed when the dialog opens; only the time of day
 	// can be edited, so this never changes while the dialog is open.
 	const [entryDate, setEntryDate] = useState<Date>(new Date());
 	const [timeValue, setTimeValue] = useState("00:00");
 
-	const invalidate = () => {
-		void utils.appointments.getDayAhead.invalidate();
-		void utils.appointments.getByClientId.invalidate();
-		void utils.appointments.getCalendarRange.invalidate();
-	};
+	const openStage = stages[openIndex];
+	const lastLoggedIndex = stages.findLastIndex((stage) => stage.at);
 
-	const arriveMutation = api.appointments.arrive.useMutation({
-		onSuccess: () => {
-			invalidate();
-			dialog.closeDialog();
-		},
-		onError: (error) =>
-			toast.error("Couldn't log arrival", { description: error.message }),
-	});
-	const startMutation = api.appointments.start.useMutation({
-		onSuccess: () => {
-			invalidate();
-			dialog.closeDialog();
-		},
-		onError: (error) =>
-			toast.error("Couldn't log start", { description: error.message }),
-	});
-	const departMutation = api.appointments.depart.useMutation({
-		onSuccess: () => {
-			invalidate();
-			dialog.closeDialog();
-		},
-		onError: (error) =>
-			toast.error("Couldn't log departure", { description: error.message }),
-	});
-	const undoMutation = api.appointments.undoLastCheckinStep.useMutation({
-		onSuccess: () => {
-			invalidate();
-			dialog.closeDialog();
-		},
-		onError: (error) =>
-			toast.error("Couldn't undo", { description: error.message }),
-	});
-
-	const mutationFor = (kind: Kind) =>
-		kind === "arrived"
-			? arriveMutation
-			: kind === "started"
-				? startMutation
-				: departMutation;
-
-	const scheduledInstant = (kind: Kind) =>
-		KIND_CONFIG[kind].scheduledField === "startTime" ? startTime : endTime;
-
-	const openDialog = (kind: Kind, defaultAt: Date) => {
-		setDialogKind(kind);
-		setEntryDate(defaultAt);
-		setTimeValue(format(defaultAt, "HH:mm"));
+	const openDialog = (index: number) => {
+		const stage = stages[index];
+		if (!stage) return;
+		const wallClock =
+			toBusinessZonedTime(stage.at ?? stage.defaultAt) ?? new Date();
+		setOpenIndex(index);
+		setEntryDate(wallClock);
+		setTimeValue(format(wallClock, "HH:mm"));
 		dialog.openDialog();
 	};
 
-	const handleClick = (kind: Kind, at: Date | null) => {
-		if (at) {
-			openDialog(kind, toBusinessZonedTime(at) ?? new Date());
-			return;
-		}
-		const defaultBase = isToday
-			? (toBusinessZonedTime(new Date()) ?? new Date())
-			: (toBusinessZonedTime(scheduledInstant(kind)) ?? new Date());
-		openDialog(kind, defaultBase);
-	};
+	const closeWhenDone = (pending: Promise<unknown>) =>
+		pending.then(() => dialog.closeDialog(), ignoreError);
 
 	const submitDialog = () => {
 		const [hours, minutes] = timeValue.split(":").map(Number);
-		if (hours === undefined || minutes === undefined) return;
+		if (!openStage || hours === undefined || minutes === undefined) return;
 		const combined = new Date(entryDate);
 		combined.setHours(hours, minutes, 0, 0);
-		mutationFor(dialogKind).mutate({
-			appointmentId,
-			occurredAt: businessZonedTimeToUtcInstant(combined),
-		});
+		void closeWhenDone(
+			onSave(openStage.kind, businessZonedTimeToUtcInstant(combined)),
+		);
 	};
 
-	const isPending =
-		arriveMutation.isPending ||
-		startMutation.isPending ||
-		departMutation.isPending ||
-		undoMutation.isPending;
+	if (readOnly && !stages[0]?.at) return null;
 
-	const lastLoggedStage: Kind | null = leftAt
-		? "left"
-		: startedAt
-			? "started"
-			: arrivedAt
-				? "arrived"
-				: null;
-
-	if (readOnly && !arrivedAt) return null;
-
-	const badgeSize = compact ? "h-5 px-1.5 text-[10px]" : "h-5 px-1.5 text-xs";
-
-	const stages: {
-		kind: Kind;
-		at: Date | null;
-	}[] = [
-		{ kind: "arrived", at: arrivedAt },
-		{ kind: "started", at: startedAt },
-		{ kind: "left", at: leftAt },
-	];
+	const badgeClass = `${compact ? "h-5 px-1.5 text-[10px]" : "h-5 px-1.5 text-xs"} inline-flex items-center gap-1 rounded-md border bg-secondary text-secondary-foreground`;
 
 	return (
 		<>
 			<div className="flex shrink-0 flex-wrap items-center gap-1">
-				{stages.map(({ kind, at }, i) => {
-					const { label, icon: Icon } = KIND_CONFIG[kind];
-					const prevDone = i === 0 || stages[i - 1]?.at;
+				{stages.map(({ kind, label, icon: Icon, at }, i) => {
 					if (!at) {
+						const prevDone = i === 0 || stages[i - 1]?.at;
 						if (!prevDone || readOnly) return null;
 						return (
 							<Button
 								className={compact ? "h-6 px-2 text-xs" : "h-7 px-2.5 text-xs"}
 								key={kind}
-								onClick={() => handleClick(kind, at)}
+								onClick={() => openDialog(i)}
 								size="sm"
 								variant="outline"
 							>
@@ -202,7 +137,6 @@ export function CheckInOutControl({
 							</Button>
 						);
 					}
-					const badgeClass = `${badgeSize} inline-flex items-center gap-1 rounded-md border bg-secondary text-secondary-foreground`;
 					if (readOnly) {
 						return (
 							<span className={badgeClass} key={kind}>
@@ -215,7 +149,7 @@ export function CheckInOutControl({
 						<button
 							className={`${badgeClass} transition-colors hover:opacity-80`}
 							key={kind}
-							onClick={() => handleClick(kind, at)}
+							onClick={() => openDialog(i)}
 							type="button"
 						>
 							<Icon className="h-2.5 w-2.5" />
@@ -223,21 +157,19 @@ export function CheckInOutControl({
 						</button>
 					);
 				})}
-
-				{startedAt && leftAt && !compact && (
-					<Badge className="h-5 px-1.5 text-[10px]" variant="outline">
-						Actual:{" "}
-						{Math.round((leftAt.getTime() - startedAt.getTime()) / 60000)} min
-					</Badge>
-				)}
+				{children}
 			</div>
 
-			{!readOnly && (
+			{!readOnly && openStage && (
 				<ResponsiveDialog
-					description={`${format(entryDate, "MMM d")} — scheduled for ${formatClock(scheduledInstant(dialogKind))}`}
+					description={
+						openStage.scheduledAt
+							? `${format(entryDate, "MMM d")}, scheduled for ${formatClock(openStage.scheduledAt)}`
+							: format(entryDate, "MMM d")
+					}
 					open={dialog.open}
 					setOpen={dialog.setOpen}
-					title={KIND_CONFIG[dialogKind].label}
+					title={openStage.label}
 				>
 					<div className="flex w-full min-w-72 flex-col gap-4 py-2">
 						<div className="flex flex-col gap-1.5">
@@ -256,10 +188,10 @@ export function CheckInOutControl({
 						</div>
 
 						<div className="flex items-center justify-between gap-2">
-							{dialogKind === lastLoggedStage ? (
+							{openIndex === lastLoggedIndex ? (
 								<Button
 									disabled={isPending}
-									onClick={() => undoMutation.mutate({ appointmentId })}
+									onClick={() => void closeWhenDone(onUndo())}
 									type="button"
 									variant="outline"
 								>
@@ -290,5 +222,90 @@ export function CheckInOutControl({
 				</ResponsiveDialog>
 			)}
 		</>
+	);
+}
+
+// Success refetches the day views; failure shows a toast.
+export function useCheckInMutationOptions(invalidate: () => void) {
+	return (failure: string) => ({
+		onSuccess: invalidate,
+		onError: (error: { message: string }) =>
+			toast.error(`Couldn't ${failure}`, { description: error.message }),
+	});
+}
+
+export function CheckInOutControl({
+	appointmentId,
+	startTime,
+	endTime,
+	isToday,
+	compact,
+	readOnly,
+	arrivedAt,
+	startedAt,
+	leftAt,
+}: CheckInOutControlProps) {
+	const utils = api.useUtils();
+	const options = useCheckInMutationOptions(() => {
+		void utils.appointments.getDayAhead.invalidate();
+		void utils.appointments.getByClientId.invalidate();
+		void utils.appointments.getCalendarRange.invalidate();
+	});
+	const save = {
+		arrived: api.appointments.arrive.useMutation(options("log arrival")),
+		started: api.appointments.start.useMutation(options("log start")),
+		left: api.appointments.depart.useMutation(options("log departure")),
+	};
+	const undo = api.appointments.undoLastCheckinStep.useMutation(
+		options("undo"),
+	);
+
+	// Today defaults to now; another day defaults to the scheduled time.
+	const now = new Date();
+	const stages: CheckInStage<keyof typeof save>[] = [
+		{
+			kind: "arrived",
+			label: "Arrived",
+			icon: DoorOpen,
+			at: arrivedAt,
+			scheduledAt: startTime,
+			defaultAt: isToday ? now : startTime,
+		},
+		{
+			kind: "started",
+			label: "Started",
+			icon: LogIn,
+			at: startedAt,
+			scheduledAt: startTime,
+			defaultAt: isToday ? now : startTime,
+		},
+		{
+			kind: "left",
+			label: "Left",
+			icon: LogOut,
+			at: leftAt,
+			scheduledAt: endTime,
+			defaultAt: isToday ? now : endTime,
+		},
+	];
+
+	return (
+		<CheckInStages
+			compact={compact}
+			isPending={Object.values(save).some((m) => m.isPending) || undo.isPending}
+			onSave={(kind, occurredAt) =>
+				save[kind].mutateAsync({ appointmentId, occurredAt })
+			}
+			onUndo={() => undo.mutateAsync({ appointmentId })}
+			readOnly={readOnly}
+			stages={stages}
+		>
+			{startedAt && leftAt && !compact && (
+				<Badge className="h-5 px-1.5 text-[10px]" variant="outline">
+					Actual: {Math.round((leftAt.getTime() - startedAt.getTime()) / 60000)}{" "}
+					min
+				</Badge>
+			)}
+		</CheckInStages>
 	);
 }
