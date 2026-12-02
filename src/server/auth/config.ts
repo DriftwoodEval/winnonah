@@ -257,19 +257,8 @@ export const authConfig = {
 					})) ?? user)
 				: user;
 
-			const accountInDb = await db.query.accounts.findFirst({
-				where: eq(accounts.userId, targetUser.id),
-			});
-
-			let accessToken: string | null = null;
-			let refreshToken: string | null = null;
-
-			if (accountInDb) {
-				accessToken = accountInDb.access_token;
-				refreshToken = accountInDb.refresh_token;
-			}
-			session.user.accessToken = accessToken ?? undefined;
-			session.user.refreshToken = refreshToken ?? undefined;
+			// Google tokens are left off: this session is also served to the browser
+			// at /api/auth/session. createTRPCContext adds them on the server.
 			session.user.realPermissions = realUserPermissions;
 
 			if (targetUser) {
