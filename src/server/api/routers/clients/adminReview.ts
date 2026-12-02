@@ -23,6 +23,7 @@ import {
 	notes,
 	users,
 } from "~/server/db/schema";
+import { pyFetch } from "~/server/py-api";
 import { saveNoteInternal } from "./notes";
 
 const HISTORY_MERGE_WINDOW = 5 * 60 * 1000;
@@ -215,7 +216,7 @@ export const adminReviewRouter = createTRPCRouter({
 						: null;
 
 					const cookieHeader = ctx.headers.get("cookie") ?? "";
-					await fetch(`${env.PY_API}/notifications/admin-review-claimed`, {
+					await pyFetch(`${env.PY_API}/notifications/admin-review-claimed`, {
 						method: "POST",
 						headers: {
 							"Content-Type": "application/json",

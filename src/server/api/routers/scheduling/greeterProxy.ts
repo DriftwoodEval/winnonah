@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { env } from "~/env";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { pyFetch } from "~/server/py-api";
 
 export const greeterProxyRouter = createTRPCRouter({
 	getSchedule: protectedProcedure
@@ -9,7 +10,7 @@ export const greeterProxyRouter = createTRPCRouter({
 			const url = new URL(`${env.PY_API}/pyapi/greeter-proxy/schedule`);
 			if (input?.date) url.searchParams.set("date", input.date);
 
-			const response = await fetch(url);
+			const response = await pyFetch(url);
 			if (!response.ok) {
 				const detail = (await response.text()).slice(0, 200);
 				throw new Error(

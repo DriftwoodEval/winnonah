@@ -60,6 +60,7 @@ import {
 	reports,
 	users,
 } from "~/server/db/schema";
+import { PY_API_LONG_TIMEOUT_MS, pyFetch } from "~/server/py-api";
 
 /** Summary of a calendar event for the audit log; null when it can't be loaded (already gone, no access). */
 async function describeCalendarEvent(
@@ -230,7 +231,8 @@ export const googleRouter = createTRPCRouter({
 				ctx,
 				CACHE_KEY_DUPLICATES,
 				async () => {
-					const response = await fetch(`${env.PY_API}/folders/duplicates`, {
+					const response = await pyFetch(`${env.PY_API}/folders/duplicates`, {
+						signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
 						headers: {
 							Cookie: cookieHeader,
 						},
@@ -1320,11 +1322,14 @@ export const googleRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
 
-			const response = await fetch(`${env.PY_API}/folders/${input.parentId}`, {
-				headers: {
-					Cookie: cookieHeader,
+			const response = await pyFetch(
+				`${env.PY_API}/folders/${input.parentId}`,
+				{
+					headers: {
+						Cookie: cookieHeader,
+					},
 				},
-			});
+			);
 
 			if (!response.ok) {
 				console.error(
@@ -1345,7 +1350,7 @@ export const googleRouter = createTRPCRouter({
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
 
 			const [folderResponse, user] = await Promise.all([
-				fetch(`${env.PY_API}/folders/${input.sourceId}`, {
+				pyFetch(`${env.PY_API}/folders/${input.sourceId}`, {
 					headers: { Cookie: cookieHeader },
 				}),
 				ctx.db.query.users.findFirst({
@@ -1403,7 +1408,7 @@ export const googleRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
 
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/folders/writer/${input.parentId}`,
 				{
 					headers: {
@@ -1478,7 +1483,7 @@ export const googleRouter = createTRPCRouter({
 
 			const blocked = user?.blockedEvaluatorNpis ?? [];
 			if (blocked.length > 0) {
-				const peekResponse = await fetch(
+				const peekResponse = await pyFetch(
 					`${env.PY_API}/folders/${input.sourceId}`,
 					{ headers: { Cookie: cookieHeader } },
 				);
@@ -1515,7 +1520,7 @@ export const googleRouter = createTRPCRouter({
 				}
 			}
 
-			const response = await fetch(`${env.PY_API}/folders/claim`, {
+			const response = await pyFetch(`${env.PY_API}/folders/claim`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json", Cookie: cookieHeader },
 				body: JSON.stringify({
@@ -1663,7 +1668,7 @@ export const googleRouter = createTRPCRouter({
 				// Fetch current queue count
 				let queueCount = 0;
 				try {
-					const foldersResponse = await fetch(
+					const foldersResponse = await pyFetch(
 						`${env.PY_API}/folders/${REPORT_QUEUE_FOLDER_ID}`,
 						{
 							headers: { Cookie: cookieHeader },
@@ -1683,7 +1688,7 @@ export const googleRouter = createTRPCRouter({
 				}
 
 				try {
-					await fetch(`${env.PY_API}/notifications/report-approved`, {
+					await pyFetch(`${env.PY_API}/notifications/report-approved`, {
 						method: "POST",
 						headers: {
 							"Content-Type": "application/json",

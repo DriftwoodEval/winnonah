@@ -24,6 +24,7 @@ import {
 	offices,
 	schedulingClients,
 } from "~/server/db/schema";
+import { pyFetch } from "~/server/py-api";
 
 async function parsePyApiError(response: Response): Promise<string> {
 	const data = (await response.json().catch(() => null)) as {
@@ -33,13 +34,6 @@ async function parsePyApiError(response: Response): Promise<string> {
 }
 
 const SCHEDULING_HELPER_PERMISSION = "pages:scheduling-helper";
-
-// Calls to the Python API give up after 60 seconds, so a stalled sidecar shows
-// as a prompt error instead of waiting out undici's 5 minute headers timeout.
-// A caller's own `signal` takes precedence.
-const PY_API_TIMEOUT_MS = 60_000;
-const pyFetch = (url: string, init?: RequestInit) =>
-	fetch(url, { signal: AbortSignal.timeout(PY_API_TIMEOUT_MS), ...init });
 
 // Naive business-local wall-clock string, the same shape the mutations accept.
 const toBusinessLocal = (date: Date) =>

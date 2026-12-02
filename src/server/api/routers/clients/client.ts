@@ -131,6 +131,7 @@ import {
 	specialAccommodationsNotices,
 	users,
 } from "~/server/db/schema";
+import { pyFetch } from "~/server/py-api";
 import { getQuestionnaireEligibilityAge } from "~/server/services/questionnaire-age";
 
 const isNotesOnly = eq(sql`LENGTH(${clients.id})`, 5);
@@ -1400,7 +1401,7 @@ export const clientRouter = createTRPCRouter({
 		.input(z.number())
 		.query(async ({ ctx, input }) => {
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/clients/${input}/office-drive-times`,
 				{ headers: { Cookie: cookieHeader } },
 			);
@@ -2047,7 +2048,7 @@ export const clientRouter = createTRPCRouter({
 				if (noPaymentMethodOrNoEligors.length === 0) return [];
 
 				const cookieHeader = ctx.headers.get("cookie") ?? "";
-				const response = await fetch(
+				const response = await pyFetch(
 					`${env.PY_API}/clients/possible-private-pay-reasons`,
 					{
 						method: "POST",
@@ -2919,7 +2920,7 @@ export const clientRouter = createTRPCRouter({
 				input.schoolDistrict !== currentClient.schoolDistrict
 			) {
 				const cookieHeader = ctx.headers.get("cookie") ?? "";
-				void fetch(`${env.PY_API}/rematch/client/${input.clientId}`, {
+				void pyFetch(`${env.PY_API}/rematch/client/${input.clientId}`, {
 					method: "POST",
 					headers: { Cookie: cookieHeader },
 				}).catch((err) =>
@@ -3678,7 +3679,7 @@ export const clientRouter = createTRPCRouter({
 		async ({ ctx }) => {
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
 
-			const response = await fetch(`${env.PY_API}/download-info`, {
+			const response = await pyFetch(`${env.PY_API}/download-info`, {
 				headers: { Cookie: cookieHeader },
 			});
 
@@ -3697,7 +3698,7 @@ export const clientRouter = createTRPCRouter({
 		async ({ ctx }) => {
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
 
-			const response = await fetch(`${env.PY_API}/script-run-info`, {
+			const response = await pyFetch(`${env.PY_API}/script-run-info`, {
 				headers: { Cookie: cookieHeader },
 			});
 
@@ -3727,7 +3728,7 @@ export const clientRouter = createTRPCRouter({
 		.mutation(async ({ ctx, input }) => {
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
 
-			const response = await fetch(`${env.PY_API}/download/${input}`, {
+			const response = await pyFetch(`${env.PY_API}/download/${input}`, {
 				headers: { Cookie: cookieHeader },
 			});
 
@@ -3792,7 +3793,7 @@ export const clientRouter = createTRPCRouter({
 				}
 			}
 
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/forms/select-health/${input.clientId}`,
 				{
 					method: "POST",

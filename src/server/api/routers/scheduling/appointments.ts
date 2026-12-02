@@ -36,6 +36,7 @@ import {
 	reminderLogs,
 	users,
 } from "~/server/db/schema";
+import { pyFetch } from "~/server/py-api";
 import { getClientInfoData } from "~/server/services/client-info";
 
 const checkinInputSchema = z.object({
@@ -657,7 +658,7 @@ export const appointmentRouter = createTRPCRouter({
 				);
 
 				const cookieHeader = ctx.headers.get("cookie") ?? "";
-				void fetch(
+				void pyFetch(
 					`${env.PY_API}/appointments/${id}/confirm-calendar?confirmed=${confirmed}`,
 					{
 						method: "POST",
@@ -736,7 +737,7 @@ export const appointmentRouter = createTRPCRouter({
 	getReminderTimeline: protectedProcedure
 		.input(z.object({ appointmentId: z.string() }))
 		.query(async ({ input }) => {
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/pyapi/appointment-reminders/preview/${input.appointmentId}`,
 			);
 			if (!response.ok) {

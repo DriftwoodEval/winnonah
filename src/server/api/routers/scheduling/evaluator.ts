@@ -20,6 +20,7 @@ import {
 	evaluatorsToInsurances,
 	zipCodes,
 } from "~/server/db/schema";
+import { PY_API_LONG_TIMEOUT_MS, pyFetch } from "~/server/py-api";
 
 export const evaluatorInputSchema = z.object({
 	npi: z.string().regex(/^\d{10}$/),
@@ -204,7 +205,7 @@ export const evaluatorRouter = createTRPCRouter({
 		.input(z.number())
 		.query(async ({ ctx, input }) => {
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/clients/${input}/eligibility-debug`,
 				{ headers: { Cookie: cookieHeader } },
 			);
@@ -317,8 +318,9 @@ export const evaluatorRouter = createTRPCRouter({
 			);
 
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			void fetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
+			void pyFetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
 				method: "POST",
+				signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
 				headers: { Cookie: cookieHeader },
 			}).catch((err) =>
 				ctx.logger.error(err, "Failed to trigger evaluator rematch"),
@@ -457,8 +459,9 @@ export const evaluatorRouter = createTRPCRouter({
 			);
 
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			void fetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
+			void pyFetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
 				method: "POST",
+				signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
 				headers: { Cookie: cookieHeader },
 			}).catch((err) =>
 				ctx.logger.error(err, "Failed to trigger evaluator rematch"),
@@ -492,8 +495,9 @@ export const evaluatorRouter = createTRPCRouter({
 			);
 
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			void fetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
+			void pyFetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
 				method: "POST",
+				signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
 				headers: { Cookie: cookieHeader },
 			}).catch((err) =>
 				ctx.logger.error(err, "Failed to trigger evaluator rematch"),
@@ -525,8 +529,9 @@ export const evaluatorRouter = createTRPCRouter({
 			);
 
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			void fetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
+			void pyFetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
 				method: "POST",
+				signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
 				headers: { Cookie: cookieHeader },
 			}).catch((err) =>
 				ctx.logger.error(err, "Failed to trigger evaluator rematch"),

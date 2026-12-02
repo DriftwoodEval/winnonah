@@ -47,6 +47,7 @@ import {
 	reports,
 	users,
 } from "~/server/db/schema";
+import { pyFetch } from "~/server/py-api";
 
 type AuthedContext = Context & {
 	session: NonNullable<Context["session"]>;
@@ -123,7 +124,7 @@ async function reconcileReports(ctx: AuthedContext) {
  */
 async function reconcileReportQueueState(ctx: AuthedContext) {
 	try {
-		const res = await fetch(`${env.PY_API}/reports/reconcile`, {
+		const res = await pyFetch(`${env.PY_API}/reports/reconcile`, {
 			method: "POST",
 			headers: { Cookie: ctx.headers.get("cookie") ?? "" },
 			signal: AbortSignal.timeout(4000),
@@ -668,7 +669,7 @@ export const reportsRouter = createTRPCRouter({
 				const cookieHeader = ctx.headers.get("cookie") ?? "";
 				let queueCount = 0;
 				try {
-					const res = await fetch(
+					const res = await pyFetch(
 						`${env.PY_API}/folders/${REPORT_QUEUE_FOLDER_ID}`,
 						{ headers: { Cookie: cookieHeader } },
 					);
@@ -684,7 +685,7 @@ export const reportsRouter = createTRPCRouter({
 				}
 
 				try {
-					const res = await fetch(
+					const res = await pyFetch(
 						`${env.PY_API}/notifications/report-approved`,
 						{
 							method: "POST",

@@ -17,6 +17,7 @@ import {
 	protectedProcedure,
 } from "~/server/api/trpc";
 import { invitations, roles, users } from "~/server/db/schema";
+import { pyFetch } from "~/server/py-api";
 import { systemEmitter } from "~/server/services/systemEmitter";
 
 export const userRouter = createTRPCRouter({
@@ -155,7 +156,7 @@ export const userRouter = createTRPCRouter({
 
 			try {
 				const cookieHeader = ctx.headers.get("cookie") ?? "";
-				await fetch(`${env.PY_API}/notifications/invite`, {
+				await pyFetch(`${env.PY_API}/notifications/invite`, {
 					method: "POST",
 					headers: {
 						"Content-Type": "application/json",

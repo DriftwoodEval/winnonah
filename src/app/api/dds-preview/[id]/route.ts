@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { env } from "~/env";
 import { hasPermission } from "~/lib/utils";
 import { auth } from "~/server/auth";
+import { PY_API_LONG_TIMEOUT_MS, pyFetch } from "~/server/py-api";
 
 /** Streams the completed DDS fax for a request from the Python sidecar. */
 export const GET = auth(async (req, { params }) => {
@@ -17,7 +18,8 @@ export const GET = auth(async (req, { params }) => {
 		return new NextResponse("Invalid id", { status: 400 });
 	}
 
-	const res = await fetch(`${env.PY_API}/dds-requests/${id}/preview`, {
+	const res = await pyFetch(`${env.PY_API}/dds-requests/${id}/preview`, {
+		signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
 		headers: { Cookie: req.headers.get("cookie") ?? "" },
 	}).catch(() => null);
 	if (!res) {

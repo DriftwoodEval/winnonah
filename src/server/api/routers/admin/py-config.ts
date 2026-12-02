@@ -13,6 +13,7 @@ import { diffValues, setAuditDetail } from "~/server/api/audit";
 import { canViewBuiltInLogin } from "~/server/api/login-access";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { pythonConfig } from "~/server/db/schema";
+import { pyFetch } from "~/server/py-api";
 
 // The full python config (services credentials, database_url, and other
 // business config) is only for the QSuite settings tab, gated the same way
@@ -82,7 +83,7 @@ export const pyConfigRouter = createTRPCRouter({
 
 			const cookieHeader = ctx.headers.get("cookie") ?? "";
 
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/gmail/verification-code/${input.key}`,
 				{
 					headers: { Cookie: cookieHeader },

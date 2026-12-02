@@ -10,6 +10,7 @@ import {
 	protectedProcedure,
 } from "~/server/api/trpc";
 import { officeDriveTimes, offices } from "~/server/db/schema";
+import { pyFetch } from "~/server/py-api";
 
 const CACHE_KEY_ALL_OFFICES = "offices:all";
 
@@ -69,7 +70,7 @@ export const officeRouter = createTRPCRouter({
 	lookupAddress: permissionProcedure("settings:evaluators")
 		.input(z.object({ query: z.string().trim().min(5) }))
 		.query(async ({ ctx, input }) => {
-			const response = await fetch(
+			const response = await pyFetch(
 				`${env.PY_API}/offices/address-lookup?q=${encodeURIComponent(input.query)}`,
 				{ headers: { Cookie: ctx.headers.get("cookie") ?? "" } },
 			);

@@ -67,6 +67,7 @@ import {
 	questionnaires,
 	users,
 } from "~/server/db/schema";
+import { PY_API_LONG_TIMEOUT_MS, pyFetch } from "~/server/py-api";
 import { getQuestionnaireEligibilityAge } from "~/server/services/questionnaire-age";
 import { resolveApplicableRules } from "~/server/services/questionnaire-rules";
 
@@ -421,9 +422,10 @@ export const questionnaireRouter = createTRPCRouter({
 			if (input.questionnaireId)
 				params.set("questionnaire_id", String(input.questionnaireId));
 
-			const res = await fetch(
+			const res = await pyFetch(
 				`${env.PY_API}/questionnaires/check-pdfs?${params}`,
 				{
+					signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
 					method: "POST",
 					headers: { Cookie: ctx.headers.get("cookie") ?? "" },
 				},

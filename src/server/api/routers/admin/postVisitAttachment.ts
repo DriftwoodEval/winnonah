@@ -12,6 +12,7 @@ import { diffValues, setAuditDetail } from "~/server/api/audit";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import type { db } from "~/server/db";
 import { pythonConfig } from "~/server/db/schema";
+import { pyFetch } from "~/server/py-api";
 
 // Subject and body live in the python config table so the cron can read them.
 const MESSAGE_CONFIG_ID = 3;
@@ -37,7 +38,7 @@ async function callSidecar(
 	cookie: string | null,
 	init: { method: "GET" } | { method: "PUT"; body: Uint8Array<ArrayBuffer> },
 ) {
-	const res = await fetch(`${env.PY_API}${PATH}`, {
+	const res = await pyFetch(`${env.PY_API}${PATH}`, {
 		...init,
 		headers: { Cookie: cookie ?? "" },
 	}).catch(() => {
