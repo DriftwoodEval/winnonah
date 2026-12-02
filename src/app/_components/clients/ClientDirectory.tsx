@@ -1,6 +1,7 @@
 "use client";
 
 import { ClientHoverCard } from "@components/client/ClientHoverCard";
+import { SpacerRow, useVirtualRows } from "@components/database/shared";
 import { Redact } from "@components/redaction/Redact";
 import {
 	ColumnFilter,
@@ -826,6 +827,8 @@ const ClientTableRow = memo(function ClientTableRow({
 	isScrolledLeft,
 	punchRow,
 	punchLoaded,
+	index,
+	ref,
 }: {
 	client: DirectoryClient;
 	statusColumnVisible: boolean;
@@ -834,20 +837,24 @@ const ClientTableRow = memo(function ClientTableRow({
 	isScrolledLeft: boolean;
 	punchRow: PUNCH_SCHEMA | undefined;
 	punchLoaded: boolean;
+	// Position in the full list, read by the virtualizer when it measures the row.
+	index: number;
+	ref: (node: HTMLTableRowElement | null) => void;
 }) {
 	const isPriority = PRIORITY_REASONS.has(client.sortReason);
 
 	return (
 		<TableRow
-			className="group even:bg-muted/30"
-			style={{
-				contentVisibility: "auto",
-				containIntrinsicSize: "auto 41px",
-			}}
+			// Striped by list position: the spacer row above would flip CSS even/odd.
+			className={cn("group", index % 2 === 1 && "bg-muted/30")}
+			data-index={index}
+			ref={ref}
 		>
 			<TableCell
 				className={cn(
-					"sticky left-0 z-10 bg-background font-medium transition-shadow duration-200 group-even:bg-[color-mix(in_oklab,var(--muted)_30%,var(--background))]",
+					"sticky left-0 z-10 bg-background font-medium transition-shadow duration-200",
+					index % 2 === 1 &&
+						"bg-[color-mix(in_oklab,var(--muted)_30%,var(--background))]",
 					isScrolledLeft && "shadow-lg",
 				)}
 			>
@@ -1158,19 +1165,6 @@ export function ClientDirectory() {
 	const sort: SortKey = isSortKey(rawSort) ? rawSort : "priority";
 	// sortDir doesn't apply to "priority", which has a fixed internal order.
 	const sortDir = (searchParams.get("sortDir") ?? "asc") as "asc" | "desc";
-
-	// Tracks horizontal scroll so the sticky Name column can grow a shadow once
-	// there's content scrolled behind it, matching SchedulingTable's pattern.
-	const tableRef = useRef<HTMLDivElement>(null);
-	const [isScrolledLeft, setIsScrolledLeft] = useState(false);
-	useEffect(() => {
-		const table = tableRef.current;
-		if (!table) return;
-		const handleScroll = () => setIsScrolledLeft(table.scrollLeft > 0);
-		handleScroll();
-		table.addEventListener("scroll", handleScroll);
-		return () => table.removeEventListener("scroll", handleScroll);
-	}, []);
 
 	// Transient per-lookup search, not persisted to the URL or saved filters,
 	// matching ClientsDashboard/GlobalClientSearch.
@@ -1636,6 +1630,28 @@ export function ClientDirectory() {
 		effectiveSort,
 		sortDir,
 	]);
+
+	// The desktop table renders only the rows in view; rows vary in height
+	// (wrapped blocker badges, expanded notes), so each one is measured.
+	const {
+		scrollRef: tableRef,
+		items: virtualRows,
+		measureElement,
+		paddingTop,
+		paddingBottom,
+	} = useVirtualRows(clients?.length ?? 0, 41);
+
+	// Tracks horizontal scroll so the sticky Name column can grow a shadow once
+	// there's content scrolled behind it, matching SchedulingTable's pattern.
+	const [isScrolledLeft, setIsScrolledLeft] = useState(false);
+	useEffect(() => {
+		const table = tableRef.current;
+		if (!table || isMobile) return;
+		const handleScroll = () => setIsScrolledLeft(table.scrollLeft > 0);
+		handleScroll();
+		table.addEventListener("scroll", handleScroll);
+		return () => table.removeEventListener("scroll", handleScroll);
+	}, [tableRef, isMobile]);
 
 	const insuranceOptions: FilterOption[] = useMemo(
 		() =>
@@ -2174,18 +2190,34 @@ export function ClientDirectory() {
 								</TableCell>
 							</TableRow>
 						) : clients && clients.length > 0 ? (
-							clients.map((client) => (
-								<ClientTableRow
-									client={client}
-									columnOrder={columnOrder}
-									isScrolledLeft={isScrolledLeft}
-									key={client.id}
-									punchLoaded={isPunchLoaded}
-									punchRow={punchByClientId.get(String(client.id))}
-									statusColumnVisible={statusColumnVisible}
-									visibleColumns={visibleColumns}
+							<>
+								<SpacerRow
+									colSpan={2 + TOGGLEABLE_COLUMNS.length}
+									height={paddingTop}
 								/>
-							))
+								{virtualRows.map((item) => {
+									const client = clients[item.index];
+									if (!client) return null;
+									return (
+										<ClientTableRow
+											client={client}
+											columnOrder={columnOrder}
+											index={item.index}
+											isScrolledLeft={isScrolledLeft}
+											key={client.id}
+											punchLoaded={isPunchLoaded}
+											punchRow={punchByClientId.get(String(client.id))}
+											ref={measureElement}
+											statusColumnVisible={statusColumnVisible}
+											visibleColumns={visibleColumns}
+										/>
+									);
+								})}
+								<SpacerRow
+									colSpan={2 + TOGGLEABLE_COLUMNS.length}
+									height={paddingBottom}
+								/>
+							</>
 						) : (
 							<TableRow>
 								<TableCell
