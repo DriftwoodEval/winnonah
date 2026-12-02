@@ -6,6 +6,7 @@ import { StandbyBanner } from "@components/layout/StandbyBanner";
 import { Toaster } from "@ui/sonner";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import type { Session } from "next-auth";
 import { env } from "~/env";
 import { cn } from "~/lib/utils";
 import { auth } from "~/server/auth";
@@ -35,7 +36,18 @@ export default async function RootLayout({
 	// Handing the client the session up front skips its own /api/auth/session
 	// round trip, so guarded pages render on first paint. With no session the
 	// client still checks for itself (the UI preview fakes its session that way).
-	const session = (await auth()) ?? undefined;
+	// The Google tokens are left out: only server code uses them, and the
+	// session is written into the page HTML.
+	const fullSession = await auth();
+	let session: Session | undefined;
+	if (fullSession) {
+		const {
+			accessToken: _accessToken,
+			refreshToken: _refreshToken,
+			...user
+		} = fullSession.user;
+		session = { ...fullSession, user };
+	}
 
 	return (
 		<html
