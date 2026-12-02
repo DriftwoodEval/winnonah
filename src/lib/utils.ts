@@ -367,6 +367,22 @@ export function calculateAgeYearsMonths(
 }
 
 /**
+ * Whether school records are needed for a client of this age: needed from
+ * 2 years 9 months through 18, not needed from 20 up, and left unset at 19
+ * or for a missing date of birth.
+ */
+export function recordsNeededForDob(
+	dob: string | undefined | null,
+): "Needed" | "Not Needed" | null {
+	const age = calculateAgeYearsMonths(dob);
+	if (!age) return null;
+	const totalMonths = age.years * 12 + age.months;
+	if (totalMonths >= 33 && age.years < 19) return "Needed";
+	if (age.years >= 20) return "Not Needed";
+	return null;
+}
+
+/**
  * Format a client's age given their date of birth.
  * @param dob The client's date of birth, as a "YYYY-MM-DD" date-only string.
  * @param format The format of the returned age. Can be "short", "years", or "long".

@@ -22,7 +22,8 @@ export interface ClientWithIssueInfo extends Client {
 	ddsRequestId?: number;
 	ddsFileId?: string | null;
 	ddsCoverNote?: string | null;
-	initialFailureDate?: Date;
+	/** Date-only "YYYY-MM-DD". */
+	initialFailureDate?: string;
 	referralMessageSentAt?: Date | null;
 }
 export type FullClientInfo = PUNCH_SCHEMA &

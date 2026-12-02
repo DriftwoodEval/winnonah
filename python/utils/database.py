@@ -2730,23 +2730,25 @@ def _delete_all_relationships_for_clients(
             connection.rollback()
 
 
-@provide_connection
-def _link_client_provider(
-    client_id: str, npi: str, connection: Connection[DictCursor]
+def _replace_client_eval_links(
+    client_id: str, evaluator_npis: set[str], connection: Connection[DictCursor]
 ) -> None:
-    """Inserts a client-provider link into the database."""
-    sql = f"""
-    INSERT INTO {TABLE_CLIENT_EVAL} (clientId, evaluatorNpi)
-    VALUES (%s, %s)
-    ON DUPLICATE KEY UPDATE
-        clientId = VALUES(clientId),
-        evaluatorNpi = VALUES(evaluatorNpi)
-    """
-    params = (client_id, npi)
-
-    with connection.cursor() as cursor:
-        cursor.execute(sql, params)
+    """Replaces all of a client's evaluator links in one transaction, so a
+    failure partway through leaves the old links in place instead of none."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"DELETE FROM {TABLE_CLIENT_EVAL} WHERE clientId = %s", (client_id,)
+            )
+            if evaluator_npis:
+                cursor.executemany(
+                    f"INSERT INTO {TABLE_CLIENT_EVAL} (clientId, evaluatorNpi) VALUES (%s, %s)",
+                    [(client_id, npi) for npi in evaluator_npis],
+                )
         connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
 
 
 @provide_connection
@@ -2884,7 +2886,11 @@ def insert_by_matching_criteria_client_specific(
         clients["CLIENT_ID"].astype(str).isin(list(specific_client_ids))
     ]
 
-    _delete_all_relationships_for_clients(specific_client_ids, connection=connection)
+    # Requested clients with no row to match against just lose their links.
+    _delete_all_relationships_for_clients(
+        specific_client_ids - set(clients_to_process["CLIENT_ID"].astype(str)),
+        connection=connection,
+    )
     insurance_mappings = get_insurance_mappings(connection=connection)
 
     updated_count = 0
@@ -2902,16 +2908,19 @@ def insert_by_matching_criteria_client_specific(
         eligible_evaluators_by_insurance = utils.relationships.match_by_insurance(
             client, evaluators, insurance_mappings
         )
-        matched_evaluator_npis = list(
-            set(eligible_evaluators_by_district) & set(eligible_evaluators_by_insurance)
-        )
+        matched_evaluator_npis = {
+            str(npi)
+            for npi in set(eligible_evaluators_by_district)
+            & set(eligible_evaluators_by_insurance)
+        }
 
         full_name = (
             f"{client.get('FIRSTNAME', '')} {client.get('LASTNAME', '')}".strip()
         )
         try:
-            for npi in matched_evaluator_npis:
-                _link_client_provider(client_id, npi, connection=connection)
+            _replace_client_eval_links(
+                client_id, matched_evaluator_npis, connection=connection
+            )
         except Exception as e:
             logger.error(
                 f"Failed to update evaluator matches for client {client_id}: {e}"

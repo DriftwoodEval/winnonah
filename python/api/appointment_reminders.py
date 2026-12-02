@@ -666,6 +666,9 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                             f"INSERT INTO {TABLE_APPOINTMENT_REMINDER_LOGS}(appointmentId, clientId, reminderTemplateId, openphoneMessageId, sentAt) VALUES (%s, %s, %s, %s, NOW())",
                             (appt["id"], appt["clientId"], template["id"], message_id),
                         )
+                        # Commit per text: an uncommitted log row lost to a crash
+                        # would make the next cycle send this reminder again.
+                        connection.commit()
                     except Exception as e:
                         logger.error(f"Failed to log reminder for {client_label}: {e}")
 

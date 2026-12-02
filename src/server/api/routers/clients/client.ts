@@ -72,6 +72,7 @@ import {
 	REFERRAL_HISTORY_ACTIONS,
 } from "~/lib/referral-history";
 import {
+	compareDateOnly,
 	formatInBusinessTime,
 	getClosestOfficeKey,
 	getInsuranceMismatchSignature,
@@ -1739,13 +1740,11 @@ export const clientRouter = createTRPCRouter({
 						// Create a clean client object without the joined data
 						const { questionnaires: qList, ...clientData } = client;
 
-						let oldestDate: Date | undefined;
+						// Date-only "YYYY-MM-DD" strings compare correctly as text.
+						let oldestDate: string | undefined;
 						for (const q of qList) {
-							if (q.sent) {
-								const d = new Date(q.sent);
-								if (!oldestDate || d < oldestDate) {
-									oldestDate = d;
-								}
+							if (q.sent && (!oldestDate || q.sent < oldestDate)) {
+								oldestDate = q.sent;
 							}
 						}
 
@@ -1773,16 +1772,15 @@ export const clientRouter = createTRPCRouter({
 					if (client.failures.length > 0) {
 						let maxReminded = 0;
 						let failureReasonText = "";
-						let oldestFailureDate: Date | undefined;
+						let oldestFailureDate: string | undefined;
 
 						for (const f of client.failures) {
 							if (f.reminded && f.reminded > maxReminded) {
 								maxReminded = f.reminded;
 								failureReasonText = f.reason;
 							}
-							const d = new Date(f.failedDate);
-							if (!oldestFailureDate || d < oldestFailureDate) {
-								oldestFailureDate = d;
+							if (!oldestFailureDate || f.failedDate < oldestFailureDate) {
+								oldestFailureDate = f.failedDate;
 							}
 						}
 
@@ -1826,8 +1824,12 @@ export const clientRouter = createTRPCRouter({
 
 				for (const client of outreachExhausted) {
 					const attempts = client.referralData?.outreachAttempts ?? [];
+					// attemptedAt is an instant; reduce it to its business-local day.
 					const firstAttemptDate = attempts[0]
-						? new Date(attempts[0].attemptedAt)
+						? formatInBusinessTime(
+								new Date(attempts[0].attemptedAt),
+								"yyyy-MM-dd",
+							)
 						: undefined;
 					const newReason =
 						"Outreach attempts exhausted (3 failed contact attempts)";
@@ -1853,13 +1855,14 @@ export const clientRouter = createTRPCRouter({
 					}
 				}
 
+				// Oldest first, clients with no date last.
 				return Array.from(uniqueClientsMap.values()).sort((a, b) => {
-					if (!a.initialFailureDate && !b.initialFailureDate) return 0;
-					if (!a.initialFailureDate) return 1;
-					if (!b.initialFailureDate) return -1;
-					return (
-						a.initialFailureDate.getTime() - b.initialFailureDate.getTime()
-					);
+					if (!a.initialFailureDate || !b.initialFailureDate) {
+						return (
+							Number(!a.initialFailureDate) - Number(!b.initialFailureDate)
+						);
+					}
+					return compareDateOnly(a.initialFailureDate, b.initialFailureDate);
 				});
 			},
 			60,

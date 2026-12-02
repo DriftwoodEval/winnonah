@@ -253,11 +253,7 @@ export const IssueList = ({
 										{client.initialFailureDate && (
 											<div className="text-xs text-muted-foreground">
 												(first failed{" "}
-												{format(
-													new Date(client.initialFailureDate),
-													"MM/dd/yy",
-												)}
-												)
+												{formatShortDate(client.initialFailureDate)})
 											</div>
 										)}
 										{showOutreachLog &&

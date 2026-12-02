@@ -146,18 +146,30 @@ def get_drive_service():
     return _drive_local.service
 
 
-@lru_cache(maxsize=1)
+_sheets_local = threading.local()
+
+
 def get_sheets_service():
-    """Get the Google Sheets service, reusing the same instance across calls."""
-    creds = google_authenticate()
-    return build_google_service("sheets", "v4", creds)
+    """Get the Google Sheets service, reusing one instance per thread (see
+    get_drive_service for why threads must not share one)."""
+    if not hasattr(_sheets_local, "service"):
+        _sheets_local.service = build_google_service(
+            "sheets", "v4", google_authenticate()
+        )
+    return _sheets_local.service
 
 
-@lru_cache(maxsize=1)
+_gmail_local = threading.local()
+
+
 def get_gmail_service():
-    """Get the Gmail service, reusing the same instance across calls."""
-    creds = google_authenticate()
-    return build_google_service("gmail", "v1", creds)
+    """Get the Gmail service, reusing one instance per thread (see
+    get_drive_service for why threads must not share one)."""
+    if not hasattr(_gmail_local, "service"):
+        _gmail_local.service = build_google_service(
+            "gmail", "v1", google_authenticate()
+        )
+    return _gmail_local.service
 
 
 _calendar_local = threading.local()

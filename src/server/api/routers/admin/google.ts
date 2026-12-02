@@ -1,6 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
 import { TRPCError } from "@trpc/server";
-import { differenceInMonths, differenceInYears } from "date-fns";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { distance as levDistance } from "fastest-levenshtein";
 import z from "zod";
@@ -39,6 +38,7 @@ import {
 	getAppointmentsRequired,
 	getInsuranceShortName,
 	hasPermission,
+	recordsNeededForDob,
 } from "~/lib/utils";
 import { setAuditDetail } from "~/server/api/audit";
 import { getClosestOfficeKeyByDriveTime } from "~/server/api/filters";
@@ -137,16 +137,7 @@ const getPreviewData = async (ctx: Context, clientId: number) => {
 
 	const evalQsNeeded = appointmentsRequired === 1;
 
-	// Calculate records needed status
-	const ageInMonths = differenceInMonths(new Date(), new Date(client.dob));
-	const ageInYears = differenceInYears(new Date(), new Date(client.dob));
-
-	let recordsNeeded: "Needed" | "Not Needed" | null = null;
-	if (ageInMonths >= 33 && ageInYears < 19) {
-		recordsNeeded = "Needed";
-	} else if (ageInYears >= 20) {
-		recordsNeeded = "Not Needed";
-	}
+	const recordsNeeded = recordsNeededForDob(client.dob);
 
 	let location: string | null = null;
 	if (client.latitude && client.longitude) {
@@ -1276,21 +1267,7 @@ export const googleRouter = createTRPCRouter({
 			}
 
 			try {
-				// Update recordsNeeded field appropriately based on age
-				// if 2 years and 9 months (33 months) or older, and less than 19, set records needed
-				// if 20 and up set records not needed
-				const ageInMonths = differenceInMonths(
-					new Date(),
-					new Date(client.dob),
-				);
-				const ageInYears = differenceInYears(new Date(), new Date(client.dob));
-
-				let recordsNeeded: "Needed" | "Not Needed" | null = null;
-				if (ageInMonths >= 33 && ageInYears < 19) {
-					recordsNeeded = "Needed";
-				} else if (ageInYears >= 20) {
-					recordsNeeded = "Not Needed";
-				}
+				const recordsNeeded = recordsNeededForDob(client.dob);
 
 				if (recordsNeeded) {
 					await ctx.db

@@ -25,6 +25,7 @@ import {
 	mapInsuranceToShortNames,
 	normalizePhoneNumber,
 	parseDateOnly,
+	recordsNeededForDob,
 	reportPaidDate,
 	sanitizeFailureReason,
 	toBusinessZonedTime,
@@ -281,6 +282,31 @@ describe("formatClientAge", () => {
 
 	it("formats the years-only form", () => {
 		expect(formatClientAge("2020-08-10", "years")).toBe("6");
+	});
+});
+
+describe("recordsNeededForDob", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-08-10T16:00:00Z"));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("needs records from 33 months on its exact day", () => {
+		expect(recordsNeededForDob("2023-11-10")).toBe("Needed");
+		expect(recordsNeededForDob("2023-11-11")).toBeNull();
+	});
+
+	it("leaves 19 undecided and marks 20 and up not needed", () => {
+		expect(recordsNeededForDob("2007-08-10")).toBeNull();
+		expect(recordsNeededForDob("2006-08-10")).toBe("Not Needed");
+	});
+
+	it("returns null for a missing DOB", () => {
+		expect(recordsNeededForDob(null)).toBeNull();
 	});
 });
 

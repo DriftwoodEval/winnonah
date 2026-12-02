@@ -95,7 +95,9 @@ export const ISSUE_LISTS = {
 			i % 2 === 0
 				? "Qs pending (3 reminders)"
 				: "Qs pending (3 reminders, post-eval)",
-		initialFailureDate: new Date(NOW - (20 + i * 9) * DAY),
+		initialFailureDate: new Date(NOW - (20 + i * 9) * DAY)
+			.toISOString()
+			.slice(0, 10),
 	})),
 } satisfies Record<string, unknown[]>;
 

@@ -25,7 +25,7 @@ import {
 	SelectValue,
 } from "@ui/select";
 import { Textarea } from "@ui/textarea";
-import { differenceInMonths, differenceInYears, format } from "date-fns";
+import { format } from "date-fns";
 import {
 	AlertCircle,
 	Armchair,
@@ -50,7 +50,11 @@ import { usePausedClientWarning } from "~/hooks/use-paused-client-warning";
 import { ALLOWED_ASD_ADHD_VALUES } from "~/lib/constants";
 import type { Client } from "~/lib/models";
 import { REFERRAL_FIELD_LABELS } from "~/lib/referral-history";
-import { isBabyNetInsurance, isNotesOnlyClientId } from "~/lib/utils";
+import {
+	calculateAgeYearsMonths,
+	isBabyNetInsurance,
+	isNotesOnlyClientId,
+} from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { ReferralHistoryButton } from "./ReferralHistory";
 
@@ -389,8 +393,13 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 	const isAdhd = client.asdAdhd === "ADHD";
 	const isSpanish = client.language === "Spanish";
 
-	const ageInMonths = differenceInMonths(new Date(), new Date(client.dob));
-	const ageInYears = differenceInYears(new Date(), new Date(client.dob));
+	// An unparseable DOB gives NaN, so every age check below comes out false.
+	const age = calculateAgeYearsMonths(client.dob) ?? {
+		years: Number.NaN,
+		months: Number.NaN,
+	};
+	const ageInYears = age.years;
+	const ageInMonths = age.years * 12 + age.months;
 	const showSchoolQuestion = ageInMonths >= 33 && ageInYears <= 19;
 	const isUnder3 = ageInYears < 3;
 	const isBetween2And3 = ageInYears >= 2 && ageInYears < 3;
