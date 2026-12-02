@@ -83,6 +83,18 @@ def test_labels_are_found_by_ocr_on_a_scanned_page():
     assert rect.y1 == pytest.approx(100, abs=10)
 
 
+def test_ocr_timeout_raises_value_error():
+    page = pymupdf.open().new_page()
+    with (
+        patch(
+            "utils.dds_fax.pytesseract.image_to_data",
+            side_effect=RuntimeError("Tesseract process timeout"),
+        ),
+        pytest.raises(ValueError, match="timed out"),
+    ):
+        find_label(page, "Payee Name and Address:")
+
+
 def test_cover_page_alone_with_note():
     result = pymupdf.open(
         stream=build_dds_fax_pdf(FAX, _png(), note="No evaluation on file"),

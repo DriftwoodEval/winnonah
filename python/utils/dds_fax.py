@@ -70,14 +70,24 @@ NOTE_HEIGHT = 90
 # are found by OCR on a render of the page at this zoom (72 dpi * zoom).
 OCR_ZOOM = 3
 
+# A page normally OCRs in a few seconds. The limit kills a stuck tesseract
+# so it can't hold an API worker thread indefinitely.
+OCR_TIMEOUT_SECONDS = 60
+
 
 def ocr_lines(page: pymupdf.Page) -> list[list[tuple[str, pymupdf.Rect]]]:
-    """OCR a render of the page into lines of (word, rect in page points)."""
+    """OCR a render of the page into lines of (word, rect in page points).
+    Raises ValueError if OCR takes longer than OCR_TIMEOUT_SECONDS."""
     pixmap = page.get_pixmap(matrix=pymupdf.Matrix(OCR_ZOOM, OCR_ZOOM))
-    data = pytesseract.image_to_data(
-        Image.open(io.BytesIO(pixmap.tobytes("png"))),
-        output_type=pytesseract.Output.DICT,
-    )
+    try:
+        data = pytesseract.image_to_data(
+            Image.open(io.BytesIO(pixmap.tobytes("png"))),
+            output_type=pytesseract.Output.DICT,
+            timeout=OCR_TIMEOUT_SECONDS,
+        )
+    except RuntimeError as e:
+        # pytesseract kills the process and raises RuntimeError on timeout.
+        raise ValueError("Reading the DDS fax timed out, try again shortly") from e
     lines = defaultdict(list)
     for i, text in enumerate(data["text"]):
         if not text.strip():

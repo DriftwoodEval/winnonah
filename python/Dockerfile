@@ -21,6 +21,11 @@ ENV CHROME_BIN=/usr/bin/chromium \
     PYTHONUNBUFFERED=1 \
     HF_HOME=/app/cache/huggingface
 
+# One OpenMP thread per tesseract. Its default of one per core makes
+# concurrent OCR runs (API previews plus cron jobs) thrash the CPU until
+# each takes hours and the API's threadpool is used up waiting on them.
+ENV OMP_THREAD_LIMIT=1
+
 FROM base AS test
 CMD ["uv", "run", "pytest"]
 
