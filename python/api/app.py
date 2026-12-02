@@ -1574,19 +1574,26 @@ async def office_drive_times(
     emr_office_drive_time, so opening this popup doubles as an on-demand
     refresh of the closest-office ranking without waiting on the backfill.
     """
-    conn = get_db()
+    # pymysql blocks, so every database call below runs on a worker thread to
+    # keep the event loop free for other requests while this one waits.
+    conn = await asyncio.to_thread(get_db)
     try:
-        with conn.cursor() as cursor:
-            cursor.execute(
-                f"SELECT latitude, longitude FROM {TABLE_CLIENT} WHERE id = %s",
-                (client_id,),
-            )
-            client_row = cursor.fetchone()
-            cursor.execute(
-                f"SELECT `key`, prettyName, latitude, longitude FROM {TABLE_OFFICE} "
-                "WHERE archived = 0"
-            )
-            office_rows = cursor.fetchall()
+
+        def load_rows():
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    f"SELECT latitude, longitude FROM {TABLE_CLIENT} WHERE id = %s",
+                    (client_id,),
+                )
+                client_row = cursor.fetchone()
+                cursor.execute(
+                    f"SELECT `key`, prettyName, latitude, longitude FROM {TABLE_OFFICE} "
+                    "WHERE archived = 0"
+                )
+                office_rows = cursor.fetchall()
+            return client_row, office_rows
+
+        client_row, office_rows = await asyncio.to_thread(load_rows)
 
         if not client_row:
             raise HTTPException(status_code=404, detail="Client not found")
@@ -1596,7 +1603,7 @@ async def office_drive_times(
             )
 
         start = f"{client_row['latitude']}, {client_row['longitude']}"
-        cached = get_cached_drive_times(conn, client_id)
+        cached = await asyncio.to_thread(get_cached_drive_times, conn, client_id)
         fresh_cutoff = now_utc().replace(tzinfo=None) - ON_DEMAND_FRESH
         semaphore = asyncio.Semaphore(WAZE_MAX_CONCURRENCY)
 
@@ -1657,7 +1664,8 @@ async def office_drive_times(
         # can't be shared across the concurrent resolve() coroutines above.
         for drive_time, was_fetched in resolved:
             if was_fetched:
-                save_drive_time(
+                await asyncio.to_thread(
+                    save_drive_time,
                     conn,
                     client_id,
                     drive_time.key,
@@ -1665,7 +1673,7 @@ async def office_drive_times(
                     drive_time.distance_miles,
                 )
     finally:
-        conn.close()
+        await asyncio.to_thread(conn.close)
 
     return sorted(
         (drive_time for drive_time, _ in resolved),

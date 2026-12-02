@@ -1182,8 +1182,12 @@ async def handle_webhook(
         with contextlib.suppress(Exception):
             received_at = datetime.fromisoformat(created_at_str)
 
+    # A sync task runs on the threadpool, and asyncio.run gives the reply its
+    # own event loop there, so its blocking database calls never stall the
+    # API's main loop (the same approach as reminder_cron).
     background_tasks.add_task(
-        handle_incoming_reply, sender_phone, message_body, message_id, received_at
+        asyncio.run,
+        handle_incoming_reply(sender_phone, message_body, message_id, received_at),
     )
 
     return {"status": "ok"}
