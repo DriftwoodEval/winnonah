@@ -552,12 +552,6 @@ export const getPriorityInfo = () => {
 };
 
 export const clientRouter = createTRPCRouter({
-	getAll: protectedProcedure.query(async ({ ctx }) => {
-		const clients = await ctx.db.query.clients.findMany({});
-
-		return clients;
-	}),
-
 	directory: protectedProcedure
 		.input(directoryFilterSchema)
 		.query(async ({ ctx, input }) => {
@@ -1522,17 +1516,6 @@ export const clientRouter = createTRPCRouter({
 				.set({ medicaidRecheck: true })
 				.where(eq(clients.id, input.clientId));
 		}),
-
-	getSorted: protectedProcedure.query(async ({ ctx }) => {
-		const { sortReasonSQL, orderBySQL } = getPriorityInfo();
-
-		const allSortedClients = await ctx.db.query.clients.findMany({
-			extras: { sortReason: sortReasonSQL },
-			orderBy: orderBySQL,
-		});
-
-		return allSortedClients;
-	}),
 
 	getByNpi: protectedProcedure
 		.input(z.number())

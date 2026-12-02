@@ -126,11 +126,6 @@ function toDate(value: string | Date): Date {
 	return value instanceof Date ? value : new Date(value);
 }
 
-function isEventLocked(_event: CalendarEvent): boolean {
-	// return isBefore(toDate(_event.start), startOfDay(addMonths(new Date(), 1)));
-	return false;
-}
-
 function buildEventsByDate(events: CalendarEvent[]): EventsByDate {
 	return events.reduce<EventsByDate>((acc, event) => {
 		if (!event.id) return acc;
@@ -180,23 +175,7 @@ function RecurrenceBadge({ recurrence }: { recurrence?: string[] }) {
 	);
 }
 
-function EventLockButton({
-	locked,
-	onEdit,
-}: {
-	locked: boolean;
-	onEdit: () => void;
-}) {
-	if (locked) {
-		return (
-			<div
-				className="absolute top-2 right-2 p-1 text-muted-foreground"
-				title="Events less than one month away are locked."
-			>
-				<Lock className="h-4 w-4" />
-			</div>
-		);
-	}
+function EventEditButton({ onEdit }: { onEdit: () => void }) {
 	return (
 		<button
 			className="absolute top-2 right-2 rounded-md p-1 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted"
@@ -249,7 +228,6 @@ function ListViewEvent({
 	onEdit: (e: EditingEvent) => void;
 	readOnly?: boolean;
 }) {
-	const locked = isEventLocked(event);
 	const editing = toEditingEvent(event);
 
 	return (
@@ -261,10 +239,7 @@ function ListViewEvent({
 			key={`${dateKey}-${event.id}`}
 		>
 			{!readOnly && (
-				<EventLockButton
-					locked={locked}
-					onEdit={() => editing && onEdit(editing)}
-				/>
+				<EventEditButton onEdit={() => editing && onEdit(editing)} />
 			)}
 			<div className="flex flex-wrap items-center gap-2">
 				<p
@@ -464,8 +439,7 @@ function CalendarDayHeader({
 
 	const today = isSameDay(day, new Date());
 
-	// const isLocked = isBefore(day, startOfDay(addMonths(new Date(), 1)));
-	const isLocked = readOnly || false;
+	const isLocked = !!readOnly;
 
 	return (
 		<button
@@ -532,7 +506,7 @@ function AllDayEventBadge({
 	readOnly?: boolean;
 }) {
 	const editing = toEditingEvent(event);
-	const locked = readOnly || isEventLocked(event);
+	const locked = !!readOnly;
 
 	const handleActivate = () => {
 		if (!locked && editing) onEdit(editing);
@@ -589,7 +563,7 @@ function CalendarTimedEvent({
 	const end = toDate(event.end);
 	const startMinutes = start.getHours() * 60 + start.getMinutes();
 	const durationMinutes = differenceInMinutes(end, start);
-	const locked = readOnly || isEventLocked(event);
+	const locked = !!readOnly;
 	const editing = toEditingEvent(event);
 
 	const recurrenceDesc = getRecurrenceDescription(event.recurrence);
@@ -750,11 +724,7 @@ function CalendarView({
 									(e) => !e.isAllDay,
 								);
 
-								// const isLocked = isBefore(
-								// 	day,
-								// 	startOfDay(addMonths(new Date(), 1)),
-								// );
-								const isLocked = readOnly || false;
+								const isLocked = !!readOnly;
 
 								return (
 									<button
@@ -788,17 +758,6 @@ function CalendarView({
 											);
 
 											const endDate = add(startDate, { hours: 1 });
-
-											// const isLocked = isBefore(
-											// 	startDate,
-											// 	startOfDay(addMonths(new Date(), 1)),
-											// );
-											// if (isLocked) {
-											// 	toast.error(
-											// 		"Cannot create events in the locked period.",
-											// 	);
-											// 	return;
-											// }
 
 											onEdit({
 												id: "new",

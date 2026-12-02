@@ -201,7 +201,6 @@ export const FIXTURES: Fixtures = {
 	"users.getListFilters": {},
 	"listDismissals.list": [],
 	"clients.getDuplicateNames": duplicateNames,
-	"clients.getAll": FAKE_CLIENTS,
 	"appointments.getByClientId": appointmentsByClientId,
 	"clients.getInsurancePolicies": insurancePolicies,
 	"clients.getFailures": [],

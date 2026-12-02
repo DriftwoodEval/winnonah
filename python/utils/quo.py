@@ -5,7 +5,6 @@ import time
 import pandas as pd
 import requests
 from loguru import logger
-from tqdm import tqdm
 
 from utils.clients import _normalize_names, _remove_test_names
 
@@ -94,45 +93,6 @@ def _normalize_phone_number(phone_series: pd.Series) -> pd.Series:
     is_ten_digits = cleaned.str.len() == 10
     cleaned.loc[is_ten_digits] = "1" + cleaned.loc[is_ten_digits]
     return cleaned
-
-
-def _create_quo_contacts(contacts_df: pd.DataFrame):
-    """Creates contacts in Quo from a DataFrame."""
-    url = "https://api.quo.com/v1/contacts"
-    headers = {"Authorization": API_TOKEN, "Content-Type": "application/json"}
-    logger.debug(f"Creating {len(contacts_df)} contacts in Quo...")
-
-    success_count = 0
-    error_count = 0
-
-    for _, row in tqdm(
-        contacts_df.iterrows(), total=len(contacts_df), desc="Creating Contacts"
-    ):
-        payload = {
-            "defaultFields": {
-                "firstName": row["FIRSTNAME"],
-                "lastName": row["LASTNAME"],
-                "phoneNumbers": [{"value": f"+1{row['PHONE_NUMBER']}"}],
-            },
-            "source": "winnonah",
-            "externalId": row["CLIENT_ID"],
-        }
-        try:
-            response = requests.post(url, headers=headers, json=payload, timeout=30)
-            response.raise_for_status()
-            success_count += 1
-        except requests.exceptions.RequestException as err:
-            tqdm.write(
-                f"  [ERROR] Failed to create contact {row['FIRSTNAME']} {row['LASTNAME']}: {err}"
-            )
-            tqdm.write(
-                f"  Response: {err.response.text if err.response else 'No response'}"
-            )
-            error_count += 1
-
-    logger.info(
-        f"\nSync complete. Successfully created: {success_count}, Failed: {error_count}"
-    )
 
 
 def _process_demographic_data(
