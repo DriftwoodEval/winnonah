@@ -1,7 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import z from "zod";
-import { env } from "~/env";
 import type { PermissionsObject } from "~/lib/types";
 import { hasPermission } from "~/lib/utils";
 import {
@@ -81,14 +80,9 @@ export const pyConfigRouter = createTRPCRouter({
 				});
 			}
 
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
-			const response = await pyFetch(
-				`${env.PY_API}/gmail/verification-code/${input.key}`,
-				{
-					headers: { Cookie: cookieHeader },
-				},
-			);
+			const response = await pyFetch(`/gmail/verification-code/${input.key}`, {
+				session: ctx.headers,
+			});
 
 			if (response.status === 404) {
 				throw new TRPCError({

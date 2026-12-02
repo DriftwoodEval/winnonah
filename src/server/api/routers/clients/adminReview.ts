@@ -201,19 +201,15 @@ export const adminReviewRouter = createTRPCRouter({
 						? `https://${env.NEXT_PUBLIC_APP_DOMAIN}/clients/${client.hash}?tab=admin-review`
 						: null;
 
-					const cookieHeader = ctx.headers.get("cookie") ?? "";
-					await pyFetch(`${env.PY_API}/notifications/admin-review-claimed`, {
+					await pyFetch(`/notifications/admin-review-claimed`, {
 						method: "POST",
-						headers: {
-							"Content-Type": "application/json",
-							Cookie: cookieHeader,
-						},
-						body: JSON.stringify({
+						session: ctx.headers,
+						json: {
 							user_email: input.userEmail,
 							client_name: client?.fullName ?? "Unknown Client",
 							claimer_name: ctx.session.user.name ?? ctx.session.user.email,
 							client_url: clientUrl,
-						}),
+						},
 					});
 				} catch (error) {
 					ctx.logger.error(

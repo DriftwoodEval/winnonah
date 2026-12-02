@@ -12,7 +12,6 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { z } from "zod";
-import { env } from "~/env";
 import { fetchWithCache, invalidateCache } from "~/lib/cache";
 import {
 	REPORT_QUEUE_FOLDER_ID,
@@ -124,9 +123,9 @@ async function reconcileReports(ctx: AuthedContext) {
  */
 async function reconcileReportQueueState(ctx: AuthedContext) {
 	try {
-		const res = await pyFetch(`${env.PY_API}/reports/reconcile`, {
+		const res = await pyFetch(`/reports/reconcile`, {
 			method: "POST",
-			headers: { Cookie: ctx.headers.get("cookie") ?? "" },
+			session: ctx.headers,
 			signal: AbortSignal.timeout(4000),
 		});
 		if (!res.ok) {
@@ -666,13 +665,11 @@ export const reportsRouter = createTRPCRouter({
 				audit.claimedAfter = remaining.length;
 				audit.writerEmail = writer?.email ?? null;
 
-				const cookieHeader = ctx.headers.get("cookie") ?? "";
 				let queueCount = 0;
 				try {
-					const res = await pyFetch(
-						`${env.PY_API}/folders/${REPORT_QUEUE_FOLDER_ID}`,
-						{ headers: { Cookie: cookieHeader } },
-					);
+					const res = await pyFetch(`/folders/${REPORT_QUEUE_FOLDER_ID}`, {
+						session: ctx.headers,
+					});
 					if (res.ok) {
 						const data = (await res.json()) as { folders: unknown[] };
 						queueCount = data.folders.length;
@@ -685,21 +682,15 @@ export const reportsRouter = createTRPCRouter({
 				}
 
 				try {
-					const res = await pyFetch(
-						`${env.PY_API}/notifications/report-approved`,
-						{
-							method: "POST",
-							headers: {
-								"Content-Type": "application/json",
-								Cookie: cookieHeader,
-							},
-							body: JSON.stringify({
-								user_email: writer?.email,
-								report_name: report.folderName,
-								queue_count: queueCount,
-							}),
+					const res = await pyFetch(`/notifications/report-approved`, {
+						method: "POST",
+						session: ctx.headers,
+						json: {
+							user_email: writer?.email,
+							report_name: report.folderName,
+							queue_count: queueCount,
 						},
-					);
+					});
 					audit.notified = res.ok;
 					audit.queueCount = queueCount;
 				} catch (error) {

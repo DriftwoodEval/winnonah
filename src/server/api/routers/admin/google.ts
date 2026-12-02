@@ -3,7 +3,6 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { distance as levDistance } from "fastest-levenshtein";
 import z from "zod";
-import { env } from "~/env";
 import { fetchWithCache, invalidateCache } from "~/lib/cache";
 import { isCharterSchoolUnconfirmed } from "~/lib/client-blockers";
 import {
@@ -216,17 +215,13 @@ export const googleRouter = createTRPCRouter({
 
 	findDuplicates: permissionProcedure("issues:duplicate-drive").query(
 		async ({ ctx }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
 			return fetchWithCache(
 				ctx,
 				CACHE_KEY_DUPLICATES,
 				async () => {
-					const response = await pyFetch(`${env.PY_API}/folders/duplicates`, {
+					const response = await pyFetch(`/folders/duplicates`, {
 						signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
-						headers: {
-							Cookie: cookieHeader,
-						},
+						session: ctx.headers,
 					});
 
 					if (!response.ok) {
@@ -1297,16 +1292,9 @@ export const googleRouter = createTRPCRouter({
 	getFolders: permissionProcedure("reports:approve")
 		.input(z.object({ parentId: z.string() }))
 		.query(async ({ input, ctx }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
-			const response = await pyFetch(
-				`${env.PY_API}/folders/${input.parentId}`,
-				{
-					headers: {
-						Cookie: cookieHeader,
-					},
-				},
-			);
+			const response = await pyFetch(`/folders/${input.parentId}`, {
+				session: ctx.headers,
+			});
 
 			if (!response.ok) {
 				console.error(
@@ -1324,11 +1312,9 @@ export const googleRouter = createTRPCRouter({
 	getQueueCount: protectedProcedure
 		.input(z.object({ sourceId: z.string() }))
 		.query(async ({ input, ctx }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
 			const [folderResponse, user] = await Promise.all([
-				pyFetch(`${env.PY_API}/folders/${input.sourceId}`, {
-					headers: { Cookie: cookieHeader },
+				pyFetch(`/folders/${input.sourceId}`, {
+					session: ctx.headers,
 				}),
 				ctx.db.query.users.findFirst({
 					where: eq(users.id, ctx.session.user.id),
@@ -1383,16 +1369,9 @@ export const googleRouter = createTRPCRouter({
 	getWriterFolder: protectedProcedure
 		.input(z.object({ parentId: z.string() }))
 		.query(async ({ input, ctx }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
-			const response = await pyFetch(
-				`${env.PY_API}/folders/writer/${input.parentId}`,
-				{
-					headers: {
-						Cookie: cookieHeader,
-					},
-				},
-			);
+			const response = await pyFetch(`/folders/writer/${input.parentId}`, {
+				session: ctx.headers,
+			});
 
 			if (!response.ok) {
 				if (response.status === 404) {
@@ -1424,8 +1403,6 @@ export const googleRouter = createTRPCRouter({
 				}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
 			const userName = ctx.session.user.name;
 			if (!userName) throw new Error("No user name found in session");
 
@@ -1460,10 +1437,9 @@ export const googleRouter = createTRPCRouter({
 
 			const blocked = user?.blockedEvaluatorNpis ?? [];
 			if (blocked.length > 0) {
-				const peekResponse = await pyFetch(
-					`${env.PY_API}/folders/${input.sourceId}`,
-					{ headers: { Cookie: cookieHeader } },
-				);
+				const peekResponse = await pyFetch(`/folders/${input.sourceId}`, {
+					session: ctx.headers,
+				});
 				if (peekResponse.ok) {
 					const peekData = (await peekResponse.json()) as {
 						folders: { id: string; name: string }[];
@@ -1497,13 +1473,13 @@ export const googleRouter = createTRPCRouter({
 				}
 			}
 
-			const response = await pyFetch(`${env.PY_API}/folders/claim`, {
+			const response = await pyFetch(`/folders/claim`, {
 				method: "POST",
-				headers: { "Content-Type": "application/json", Cookie: cookieHeader },
-				body: JSON.stringify({
+				session: ctx.headers,
+				json: {
 					source_parent_id: input.sourceId,
 					destination_parent_id: input.destId,
-				}),
+				},
 			});
 
 			const data = (await response.json()) as {
@@ -1640,15 +1616,13 @@ export const googleRouter = createTRPCRouter({
 				);
 
 			if (approvedFolder) {
-				const cookieHeader = ctx.headers.get("cookie") ?? "";
-
 				// Fetch current queue count
 				let queueCount = 0;
 				try {
 					const foldersResponse = await pyFetch(
-						`${env.PY_API}/folders/${REPORT_QUEUE_FOLDER_ID}`,
+						`/folders/${REPORT_QUEUE_FOLDER_ID}`,
 						{
-							headers: { Cookie: cookieHeader },
+							session: ctx.headers,
 						},
 					);
 					if (foldersResponse.ok) {
@@ -1665,17 +1639,14 @@ export const googleRouter = createTRPCRouter({
 				}
 
 				try {
-					await pyFetch(`${env.PY_API}/notifications/report-approved`, {
+					await pyFetch(`/notifications/report-approved`, {
 						method: "POST",
-						headers: {
-							"Content-Type": "application/json",
-							Cookie: cookieHeader,
-						},
-						body: JSON.stringify({
+						session: ctx.headers,
+						json: {
 							user_email: userToNotify?.email,
 							report_name: approvedFolder.name,
 							queue_count: queueCount,
-						}),
+						},
 					});
 				} catch (error) {
 					ctx.logger.error(

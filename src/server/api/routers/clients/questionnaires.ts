@@ -18,7 +18,6 @@ import {
 	or,
 } from "drizzle-orm";
 import { z } from "zod";
-import { env } from "~/env";
 import { fetchIssueList, invalidateCache } from "~/lib/cache";
 import { QUESTIONNAIRE_STATUSES } from "~/lib/constants";
 import { updatePunchData } from "~/lib/integrations/google";
@@ -422,14 +421,11 @@ export const questionnaireRouter = createTRPCRouter({
 			if (input.questionnaireId)
 				params.set("questionnaire_id", String(input.questionnaireId));
 
-			const res = await pyFetch(
-				`${env.PY_API}/questionnaires/check-pdfs?${params}`,
-				{
-					signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
-					method: "POST",
-					headers: { Cookie: ctx.headers.get("cookie") ?? "" },
-				},
-			);
+			const res = await pyFetch(`/questionnaires/check-pdfs?${params}`, {
+				signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
+				method: "POST",
+				session: ctx.headers,
+			});
 			if (!res.ok) {
 				ctx.logger.error(
 					{ status: res.status },

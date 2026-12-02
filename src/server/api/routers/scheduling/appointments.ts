@@ -14,7 +14,6 @@ import {
 	sql,
 } from "drizzle-orm";
 import { z } from "zod";
-import { env } from "~/env";
 import { formatAppointmentInfoBlock } from "~/lib/appointment-info-block";
 import { isVirtualAppointment } from "~/lib/checkin";
 import { BUSINESS_TIMEZONE } from "~/lib/constants";
@@ -657,12 +656,11 @@ export const appointmentRouter = createTRPCRouter({
 						: "Appointment confirmation removed",
 				);
 
-				const cookieHeader = ctx.headers.get("cookie") ?? "";
 				void pyFetch(
-					`${env.PY_API}/appointments/${id}/confirm-calendar?confirmed=${confirmed}`,
+					`/appointments/${id}/confirm-calendar?confirmed=${confirmed}`,
 					{
 						method: "POST",
-						headers: { Cookie: cookieHeader },
+						session: ctx.headers,
 					},
 				).catch((err) =>
 					ctx.logger.error(
@@ -738,7 +736,7 @@ export const appointmentRouter = createTRPCRouter({
 		.input(z.object({ appointmentId: z.string() }))
 		.query(async ({ input }) => {
 			const response = await pyFetch(
-				`${env.PY_API}/pyapi/appointment-reminders/preview/${input.appointmentId}`,
+				`/pyapi/appointment-reminders/preview/${input.appointmentId}`,
 			);
 			if (!response.ok) {
 				if (response.status === 404)

@@ -24,7 +24,6 @@ import {
 } from "drizzle-orm";
 import { distance as levDistance } from "fastest-levenshtein";
 import { z } from "zod";
-import { env } from "~/env";
 import {
 	type AssessmentSnapshot,
 	aggregateBillingCodes,
@@ -1378,11 +1377,9 @@ export const clientRouter = createTRPCRouter({
 	getOfficeDriveTimes: protectedProcedure
 		.input(z.number())
 		.query(async ({ ctx, input }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await pyFetch(
-				`${env.PY_API}/clients/${input}/office-drive-times`,
-				{ headers: { Cookie: cookieHeader } },
-			);
+			const response = await pyFetch(`/clients/${input}/office-drive-times`, {
+				session: ctx.headers,
+			});
 
 			if (!response.ok) {
 				if (response.status === 404 || response.status === 422) return [];
@@ -2016,18 +2013,14 @@ export const clientRouter = createTRPCRouter({
 
 				if (noPaymentMethodOrNoEligors.length === 0) return [];
 
-				const cookieHeader = ctx.headers.get("cookie") ?? "";
 				const response = await pyFetch(
-					`${env.PY_API}/clients/possible-private-pay-reasons`,
+					`/clients/possible-private-pay-reasons`,
 					{
 						method: "POST",
-						headers: {
-							"Content-Type": "application/json",
-							Cookie: cookieHeader,
-						},
-						body: JSON.stringify({
+						session: ctx.headers,
+						json: {
 							client_ids: noPaymentMethodOrNoEligors.map((c) => c.id),
-						}),
+						},
 					},
 				);
 
@@ -2888,10 +2881,9 @@ export const clientRouter = createTRPCRouter({
 				input.schoolDistrict !== undefined &&
 				input.schoolDistrict !== currentClient.schoolDistrict
 			) {
-				const cookieHeader = ctx.headers.get("cookie") ?? "";
-				void pyFetch(`${env.PY_API}/rematch/client/${input.clientId}`, {
+				void pyFetch(`/rematch/client/${input.clientId}`, {
 					method: "POST",
-					headers: { Cookie: cookieHeader },
+					session: ctx.headers,
 				}).catch((err) =>
 					ctx.logger.error(err, "Failed to trigger client rematch"),
 				);
@@ -3643,10 +3635,8 @@ export const clientRouter = createTRPCRouter({
 	// TODO: move this?
 	getCsvFileInfo: permissionProcedure("clients:download").query(
 		async ({ ctx }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
-			const response = await pyFetch(`${env.PY_API}/download-info`, {
-				headers: { Cookie: cookieHeader },
+			const response = await pyFetch(`/download-info`, {
+				session: ctx.headers,
 			});
 
 			if (!response.ok) {
@@ -3662,10 +3652,8 @@ export const clientRouter = createTRPCRouter({
 
 	getScriptRunInfo: permissionProcedure("clients:download").query(
 		async ({ ctx }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
-			const response = await pyFetch(`${env.PY_API}/script-run-info`, {
-				headers: { Cookie: cookieHeader },
+			const response = await pyFetch(`/script-run-info`, {
+				session: ctx.headers,
 			});
 
 			if (!response.ok) {
@@ -3692,10 +3680,8 @@ export const clientRouter = createTRPCRouter({
 			]),
 		)
 		.mutation(async ({ ctx, input }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
-			const response = await pyFetch(`${env.PY_API}/download/${input}`, {
-				headers: { Cookie: cookieHeader },
+			const response = await pyFetch(`/download/${input}`, {
+				session: ctx.headers,
 			});
 
 			if (!response.ok) {
@@ -3714,8 +3700,6 @@ export const clientRouter = createTRPCRouter({
 	downloadSelectHealthForm: permissionProcedure("clients:pa-forms")
 		.input(z.object({ clientId: z.number() }))
 		.mutation(async ({ ctx, input }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-
 			const client = await ctx.db.query.clients.findFirst({
 				where: eq(clients.id, input.clientId),
 				columns: { primaryInsurance: true, assessmentData: true },
@@ -3759,14 +3743,11 @@ export const clientRouter = createTRPCRouter({
 				}
 			}
 
-			const response = await pyFetch(
-				`${env.PY_API}/forms/select-health/${input.clientId}`,
-				{
-					method: "POST",
-					headers: { Cookie: cookieHeader, "Content-Type": "application/json" },
-					body: JSON.stringify({ cptCodes }),
-				},
-			);
+			const response = await pyFetch(`/forms/select-health/${input.clientId}`, {
+				method: "POST",
+				session: ctx.headers,
+				json: { cptCodes },
+			});
 
 			if (!response.ok) {
 				console.error(

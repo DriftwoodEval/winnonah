@@ -1,7 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { env } from "~/env";
 import {
 	DEFAULT_POST_VISIT_MESSAGE,
 	MAX_POST_VISIT_ATTACHMENT_BYTES,
@@ -35,12 +34,12 @@ const MAX_BASE64_LENGTH =
 	Math.ceil((MAX_POST_VISIT_ATTACHMENT_BYTES * 4) / 3) + 4;
 
 async function callSidecar(
-	cookie: string | null,
+	session: Headers,
 	init: { method: "GET" } | { method: "PUT"; body: Uint8Array<ArrayBuffer> },
 ) {
-	const res = await pyFetch(`${env.PY_API}${PATH}`, {
+	const res = await pyFetch(PATH, {
 		...init,
-		headers: { Cookie: cookie ?? "" },
+		session,
 	}).catch(() => {
 		throw new TRPCError({
 			code: "INTERNAL_SERVER_ERROR",
@@ -82,13 +81,13 @@ export const postVisitAttachmentRouter = createTRPCRouter({
 		}),
 
 	get: protectedProcedure.query(({ ctx }) =>
-		callSidecar(ctx.headers.get("cookie"), { method: "GET" }),
+		callSidecar(ctx.headers, { method: "GET" }),
 	),
 
 	set: protectedProcedure
 		.input(z.object({ base64: z.string().min(1).max(MAX_BASE64_LENGTH) }))
 		.mutation(({ ctx, input }) =>
-			callSidecar(ctx.headers.get("cookie"), {
+			callSidecar(ctx.headers, {
 				method: "PUT",
 				body: new Uint8Array(Buffer.from(input.base64, "base64")),
 			}),

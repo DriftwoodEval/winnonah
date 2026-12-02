@@ -2,7 +2,6 @@ import { TRPCError } from "@trpc/server";
 import { fromZonedTime } from "date-fns-tz";
 import { and, asc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
-import { env } from "~/env";
 import { BUSINESS_TIMEZONE } from "~/lib/constants";
 import {
 	classifyAvailabilityEvents,
@@ -113,7 +112,6 @@ export const schedulingHelperRouter = createTRPCRouter({
 		.query(async ({ ctx, input }) => {
 			if (input.evaluatorNpis.length === 0) return {};
 
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
 			const params = new URLSearchParams({
 				npis: input.evaluatorNpis.join(","),
 				start: input.start.toISOString(),
@@ -121,9 +119,9 @@ export const schedulingHelperRouter = createTRPCRouter({
 			});
 
 			const response = await pyFetch(
-				`${env.PY_API}/evaluators/availability?${params.toString()}`,
+				`/evaluators/availability?${params.toString()}`,
 				{
-					headers: { Cookie: cookieHeader },
+					session: ctx.headers,
 					// Fail fast with a clear error instead of waiting out undici's 5 minute headers timeout.
 					signal: AbortSignal.timeout(20_000),
 				},
@@ -359,21 +357,17 @@ export const schedulingHelperRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await pyFetch(`${env.PY_API}/appointments/placeholder`, {
+			const response = await pyFetch(`/appointments/placeholder`, {
 				method: "POST",
-				headers: {
-					Cookie: cookieHeader,
-					"Content-Type": "application/json",
-				},
-				body: JSON.stringify({
+				session: ctx.headers,
+				json: {
 					client_id: input.clientId,
 					evaluator_npi: input.evaluatorNpi,
 					start_time: input.startTime,
 					end_time: input.endTime,
 					da_eval: input.daEval,
 					location_key: input.locationKey,
-				}),
+				},
 			});
 
 			if (!response.ok) {
@@ -412,19 +406,16 @@ export const schedulingHelperRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			const response = await pyFetch(`${env.PY_API}/appointments/shadow`, {
+			const response = await pyFetch(`/appointments/shadow`, {
 				method: "POST",
-				headers: {
-					Cookie: ctx.headers.get("cookie") ?? "",
-					"Content-Type": "application/json",
-				},
-				body: JSON.stringify({
+				session: ctx.headers,
+				json: {
 					appointment_id: input.appointmentId,
 					source_evaluator_npi: input.sourceEvaluatorNpi,
 					shadowing_evaluator_npi: input.shadowingEvaluatorNpi,
 					start_time: input.startTime,
 					end_time: input.endTime,
-				}),
+				},
 			});
 
 			if (!response.ok) {
@@ -446,10 +437,9 @@ export const schedulingHelperRouter = createTRPCRouter({
 				ctx.db,
 				input.appointmentId,
 			);
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
 			const response = await pyFetch(
-				`${env.PY_API}/appointments/placeholder/${input.appointmentId}`,
-				{ method: "DELETE", headers: { Cookie: cookieHeader } },
+				`/appointments/placeholder/${input.appointmentId}`,
+				{ method: "DELETE", session: ctx.headers },
 			);
 
 			if (!response.ok) {
@@ -493,10 +483,9 @@ export const schedulingHelperRouter = createTRPCRouter({
 						)
 				: [];
 
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
 			const response = await pyFetch(
-				`${env.PY_API}/appointments/placeholder/${input.appointmentId}/booked`,
-				{ method: "POST", headers: { Cookie: cookieHeader } },
+				`/appointments/placeholder/${input.appointmentId}/booked`,
+				{ method: "POST", session: ctx.headers },
 			);
 
 			if (!response.ok) {
@@ -542,22 +531,18 @@ export const schedulingHelperRouter = createTRPCRouter({
 		)
 		.mutation(async ({ ctx, input }) => {
 			const before = await loadPlaceholderForAudit(ctx.db, input.appointmentId);
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
 			const response = await pyFetch(
-				`${env.PY_API}/appointments/placeholder/${input.appointmentId}`,
+				`/appointments/placeholder/${input.appointmentId}`,
 				{
 					method: "PATCH",
-					headers: {
-						Cookie: cookieHeader,
-						"Content-Type": "application/json",
-					},
-					body: JSON.stringify({
+					session: ctx.headers,
+					json: {
 						evaluator_npi: input.evaluatorNpi,
 						start_time: input.startTime,
 						end_time: input.endTime,
 						location_key: input.locationKey,
 						da_eval: input.daEval,
-					}),
+					},
 				},
 			);
 
@@ -692,22 +677,15 @@ export const schedulingHelperRouter = createTRPCRouter({
 							})
 							.then((o) => o?.prettyName ?? input.officeKey);
 
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await pyFetch(
-				`${env.PY_API}/evaluators/planned-office`,
-				{
-					method: "POST",
-					headers: {
-						Cookie: cookieHeader,
-						"Content-Type": "application/json",
-					},
-					body: JSON.stringify({
-						evaluator_npi: input.evaluatorNpi,
-						date: input.date,
-						title: `Planned: ${officePrettyName}`,
-					}),
+			const response = await pyFetch(`/evaluators/planned-office`, {
+				method: "POST",
+				session: ctx.headers,
+				json: {
+					evaluator_npi: input.evaluatorNpi,
+					date: input.date,
+					title: `Planned: ${officePrettyName}`,
 				},
-			);
+			});
 
 			if (!response.ok) {
 				throw new Error(`Failed to plan office: ${response.status}`);
@@ -725,21 +703,14 @@ export const schedulingHelperRouter = createTRPCRouter({
 	unplanOffice: permissionProcedure(SCHEDULING_HELPER_PERMISSION)
 		.input(z.object({ evaluatorNpi: z.number(), date: z.string() }))
 		.mutation(async ({ ctx, input }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await pyFetch(
-				`${env.PY_API}/evaluators/planned-office`,
-				{
-					method: "DELETE",
-					headers: {
-						Cookie: cookieHeader,
-						"Content-Type": "application/json",
-					},
-					body: JSON.stringify({
-						evaluator_npi: input.evaluatorNpi,
-						date: input.date,
-					}),
+			const response = await pyFetch(`/evaluators/planned-office`, {
+				method: "DELETE",
+				session: ctx.headers,
+				json: {
+					evaluator_npi: input.evaluatorNpi,
+					date: input.date,
 				},
-			);
+			});
 
 			if (!response.ok) {
 				throw new Error(`Failed to unplan office: ${response.status}`);

@@ -1,7 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, ne, sql } from "drizzle-orm";
 import z from "zod";
-import { env } from "~/env";
 import { fetchWithCache, invalidateCache } from "~/lib/cache";
 import { USER_COLOR_COUNT } from "~/lib/user-colors";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
@@ -204,11 +203,9 @@ export const evaluatorRouter = createTRPCRouter({
 	getEligibilityDebug: permissionProcedure("settings:evaluators")
 		.input(z.number())
 		.query(async ({ ctx, input }) => {
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			const response = await pyFetch(
-				`${env.PY_API}/clients/${input}/eligibility-debug`,
-				{ headers: { Cookie: cookieHeader } },
-			);
+			const response = await pyFetch(`/clients/${input}/eligibility-debug`, {
+				session: ctx.headers,
+			});
 
 			if (!response.ok) {
 				if (response.status === 404) return null;
@@ -317,11 +314,10 @@ export const evaluatorRouter = createTRPCRouter({
 				CACHE_KEY_POSSIBLE_PRIVATE_PAY,
 			);
 
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			void pyFetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
+			void pyFetch(`/rematch/evaluator/${npiAsInt}`, {
 				method: "POST",
 				signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
-				headers: { Cookie: cookieHeader },
+				session: ctx.headers,
 			}).catch((err) =>
 				ctx.logger.error(err, "Failed to trigger evaluator rematch"),
 			);
@@ -458,11 +454,10 @@ export const evaluatorRouter = createTRPCRouter({
 				CACHE_KEY_POSSIBLE_PRIVATE_PAY,
 			);
 
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			void pyFetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
+			void pyFetch(`/rematch/evaluator/${npiAsInt}`, {
 				method: "POST",
 				signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
-				headers: { Cookie: cookieHeader },
+				session: ctx.headers,
 			}).catch((err) =>
 				ctx.logger.error(err, "Failed to trigger evaluator rematch"),
 			);
@@ -494,11 +489,10 @@ export const evaluatorRouter = createTRPCRouter({
 				CACHE_KEY_POSSIBLE_PRIVATE_PAY,
 			);
 
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			void pyFetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
+			void pyFetch(`/rematch/evaluator/${npiAsInt}`, {
 				method: "POST",
 				signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
-				headers: { Cookie: cookieHeader },
+				session: ctx.headers,
 			}).catch((err) =>
 				ctx.logger.error(err, "Failed to trigger evaluator rematch"),
 			);
@@ -528,11 +522,10 @@ export const evaluatorRouter = createTRPCRouter({
 				CACHE_KEY_POSSIBLE_PRIVATE_PAY,
 			);
 
-			const cookieHeader = ctx.headers.get("cookie") ?? "";
-			void pyFetch(`${env.PY_API}/rematch/evaluator/${npiAsInt}`, {
+			void pyFetch(`/rematch/evaluator/${npiAsInt}`, {
 				method: "POST",
 				signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
-				headers: { Cookie: cookieHeader },
+				session: ctx.headers,
 			}).catch((err) =>
 				ctx.logger.error(err, "Failed to trigger evaluator rematch"),
 			);

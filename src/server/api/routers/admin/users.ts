@@ -1,7 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import z from "zod";
-import { env } from "~/env";
 import {
 	CLIENT_CARD_FIELD_IDS,
 	mergeClientCardFields,
@@ -155,17 +154,13 @@ export const userRouter = createTRPCRouter({
 			});
 
 			try {
-				const cookieHeader = ctx.headers.get("cookie") ?? "";
-				await pyFetch(`${env.PY_API}/notifications/invite`, {
+				await pyFetch(`/notifications/invite`, {
 					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						Cookie: cookieHeader,
-					},
-					body: JSON.stringify({
+					session: ctx.headers,
+					json: {
 						invitee_email: input.email,
 						inviter_name: ctx.session.user.name ?? ctx.session.user.email,
-					}),
+					},
 				});
 			} catch (error) {
 				ctx.logger.error(error, "Failed to send invite email");

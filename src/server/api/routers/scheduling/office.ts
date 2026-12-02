@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { env } from "~/env";
 import { fetchWithCache, invalidateCache } from "~/lib/cache";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
 import { CACHE_KEY_ALL_EVALUATORS } from "~/server/api/routers/scheduling/evaluator";
@@ -71,8 +70,8 @@ export const officeRouter = createTRPCRouter({
 		.input(z.object({ query: z.string().trim().min(5) }))
 		.query(async ({ ctx, input }) => {
 			const response = await pyFetch(
-				`${env.PY_API}/offices/address-lookup?q=${encodeURIComponent(input.query)}`,
-				{ headers: { Cookie: ctx.headers.get("cookie") ?? "" } },
+				`/offices/address-lookup?q=${encodeURIComponent(input.query)}`,
+				{ session: ctx.headers },
 			);
 			if (!response.ok) {
 				throw new Error("Address lookup failed");

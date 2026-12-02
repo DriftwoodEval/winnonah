@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { env } from "~/env";
 import { hasPermission } from "~/lib/utils";
 import { auth } from "~/server/auth";
 import { PY_API_LONG_TIMEOUT_MS, pyFetch } from "~/server/py-api";
@@ -18,9 +17,9 @@ export const GET = auth(async (req, { params }) => {
 		return new NextResponse("Invalid id", { status: 400 });
 	}
 
-	const res = await pyFetch(`${env.PY_API}/dds-requests/${id}/preview`, {
+	const res = await pyFetch(`/dds-requests/${id}/preview`, {
 		signal: AbortSignal.timeout(PY_API_LONG_TIMEOUT_MS),
-		headers: { Cookie: req.headers.get("cookie") ?? "" },
+		session: req.headers,
 	}).catch(() => null);
 	if (!res) {
 		return new NextResponse("Could not reach the fax service", { status: 502 });
