@@ -1,23 +1,11 @@
 import { EventEmitter } from "node:events";
 import type { JSONContent } from "@tiptap/core";
 import { TRPCError } from "@trpc/server";
-
-function extractPlainText(content: JSONContent): string {
-	if (!content?.content) return "";
-	return content.content
-		.map((node) => {
-			if (node.type === "text") return node.text ?? "";
-			if (node.content) return extractPlainText(node);
-			return "";
-		})
-		.join("\n")
-		.trim();
-}
-
 import { addWeeks } from "date-fns";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { z } from "zod";
+import { extractTextFromTipTap } from "~/lib/diff-utils";
 import {
 	dateOnlyToLocalDate,
 	formatInBusinessTime,
@@ -295,7 +283,7 @@ export const evaluatorDashboardRouter = createTRPCRouter({
 						typeof raw === "string"
 							? raw
 							: raw && typeof raw === "object" && "content" in (raw as object)
-								? extractPlainText(raw as JSONContent)
+								? extractTextFromTipTap(raw as JSONContent).trim()
 								: (raw as string | null);
 
 					return {

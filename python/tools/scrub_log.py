@@ -179,7 +179,7 @@ def scrub_lines(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("file", nargs="?", help="log file (default: stdin)")
     parser.add_argument(
         "--also", action="append", default=[], help="extra string to mask, repeatable"
