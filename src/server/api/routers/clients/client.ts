@@ -89,9 +89,14 @@ import {
 import { referralDataSchema } from "~/lib/validations/config";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
 import {
+	asdAdhdFacetCondition,
+	facetCondition,
+	isUnsetText,
 	NONE_FILTER_VALUE,
 	resolveInsuranceAliasNames,
+	secondaryInsuranceIncludes,
 	splitNoneValue,
+	toCountMap,
 } from "~/server/api/filters";
 import { ensurePendingExternalRecordRequest } from "~/server/api/routers/clients/externalRecords";
 import { saveNoteInternal } from "~/server/api/routers/clients/notes";
@@ -258,75 +263,58 @@ async function buildDirectoryConditions(
 	}
 
 	if (exclude !== "asdAdhd" && input.asdAdhd?.length) {
-		const { values, includeNone } = splitNoneValue(input.asdAdhd);
-		const subConditions = [];
-		if (values.length) {
-			subConditions.push(
-				inArray(
-					clients.asdAdhd,
-					values as (typeof ALLOWED_ASD_ADHD_VALUES)[number][],
-				),
-			);
-		}
-		if (includeNone) subConditions.push(isNull(clients.asdAdhd));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
+		conditions.push(asdAdhdFacetCondition(input.asdAdhd));
 	}
 
-	if (exclude !== "primaryInsurance" && input.primaryInsurance?.length) {
-		const { values, includeNone } = splitNoneValue(input.primaryInsurance);
-		const matchNames = (
+	const resolveAliases = async (selected: string[]) =>
+		(
 			await Promise.all(
-				values.map((v) => resolveInsuranceAliasNames(db, v, aliasCache)),
+				splitNoneValue(selected).values.map((v) =>
+					resolveInsuranceAliasNames(db, v, aliasCache),
+				),
 			)
 		).flat();
-		const subConditions = [];
-		if (matchNames.length) {
-			subConditions.push(inArray(clients.primaryInsurance, matchNames));
-		}
-		// Clients flagged BabyNet count as BabyNet even when no insurance field says so.
-		if (values.some((v) => v.toLowerCase() === "babynet")) {
-			subConditions.push(eq(clients.babyNet, true));
-		}
-		if (includeNone) subConditions.push(isNull(clients.primaryInsurance));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
+
+	if (exclude !== "primaryInsurance" && input.primaryInsurance?.length) {
+		const matchNames = await resolveAliases(input.primaryInsurance);
+		conditions.push(
+			facetCondition(
+				input.primaryInsurance,
+				(values) =>
+					or(
+						inArray(clients.primaryInsurance, matchNames),
+						// Clients flagged BabyNet count as BabyNet even when no insurance field says so.
+						values.some((v) => v.toLowerCase() === "babynet")
+							? eq(clients.babyNet, true)
+							: undefined,
+					),
+				isNull(clients.primaryInsurance),
+			),
+		);
 	}
 
 	if (exclude !== "secondaryInsurance" && input.secondaryInsurance?.length) {
-		const { values, includeNone } = splitNoneValue(input.secondaryInsurance);
-		const matchNamesByValue = await Promise.all(
-			values.map((v) => resolveInsuranceAliasNames(db, v, aliasCache)),
-		);
-		const subConditions = [];
-		for (const matchNames of matchNamesByValue) {
-			const jsonCondition = or(
-				...matchNames.map(
-					(name) =>
-						sql`JSON_SEARCH(${clients.secondaryInsurance}, 'one', ${name}) IS NOT NULL`,
-				),
-			);
-			if (jsonCondition) subConditions.push(jsonCondition);
-		}
-		if (includeNone) {
-			subConditions.push(
+		const matchNames = await resolveAliases(input.secondaryInsurance);
+		conditions.push(
+			facetCondition(
+				input.secondaryInsurance,
+				() => secondaryInsuranceIncludes(matchNames),
 				or(
 					isNull(clients.secondaryInsurance),
 					sql`JSON_LENGTH(${clients.secondaryInsurance}) = 0`,
 				),
-			);
-		}
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
+			),
+		);
 	}
 
 	if (exclude !== "language" && input.language?.length) {
-		const { values, includeNone } = splitNoneValue(input.language);
-		const subConditions = [];
-		if (values.length) subConditions.push(inArray(clients.language, values));
-		if (includeNone) subConditions.push(isNull(clients.language));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
+		conditions.push(
+			facetCondition(
+				input.language,
+				(values) => inArray(clients.language, values),
+				isUnsetText(clients.language),
+			),
+		);
 	}
 
 	if (exclude !== "priority" && input.priority?.length) {
@@ -1033,17 +1021,12 @@ export const clientRouter = createTRPCRouter({
 				ctx.db.query.insurances.findMany({ with: { aliases: true } }),
 			]);
 
-			const toCountMap = (rows: { value: string | null; count: number }[]) => {
-				const counts: Record<string, number> = {};
-				let total = 0;
-				for (const row of rows) {
-					total += row.count;
-					const key = row.value ?? NONE_FILTER_VALUE;
-					counts[key] = (counts[key] ?? 0) + row.count;
-				}
-				return { counts, total };
-			};
-
+			const facetCounts = (
+				rows: { value: string | null; count: number }[],
+			) => ({
+				counts: toCountMap(rows),
+				total: rows.reduce((sum, row) => sum + row.count, 0),
+			});
 			const insuranceCounts: Record<string, number> = {};
 			let insuranceTotal = 0;
 			for (const row of insuranceRows) {
@@ -1083,7 +1066,7 @@ export const clientRouter = createTRPCRouter({
 				}
 			}
 
-			const statusCounts = toCountMap(
+			const statusCounts = facetCounts(
 				statusRows.map((row) => ({
 					value: row.value ? "active" : "inactive",
 					count: row.count,
@@ -1098,14 +1081,14 @@ export const clientRouter = createTRPCRouter({
 			};
 
 			return {
-				asdAdhd: toCountMap(asdAdhdRows),
+				asdAdhd: facetCounts(asdAdhdRows),
 				primaryInsurance: { counts: insuranceCounts, total: insuranceTotal },
 				secondaryInsurance: {
 					counts: secondaryInsuranceCounts,
 					total: secondaryInsuranceRows.length,
 				},
-				language: toCountMap(languageRows),
-				color: toCountMap(colorRows),
+				language: facetCounts(languageRows),
+				color: facetCounts(colorRows),
 				status: statusCounts,
 				priority: {
 					counts: priorityCounts,
@@ -3244,10 +3227,7 @@ export const clientRouter = createTRPCRouter({
 						conditions.push(
 							or(
 								inArray(clients.primaryInsurance, aliasNames),
-								...aliasNames.map(
-									(name) =>
-										sql`JSON_SEARCH(${clients.secondaryInsurance}, 'one', ${name}) IS NOT NULL`,
-								),
+								secondaryInsuranceIncludes(aliasNames),
 								// Clients flagged BabyNet count as BabyNet even when no insurance field says so.
 								insuranceFilter.some((v) => v.toLowerCase() === "babynet")
 									? eq(clients.babyNet, true)

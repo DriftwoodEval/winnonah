@@ -15,19 +15,22 @@ import {
 	or,
 	sql,
 } from "drizzle-orm";
-import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import type { Session } from "next-auth";
 import { z } from "zod";
 import { fetchWithCache } from "~/lib/cache";
-import type { ALLOWED_ASD_ADHD_VALUES } from "~/lib/constants";
 import { syncPunchDataThrottled } from "~/lib/integrations/google";
 import { getClosestOfficeKey, getInsuranceShortNamesList } from "~/lib/utils";
 import { setAuditDetail } from "~/server/api/audit";
 import {
+	asdAdhdFacetCondition,
+	facetCondition,
 	getClosestOfficeKeyByDriveTime,
+	isUnsetText,
 	NONE_FILTER_VALUE,
 	resolveInsuranceAliasNames,
+	secondaryInsuranceIncludes,
 	splitNoneValue,
+	toCountMap,
 } from "~/server/api/filters";
 import {
 	type Context,
@@ -189,189 +192,133 @@ async function buildSchedulingConditions(
 ) {
 	const conditions = [];
 
-	// text/varchar columns store "unset" as either NULL or an empty string; the
-	// facet counts fold both into the None sentinel, so the filter must too.
-	const isUnsetText = (col: AnyMySqlColumn) => or(isNull(col), eq(col, ""));
-
-	if (exclude !== "color" && input.color?.length) {
-		const { values, includeNone } = splitNoneValue(input.color);
-		const subConditions = [];
-		if (values.length)
-			subConditions.push(inArray(schedulingClients.color, values));
-		if (includeNone) subConditions.push(isUnsetText(schedulingClients.color));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
-	}
-
-	if (exclude !== "date" && input.date?.length) {
-		const { values, includeNone } = splitNoneValue(input.date);
-		const subConditions = [];
-		if (values.length)
-			subConditions.push(inArray(schedulingClients.date, values));
-		if (includeNone) subConditions.push(isUnsetText(schedulingClients.date));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
-	}
-
-	if (exclude !== "time" && input.time?.length) {
-		const { values, includeNone } = splitNoneValue(input.time);
-		const subConditions = [];
-		if (values.length)
-			subConditions.push(inArray(schedulingClients.time, values));
-		if (includeNone) subConditions.push(isUnsetText(schedulingClients.time));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
-	}
-
-	if (exclude !== "code" && input.code?.length) {
-		const { values, includeNone } = splitNoneValue(input.code);
-		const subConditions = [];
-		if (values.length)
-			subConditions.push(inArray(schedulingClients.code, values));
-		if (includeNone) subConditions.push(isUnsetText(schedulingClients.code));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
+	for (const field of ["color", "date", "time", "code"] as const) {
+		const selected = input[field];
+		if (exclude === field || !selected?.length) continue;
+		const col = schedulingClients[field];
+		conditions.push(
+			facetCondition(selected, (v) => inArray(col, v), isUnsetText(col)),
+		);
 	}
 
 	if (exclude !== "asdAdhd" && input.asdAdhd?.length) {
-		const { values, includeNone } = splitNoneValue(input.asdAdhd);
-		const subConditions = [];
-		if (values.length) {
-			subConditions.push(
-				inArray(
-					clients.asdAdhd,
-					values as (typeof ALLOWED_ASD_ADHD_VALUES)[number][],
-				),
-			);
-		}
-		if (includeNone) subConditions.push(isNull(clients.asdAdhd));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
+		conditions.push(asdAdhdFacetCondition(input.asdAdhd));
 	}
 
 	if (exclude !== "paDate" && input.paDate?.length) {
-		const { values, includeNone } = splitNoneValue(input.paDate);
-		const subConditions = [];
-		if (values.length) {
-			const dateMatch = or(
-				...values.map(
-					(v) => sql`DATE_FORMAT(${clients.precertExpires}, '%Y-%m-%d') = ${v}`,
-				),
-			);
-			if (dateMatch) subConditions.push(dateMatch);
-		}
-		if (includeNone) subConditions.push(isNull(clients.precertExpires));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
+		conditions.push(
+			facetCondition(
+				input.paDate,
+				(values) =>
+					or(
+						...values.map(
+							(v) =>
+								sql`DATE_FORMAT(${clients.precertExpires}, '%Y-%m-%d') = ${v}`,
+						),
+					),
+				isNull(clients.precertExpires),
+			),
+		);
 	}
 
 	if (exclude !== "evaluator" && input.evaluator?.length) {
-		const { values, includeNone } = splitNoneValue(input.evaluator);
-		const matchingNpis = refData.allEvaluators
-			.filter((e) => values.includes(e.providerName.split(" ")[0] ?? ""))
-			.map((e) => e.npi);
-		const subConditions = [];
-		if (values.length) {
-			subConditions.push(
-				matchingNpis.length
-					? inArray(schedulingClients.evaluator, matchingNpis)
-					: sql`FALSE`,
-			);
-		}
-		if (includeNone) subConditions.push(isNull(schedulingClients.evaluator));
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
+		conditions.push(
+			facetCondition(
+				input.evaluator,
+				(values) => {
+					const matchingNpis = refData.allEvaluators
+						.filter((e) => values.includes(e.providerName.split(" ")[0] ?? ""))
+						.map((e) => e.npi);
+					return matchingNpis.length
+						? inArray(schedulingClients.evaluator, matchingNpis)
+						: undefined;
+				},
+				isNull(schedulingClients.evaluator),
+			),
+		);
 	}
 
 	if (exclude !== "location" && input.location?.length) {
-		const { values, includeNone } = splitNoneValue(input.location);
-		const wantsVirtual = values.includes("Virtual");
-		const matchingKeys = refData.allOffices
-			.filter((o) => values.includes(o.prettyName))
-			.map((o) => o.key);
-
-		const subConditions = [];
-		if (wantsVirtual)
-			subConditions.push(eq(schedulingClients.office, "Virtual"));
-		if (matchingKeys.length) {
-			subConditions.push(
-				sql`COALESCE(${schedulingClients.office}, ${closestOfficeKeyCase}) IN (${sql.join(
-					matchingKeys.map((k) => sql`${k}`),
-					sql`, `,
-				)})`,
-			);
-		}
-		if (includeNone) {
-			subConditions.push(
-				sql`COALESCE(${schedulingClients.office}, ${closestOfficeKeyCase}) IS NULL`,
-			);
-		}
-		conditions.push(or(...subConditions) ?? sql`FALSE`);
+		const officeKey = sql`COALESCE(${schedulingClients.office}, ${closestOfficeKeyCase})`;
+		conditions.push(
+			facetCondition(
+				input.location,
+				(values) => {
+					const matchingKeys = refData.allOffices
+						.filter((o) => values.includes(o.prettyName))
+						.map((o) => o.key);
+					return or(
+						values.includes("Virtual")
+							? eq(schedulingClients.office, "Virtual")
+							: undefined,
+						matchingKeys.length
+							? sql`${officeKey} IN (${sql.join(
+									matchingKeys.map((k) => sql`${k}`),
+									sql`, `,
+								)})`
+							: undefined,
+					);
+				},
+				sql`${officeKey} IS NULL`,
+			),
+		);
 	}
 
 	if (exclude !== "district" && input.district?.length) {
-		const { values: wantedDisplayNames, includeNone } = splitNoneValue(
-			input.district,
-		);
-		const matchingFullNames = refData.allDistricts
-			.filter((d) => wantedDisplayNames.includes(districtDisplayName(d)))
-			.map((d) => d.fullName);
 		const knownFullNames = refData.allDistricts.map((d) => d.fullName);
-
-		const subConditions = [];
-		if (wantedDisplayNames.length) {
-			if (matchingFullNames.length) {
-				subConditions.push(inArray(clients.schoolDistrict, matchingFullNames));
-			}
-			// Clients whose schoolDistrict has no matching schoolDistricts row fall
-			// back to their own stripped name, mirroring the facet count fallback
-			// below and the client-side display logic this filter replaced.
-			subConditions.push(
-				sql`(${
-					knownFullNames.length
-						? sql`${clients.schoolDistrict} NOT IN (${sql.join(
-								knownFullNames.map((n) => sql`${n}`),
-								sql`, `,
-							)})`
-						: sql`${clients.schoolDistrict} IS NOT NULL`
-				}) AND REGEXP_REPLACE(${clients.schoolDistrict}, ' (County )?School District', '', 1, 1) IN (${sql.join(
-					wantedDisplayNames.map((n) => sql`${n}`),
-					sql`, `,
-				)})`,
-			);
-		}
-		if (includeNone) subConditions.push(isNull(clients.schoolDistrict));
-		conditions.push(or(...subConditions) ?? sql`FALSE`);
+		conditions.push(
+			facetCondition(
+				input.district,
+				(wantedDisplayNames) => {
+					const matchingFullNames = refData.allDistricts
+						.filter((d) => wantedDisplayNames.includes(districtDisplayName(d)))
+						.map((d) => d.fullName);
+					return or(
+						matchingFullNames.length
+							? inArray(clients.schoolDistrict, matchingFullNames)
+							: undefined,
+						// Clients whose schoolDistrict has no matching schoolDistricts row
+						// fall back to their own stripped name, mirroring the facet count
+						// fallback below.
+						sql`(${
+							knownFullNames.length
+								? sql`${clients.schoolDistrict} NOT IN (${sql.join(
+										knownFullNames.map((n) => sql`${n}`),
+										sql`, `,
+									)})`
+								: sql`${clients.schoolDistrict} IS NOT NULL`
+						}) AND REGEXP_REPLACE(${clients.schoolDistrict}, ' (County )?School District', '', 1, 1) IN (${sql.join(
+							wantedDisplayNames.map((n) => sql`${n}`),
+							sql`, `,
+						)})`,
+					);
+				},
+				isNull(clients.schoolDistrict),
+			),
+		);
 	}
 
 	if (exclude !== "insuranceNames" && input.insuranceNames?.length) {
-		const { values, includeNone } = splitNoneValue(input.insuranceNames);
 		const matchNames = (
-			await Promise.all(values.map((v) => resolveInsuranceAliasNames(db, v)))
+			await Promise.all(
+				splitNoneValue(input.insuranceNames).values.map((v) =>
+					resolveInsuranceAliasNames(db, v),
+				),
+			)
 		).flat();
-		const subConditions = [];
-		if (values.length) {
-			if (matchNames.length) {
-				const secondaryConditions = matchNames.map(
-					(name) =>
-						sql`JSON_SEARCH(${clients.secondaryInsurance}, 'one', ${name}) IS NOT NULL`,
-				);
-				const match = or(
-					inArray(clients.primaryInsurance, matchNames),
-					...secondaryConditions,
-				);
-				if (match) subConditions.push(match);
-			} else {
-				subConditions.push(sql`FALSE`);
-			}
-		}
-		if (includeNone) {
-			subConditions.push(
+		conditions.push(
+			facetCondition(
+				input.insuranceNames,
+				() =>
+					matchNames.length
+						? or(
+								inArray(clients.primaryInsurance, matchNames),
+								secondaryInsuranceIncludes(matchNames),
+							)
+						: undefined,
 				sql`${clients.primaryInsurance} IS NULL AND (${clients.secondaryInsurance} IS NULL OR JSON_LENGTH(${clients.secondaryInsurance}) = 0)`,
-			);
-		}
-		const combined = or(...subConditions);
-		if (combined) conditions.push(combined);
+			),
+		);
 	}
 
 	return conditions;
@@ -463,16 +410,6 @@ async function fetchSchedulingFacetCounts(
 				exclude,
 			)),
 		);
-
-	const toCountMap = (rows: { value: string | null; count: number }[]) => {
-		const counts: Record<string, number> = {};
-		for (const row of rows) {
-			const key =
-				row.value === null || row.value === "" ? NONE_FILTER_VALUE : row.value;
-			counts[key] = (counts[key] ?? 0) + row.count;
-		}
-		return counts;
-	};
 
 	const [
 		colorRows,
