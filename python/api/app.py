@@ -1045,7 +1045,9 @@ def evaluators_availability(
         list(email_by_npi.values()), start, end
     )
 
-    return {npi: events_by_email.get(email, []) for npi, email in email_by_npi.items()}
+    # A calendar that could not be loaded is null, so the app can say so instead
+    # of showing that evaluator as having no openings.
+    return {npi: events_by_email.get(email) for npi, email in email_by_npi.items()}
 
 
 @app.post(

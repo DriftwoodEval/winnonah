@@ -625,11 +625,16 @@ function SchedulingHelperGrid({
 		return new Date(Math.max(visibleEnd.getTime(), minEnd.getTime()));
 	}, [visibleStart]);
 
-	const { data: availabilityByNpi, isLoading: isLoadingAvailability } =
+	const { data: availability, isLoading: isLoadingAvailability } =
 		api.schedulingHelper.getAvailability.useQuery(
 			{ evaluatorNpis: fetchNpis, start: rangeStart, end: rangeEnd },
 			{ enabled: fetchNpis.length > 0 },
 		);
+	const availabilityByNpi = availability?.byNpi;
+	// Only evaluators shown for this appointment type, though all were fetched.
+	const failedEvaluatorNames = typeAllowedEvaluators
+		.filter((e) => availability?.failedNpis.includes(e.npi))
+		.map((e) => evaluatorDisplayName(e.providerName));
 
 	const { data: appointmentsByNpi, isLoading: isLoadingAppointments } =
 		api.schedulingHelper.getEvaluatorAppointmentsInRange.useQuery(
@@ -1925,6 +1930,29 @@ function SchedulingHelperGrid({
 								</Button>
 							)}
 						</Card>
+					)}
+					{failedEvaluatorNames.length > 0 && (
+						<Alert className="px-2.5 py-2 text-xs" variant="destructive">
+							<AlertTriangle />
+							<AlertDescription>
+								<span>
+									Couldn't load the calendar for{" "}
+									{failedEvaluatorNames.join(", ")}, so they may show no
+									openings even if they have some.{" "}
+									<Button
+										className="h-auto p-0 text-xs"
+										onClick={() =>
+											void utils.schedulingHelper.getAvailability.invalidate()
+										}
+										size="xs"
+										type="button"
+										variant="link"
+									>
+										Try again
+									</Button>
+								</span>
+							</AlertDescription>
+						</Alert>
 					)}
 					<div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
 						<span className="font-medium">Key:</span>

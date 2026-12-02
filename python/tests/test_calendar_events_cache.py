@@ -53,14 +53,14 @@ def test_slow_or_crashing_calendar_does_not_sink_the_batch(fake_google, monkeypa
     finally:
         release.set()
 
-    assert result == {"a": [{"id": "a"}], "slow": [], "broken": []}
+    assert result == {"a": [{"id": "a"}], "slow": None, "broken": None}
     google.list_calendar_events_batch(["a", "slow", "broken"], START, END)
     assert fake_google.call_count == 5  # only "a" was cached
 
 
-def test_failed_calendar_is_empty_and_not_cached(fake_google):
+def test_failed_calendar_is_none_and_not_cached(fake_google):
     fake_google.side_effect = lambda *_: None
-    assert google.list_calendar_events_batch(["a"], START, END) == {"a": []}
+    assert google.list_calendar_events_batch(["a"], START, END) == {"a": None}
     google.list_calendar_events_batch(["a"], START, END)
 
     assert fake_google.call_count == 2

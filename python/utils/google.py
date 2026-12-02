@@ -1345,19 +1345,19 @@ def _list_calendar_events(
 
 def list_calendar_events_batch(
     calendar_ids: list[str], time_min: datetime, time_max: datetime
-) -> dict[str, list[dict]]:
+) -> dict[str, list[dict] | None]:
     """Fetch events (expanded recurrences) for each given calendar id in a time range.
 
-    Returns {calendar_id: [event, ...]}. Calendars that error out (e.g. no access)
-    or miss CALENDAR_FETCH_DEADLINE_SECONDS are returned with an empty list rather
-    than raising. Calendars are fetched in parallel, and successful results are
+    Returns {calendar_id: [event, ...]}. A calendar that errors out (e.g. no access)
+    or misses CALENDAR_FETCH_DEADLINE_SECONDS maps to None rather than raising, so
+    callers can tell "could not load" from "no events". Calendars are fetched in parallel, and successful results are
     cached for CALENDAR_EVENTS_CACHE_SECONDS.
     """
     time_min_str = time_min.isoformat() + ("Z" if time_min.tzinfo is None else "")
     time_max_str = time_max.isoformat() + ("Z" if time_max.tzinfo is None else "")
 
     now = time.monotonic()
-    results: dict[str, list[dict]] = {}
+    results: dict[str, list[dict] | None] = {}
     missing: list[str] = []
     with _calendar_events_cache_lock:
         for calendar_id in calendar_ids:
@@ -1388,14 +1388,14 @@ def list_calendar_events_batch(
                     f"Calendar {calendar_id} missed the "
                     f"{CALENDAR_FETCH_DEADLINE_SECONDS}s fetch deadline"
                 )
-                results[calendar_id] = []
+                results[calendar_id] = None
                 continue
             if error := future.exception():
                 logger.warning(f"Could not fetch calendar {calendar_id}: {error}")
-                results[calendar_id] = []
+                results[calendar_id] = None
                 continue
             events = future.result()
-            results[calendar_id] = events or []
+            results[calendar_id] = events
             if events is not None:
                 with _calendar_events_cache_lock:
                     _calendar_events_cache[

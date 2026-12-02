@@ -28,12 +28,15 @@ export function queueInfo(raw: unknown) {
 /** `schedulingHelper.getAvailability`: availability windows keyed by evaluator NPI. */
 export function availability(raw: unknown) {
 	const { evaluatorNpis, start, end } = raw as Range;
-	return Object.fromEntries(
-		evaluatorNpis.map((npi) => {
-			const index = evaluators.findIndex((e) => e.npi === npi);
-			return [npi, eventsFor(index, { startDate: start, endDate: end })];
-		}),
-	);
+	return {
+		byNpi: Object.fromEntries(
+			evaluatorNpis.map((npi) => {
+				const index = evaluators.findIndex((e) => e.npi === npi);
+				return [npi, eventsFor(index, { startDate: start, endDate: end })];
+			}),
+		),
+		failedNpis: [],
+	};
 }
 
 /** Business-day start (9:00 Eastern is 14:00 UTC in winter) of the UTC day containing `ms`. */

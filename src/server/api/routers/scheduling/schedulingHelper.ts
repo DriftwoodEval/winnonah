@@ -110,7 +110,9 @@ export const schedulingHelperRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ ctx, input }) => {
-			if (input.evaluatorNpis.length === 0) return {};
+			if (input.evaluatorNpis.length === 0) {
+				return { byNpi: {}, failedNpis: [] };
+			}
 
 			const params = new URLSearchParams({
 				npis: input.evaluatorNpis.join(","),
@@ -135,7 +137,7 @@ export const schedulingHelperRouter = createTRPCRouter({
 
 			const rawEventsByNpi = (await response.json()) as Record<
 				string,
-				Parameters<typeof classifyAvailabilityEvents>[0]
+				Parameters<typeof classifyAvailabilityEvents>[0] | null
 			>;
 
 			const allOffices = await ctx.db.query.offices.findMany({});
@@ -144,9 +146,16 @@ export const schedulingHelperRouter = createTRPCRouter({
 				number,
 				ReturnType<typeof classifyAvailabilityEvents>
 			> = {};
+			// NPIs whose calendar the sidecar could not load (null), so the helper
+			// can warn instead of showing them with no openings.
+			const failedNpis: number[] = [];
 
 			for (const [npiStr, rawEvents] of Object.entries(rawEventsByNpi)) {
 				const npi = Number(npiStr);
+				if (rawEvents === null) {
+					failedNpis.push(npi);
+					continue;
+				}
 				const events = classifyAvailabilityEvents(rawEvents, allOffices);
 
 				const plannedEvents = events.filter((event) => event.isPlanned);
@@ -174,7 +183,7 @@ export const schedulingHelperRouter = createTRPCRouter({
 				result[npi] = merged;
 			}
 
-			return result;
+			return { byNpi: result, failedNpis };
 		}),
 
 	getEvaluatorDayAppointments: permissionProcedure(SCHEDULING_HELPER_PERMISSION)
