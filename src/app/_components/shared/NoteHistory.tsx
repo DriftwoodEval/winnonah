@@ -17,7 +17,7 @@ import { api } from "~/trpc/react";
 const UNCHANGED_THRESHOLD = 200;
 const CONTEXT_LENGTH = 50;
 
-const DiffRenderer = ({ diffChanges }: { diffChanges: Change[] }) => {
+export const DiffRenderer = ({ diffChanges }: { diffChanges: Change[] }) => {
 	const [expanded, setExpanded] = useState(false);
 	const elements: React.ReactNode[] = [];
 
@@ -25,10 +25,10 @@ const DiffRenderer = ({ diffChanges }: { diffChanges: Change[] }) => {
 		const isUnchanged = !part.added && !part.removed;
 		const value = part.value || "";
 		const color = part.added
-			? "bg-primary/30 text-primary dark:bg-primary/30 dark:text-primary"
+			? "bg-primary/30 text-primary"
 			: part.removed
-				? "bg-destructive/30 text-destructive line-through dark:bg-destructive/30 dark:text-destructive"
-				: "text-foreground dark:text-foreground";
+				? "bg-destructive/30 text-destructive line-through"
+				: "text-foreground";
 
 		if (isUnchanged && value.length > UNCHANGED_THRESHOLD) {
 			const isFirst = i === 0;
@@ -129,20 +129,61 @@ const DiffRenderer = ({ diffChanges }: { diffChanges: Change[] }) => {
 				</Button>
 			</div>,
 		);
-	} else if (
-		elements.length > 0 &&
-		diffChanges.some(
-			(p) =>
-				!p.added &&
-				!p.removed &&
-				p.value &&
-				p.value.length > UNCHANGED_THRESHOLD,
-		)
-	) {
 	}
 
 	return <>{elements}</>;
 };
+
+// Who saved a note version and when, for the top of its history card.
+export function VersionCardHeader({
+	version,
+	isCurrent,
+}: {
+	version: {
+		updatedBy: string | null;
+		updatedByName?: string | null;
+		updatedByImage?: string | null;
+		createdAt: Date | string | null;
+	};
+	isCurrent: boolean;
+}) {
+	const userName = version.updatedByName || version.updatedBy || "Unknown";
+	return (
+		<CardHeader className="pb-2">
+			<div className="flex items-center justify-between">
+				<div className="flex items-center gap-2">
+					<Avatar className="h-6 w-6">
+						{version.updatedByImage ? (
+							<AvatarImage alt={userName} src={version.updatedByImage} />
+						) : null}
+						<AvatarFallback className="text-xs">
+							{userName.substring(0, 2).toUpperCase()}
+						</AvatarFallback>
+					</Avatar>
+					<div className="flex flex-col">
+						<span className="text-sm font-medium">{userName}</span>
+						<span className="text-xs text-muted-foreground">
+							{version.createdAt && (
+								<>
+									{format(new Date(version.createdAt), "MMM d, yyyy h:mm a")} (
+									{formatDistanceToNowStrict(new Date(version.createdAt), {
+										addSuffix: true,
+									})}
+									)
+								</>
+							)}
+						</span>
+					</div>
+				</div>
+				{isCurrent && (
+					<Badge className="text-xs" variant="outline">
+						Current
+					</Badge>
+				)}
+			</div>
+		</CardHeader>
+	);
+}
 
 export function NoteHistory({
 	id,
@@ -193,8 +234,6 @@ export function NoteHistory({
 		?.map((version, index) => {
 			const previousVersion = history[index + 1];
 
-			if (!previousVersion && index !== history.length - 1) return null;
-
 			let titleDiffChanges: Change[] = [];
 			let hasTitleChanges = false;
 			if (type === "note") {
@@ -230,50 +269,9 @@ export function NoteHistory({
 				return null;
 			}
 
-			const userName = version.updatedByName || version.updatedBy || "Unknown";
-
 			return (
 				<Card key={version.id}>
-					<CardHeader className="pb-2">
-						<div className="flex items-center justify-between">
-							<div className="flex items-center gap-2">
-								<Avatar className="h-6 w-6">
-									{version.updatedByImage ? (
-										<AvatarImage alt={userName} src={version.updatedByImage} />
-									) : null}
-									<AvatarFallback className="text-xs">
-										{userName.substring(0, 2).toUpperCase()}
-									</AvatarFallback>
-								</Avatar>
-								<div className="flex flex-col">
-									<span className="text-sm font-medium">{userName}</span>
-									<span className="text-xs text-muted-foreground">
-										{version.createdAt && (
-											<>
-												{format(
-													new Date(version.createdAt),
-													"MMM d, yyyy h:mm a",
-												)}{" "}
-												(
-												{formatDistanceToNowStrict(
-													new Date(version.createdAt),
-													{
-														addSuffix: true,
-													},
-												)}
-												)
-											</>
-										)}
-									</span>
-								</div>
-							</div>
-							{isCurrent && (
-								<Badge className="text-xs" variant="outline">
-									Current
-								</Badge>
-							)}
-						</div>
-					</CardHeader>
+					<VersionCardHeader isCurrent={isCurrent} version={version} />
 					<CardContent className="space-y-3 p-4 pt-0">
 						{/* Title Diff Display */}
 						{type === "note" && hasTitleChanges && (
