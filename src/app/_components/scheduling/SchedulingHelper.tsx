@@ -596,6 +596,17 @@ function SchedulingHelperGrid({
 		[typeAllowedEvaluators],
 	);
 
+	// Fetch for every evaluator the type filter could show, so switching the
+	// appointment type filters cached data instead of refetching every calendar.
+	const fetchNpis = useMemo(
+		() =>
+			(evaluators ?? [])
+				.filter((e) => !filterToAssigned || e.npi === assignedNpi)
+				.map((e) => e.npi)
+				.toSorted((a, b) => a - b),
+		[evaluators, assignedNpi, filterToAssigned],
+	);
+
 	const rangeStart = useMemo(() => startOfWeek(), []);
 	const visibleStart = useMemo(
 		() => addDays(rangeStart, weekOffset * VISIBLE_DAYS),
@@ -616,14 +627,14 @@ function SchedulingHelperGrid({
 
 	const { data: availabilityByNpi, isLoading: isLoadingAvailability } =
 		api.schedulingHelper.getAvailability.useQuery(
-			{ evaluatorNpis, start: rangeStart, end: rangeEnd },
-			{ enabled: evaluatorNpis.length > 0 },
+			{ evaluatorNpis: fetchNpis, start: rangeStart, end: rangeEnd },
+			{ enabled: fetchNpis.length > 0 },
 		);
 
 	const { data: appointmentsByNpi, isLoading: isLoadingAppointments } =
 		api.schedulingHelper.getEvaluatorAppointmentsInRange.useQuery(
-			{ evaluatorNpis, start: rangeStart, end: rangeEnd },
-			{ enabled: evaluatorNpis.length > 0 },
+			{ evaluatorNpis: fetchNpis, start: rangeStart, end: rangeEnd },
+			{ enabled: fetchNpis.length > 0 },
 		);
 
 	const officeKeyToLabel = useMemo(() => {
