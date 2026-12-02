@@ -1,13 +1,12 @@
 import type { JSONContent } from "@tiptap/core";
+import { extractTextFromContent } from "~/lib/insurance-notes-merge";
 import { diffValues } from "~/server/api/audit";
-
-function nodeText(node: JSONContent): string {
-	return node.text ?? (node.content ?? []).map(nodeText).join("");
-}
 
 /** The text of each top-level block (paragraph, heading, list, ...), so edits diff by block. */
 function blockTexts(doc: JSONContent | null | undefined): string[] {
-	return (doc?.content ?? []).map(nodeText).filter((text) => text !== "");
+	return (doc?.content ?? [])
+		.map(extractTextFromContent)
+		.filter((text) => text !== "");
 }
 
 /** True when two stored note bodies (TipTap JSON or plain text) are identical. */

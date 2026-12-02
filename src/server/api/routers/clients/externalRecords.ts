@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getRecordsBlockers } from "~/lib/client-blockers";
 import { FAILURE_RESOLVED_AT } from "~/lib/failures";
+import { extractTextFromContent } from "~/lib/insurance-notes-merge";
 import { summarizeRecords } from "~/lib/records/records-status";
 import { formatInBusinessTime } from "~/lib/utils";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
@@ -133,32 +134,6 @@ async function activateAdminReviewForShClient(
 		});
 	}
 }
-
-// biome-ignore lint/suspicious/noExplicitAny: JSON
-const extractTextFromTiptapJson = (tiptapJson: any): string => {
-	if (
-		!tiptapJson ||
-		typeof tiptapJson !== "object" ||
-		!Array.isArray(tiptapJson.content)
-	) {
-		return "";
-	}
-
-	let fullText = "";
-
-	// biome-ignore lint/suspicious/noExplicitAny: JSON
-	const traverse = (node: any) => {
-		if (node.type === "text" && node.text) {
-			fullText += node.text;
-		}
-		if (node.content && Array.isArray(node.content)) {
-			node.content.forEach(traverse);
-		}
-	};
-
-	tiptapJson.content.forEach(traverse);
-	return fullText;
-};
 
 /**
  * Requires clients:records:requested, or the BabyNet-limited permission when
@@ -687,7 +662,7 @@ export const externalRecordRouter = createTRPCRouter({
 							})
 							.where(eq(externalRecords.clientId, input.clientId));
 
-						const textContent = extractTextFromTiptapJson(newContent);
+						const textContent = extractTextFromContent(newContent);
 						if (textContent.includes("autism is listed in the records")) {
 							await tx
 								.update(clients)
@@ -760,7 +735,7 @@ export const externalRecordRouter = createTRPCRouter({
 
 			await ctx.db.insert(externalRecords).values(notePayload);
 
-			const textContent = extractTextFromTiptapJson(input.contentJson);
+			const textContent = extractTextFromContent(input.contentJson);
 			if (textContent.includes("autism is listed in the records")) {
 				await ctx.db
 					.update(clients)

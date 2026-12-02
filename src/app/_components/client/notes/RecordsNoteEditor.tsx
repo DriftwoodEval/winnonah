@@ -2,6 +2,7 @@ import { EvaluationCheckbox } from "@components/client/EvaluationCheckbox";
 import { NoteHistory } from "@components/shared/NoteHistory";
 import { ResponsiveDialog } from "@components/shared/ResponsiveDialog";
 import { RichTextEditor } from "@components/shared/RichTextEditor";
+import type { JSONContent } from "@tiptap/core";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@ui/alert";
 import { Button } from "@ui/button";
 import { Checkbox } from "@ui/checkbox";
@@ -25,6 +26,7 @@ import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { usePausedClientWarning } from "~/hooks/use-paused-client-warning";
 import { NOTE_TEMPLATES } from "~/lib/constants";
+import { extractTextFromContent } from "~/lib/insurance-notes-merge";
 import { logger } from "~/lib/logger";
 import {
 	dateOnlyToLocalDate,
@@ -37,32 +39,6 @@ import {
 import { api } from "~/trpc/react";
 
 const log = logger.child({ module: "RecordsNoteEditor" });
-
-// biome-ignore lint/suspicious/noExplicitAny: JSON
-const extractTextFromTiptapJson = (tiptapJson: any): string => {
-	if (
-		!tiptapJson ||
-		typeof tiptapJson !== "object" ||
-		!Array.isArray(tiptapJson.content)
-	) {
-		return "";
-	}
-
-	let fullText = "";
-
-	// biome-ignore lint/suspicious/noExplicitAny: JSON
-	const traverse = (node: any) => {
-		if (node.type === "text" && node.text) {
-			fullText += node.text;
-		}
-		if (node.content && Array.isArray(node.content)) {
-			node.content.forEach(traverse);
-		}
-	};
-
-	tiptapJson.content.forEach(traverse);
-	return fullText;
-};
 
 interface RecordsNoteEditorProps {
 	clientId: number;
@@ -455,7 +431,7 @@ export function RecordsNoteEditor({
 			return undefined;
 		}
 
-		const editorText = extractTextFromTiptapJson(localContent);
+		const editorText = extractTextFromContent(localContent as JSONContent);
 		const matchedTemplate = NOTE_TEMPLATES.find((template) =>
 			editorText.includes(template.text),
 		);
