@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { env } from "~/env";
 import { cn } from "~/lib/utils";
+import { auth } from "~/server/auth";
 import Providers from "./providers";
 
 export const metadata: Metadata = {
@@ -27,10 +28,14 @@ const jetBrainsMono = JetBrains_Mono({
 	preload: false,
 });
 
-export default function RootLayout({
+export default async function RootLayout({
 	children,
 }: Readonly<{ children: React.ReactNode }>) {
 	const isStandby = env.SERVER_ROLE === "standby";
+	// Handing the client the session up front skips its own /api/auth/session
+	// round trip, so guarded pages render on first paint. With no session the
+	// client still checks for itself (the UI preview fakes its session that way).
+	const session = (await auth()) ?? undefined;
 
 	return (
 		<html
@@ -39,7 +44,7 @@ export default function RootLayout({
 			suppressHydrationWarning
 		>
 			<body className="flex min-h-screen flex-col bg-background">
-				<Providers>
+				<Providers session={session}>
 					<StandbyBanner />
 					<Header />
 					<main className={cn("flex grow", isStandby ? "pt-18" : "pt-10")}>
