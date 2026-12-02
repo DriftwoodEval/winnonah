@@ -1007,14 +1007,29 @@ export const syncPunchDataThrottled = async (
 
 /** Returns the number of database updates the sync issued. */
 export const syncPunchData = async (ctx: Context & { session: Session }) => {
-	const allPunchData = await fetchWithCache(
-		ctx,
-		CACHE_KEY_PUNCHLIST,
-		() => getPunchData(ctx.session),
-		60,
-	);
-
-	const secondReviewColors = await getSecondReviewColors(ctx.session);
+	// The three reads are independent, so fetch them together.
+	const [allPunchData, secondReviewColors, openReports] = await Promise.all([
+		fetchWithCache(
+			ctx,
+			CACHE_KEY_PUNCHLIST,
+			() => getPunchData(ctx.session),
+			60,
+		),
+		getSecondReviewColors(ctx.session),
+		// Current billing/review state of every open report, to skip no-op writes.
+		db
+			.select({
+				clientId: reports.clientId,
+				status: reports.status,
+				writerCompletedAt: reports.writerCompletedAt,
+				billed: reports.billed,
+				firstReviewDone: reports.firstReviewDone,
+				secondReviewNeeded: reports.secondReviewNeeded,
+				secondReviewDone: reports.secondReviewDone,
+			})
+			.from(reports)
+			.where(isNull(reports.archivedAt)),
+	]);
 
 	const updatePromises: Promise<unknown>[] = [];
 	// Clients with a PA date (from the sheet or TherapyAppointment) to act on, and
@@ -1022,19 +1037,6 @@ export const syncPunchData = async (ctx: Context & { session: Session }) => {
 	const newPaDates: NewPaDate[] = [];
 	const today = formatInBusinessTime(new Date(), "yyyy-MM-dd");
 
-	// Current billing/review state of every open report, to skip no-op writes.
-	const openReports = await db
-		.select({
-			clientId: reports.clientId,
-			status: reports.status,
-			writerCompletedAt: reports.writerCompletedAt,
-			billed: reports.billed,
-			firstReviewDone: reports.firstReviewDone,
-			secondReviewNeeded: reports.secondReviewNeeded,
-			secondReviewDone: reports.secondReviewDone,
-		})
-		.from(reports)
-		.where(isNull(reports.archivedAt));
 	const openReportByClient = new Map(openReports.map((r) => [r.clientId, r]));
 
 	for (const client of allPunchData) {

@@ -382,15 +382,19 @@ async function fetchScheduledClients(
 	archived: boolean,
 	input: SchedulingFilterInput,
 ) {
-	const scheduledClientsRaw = await ctx.db.query.schedulingClients.findMany({
-		where: eq(schedulingClients.archived, archived),
-		columns: { clientId: true },
-	});
-	if (scheduledClientsRaw.length > 0) {
-		await syncPunchDataThrottled(ctx);
-	}
-
-	const refData = await fetchSchedulingRefData(ctx);
+	const syncPunchIfNeeded = async () => {
+		const anyScheduled = await ctx.db.query.schedulingClients.findFirst({
+			where: eq(schedulingClients.archived, archived),
+			columns: { clientId: true },
+		});
+		if (anyScheduled) await syncPunchDataThrottled(ctx);
+	};
+	// The sync only writes client and report fields, so the reference lists can
+	// load alongside it. The scheduling rows below still wait for the sync.
+	const [, refData] = await Promise.all([
+		syncPunchIfNeeded(),
+		fetchSchedulingRefData(ctx),
+	]);
 	const closestOfficeKeyCase = await computeClosestOfficeKeyCase(
 		ctx.db,
 		refData.allOffices,
