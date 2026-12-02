@@ -91,6 +91,10 @@ import { useCheckPermission } from "~/hooks/use-check-permission";
 import { useMediaQuery } from "~/hooks/use-media-query";
 import type { ScheduledClient } from "~/lib/api-types";
 import {
+	fuzzyNameRowMatches,
+	nameSearchWords,
+} from "~/lib/clients/name-search";
+import {
 	formatColorName,
 	isSchedulingColor,
 	SCHEDULING_COLOR_KEYS,
@@ -1730,11 +1734,13 @@ function InternalSchedulingTable({
 			debouncedSearchTerm.trim().toLowerCase();
 
 	const searchMatches = useMemo(() => {
-		const term = debouncedSearchTerm.trim().toLowerCase();
+		const term = debouncedSearchTerm.trim();
 		if (term.length < MIN_SEARCH_LENGTH) return [];
+		const words = nameSearchWords(term);
+		if (words.length === 0) return [];
 		const indices: number[] = [];
 		filteredClients.forEach((c, index) => {
-			if (c.client.fullName.toLowerCase().includes(term)) indices.push(index);
+			if (fuzzyNameRowMatches(words, c.client.fullName)) indices.push(index);
 		});
 		return indices;
 	}, [filteredClients, debouncedSearchTerm]);
