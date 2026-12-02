@@ -25,6 +25,10 @@ import {
 } from "~/lib/utils";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
 import {
+	sameNoteContent,
+	shouldSnapshotHistory,
+} from "~/server/api/note-changes";
+import {
 	type Context,
 	createTRPCRouter,
 	permissionProcedure,
@@ -87,11 +91,6 @@ async function getDashboardEvaluatorEmail(ctx: {
 	return ev?.email ?? null;
 }
 
-const areContentsEqual = (
-	a: JSONContent | string | null | undefined,
-	b: JSONContent | string | null | undefined,
-) => JSON.stringify(a) === JSON.stringify(b);
-
 async function saveAppointmentNoteInternal(
 	ctx: {
 		db: Context["db"];
@@ -100,8 +99,6 @@ async function saveAppointmentNoteInternal(
 	},
 	input: { appointmentId: string; contentJson?: JSONContent | string | null },
 ) {
-	const HISTORY_MERGE_WINDOW = 5 * 60 * 1000;
-
 	const changed = await ctx.db.transaction(async (tx) => {
 		const current = await tx.query.appointmentNotes.findFirst({
 			where: eq(appointmentNotes.appointmentId, input.appointmentId),
@@ -121,19 +118,9 @@ async function saveAppointmentNoteInternal(
 				? input.contentJson
 				: (current.content as JSONContent | null);
 
-		if (areContentsEqual(current.content as JSONContent | null, newContent)) {
-			return false;
-		}
+		if (sameNoteContent(current.content, newContent)) return false;
 
-		const timeSinceLastUpdate = current.updatedAt
-			? Date.now() - new Date(current.updatedAt).getTime()
-			: Number.POSITIVE_INFINITY;
-
-		const isRecentBySameUser =
-			current.updatedBy === ctx.session.user.email &&
-			timeSinceLastUpdate < HISTORY_MERGE_WINDOW;
-
-		if (!isRecentBySameUser) {
+		if (shouldSnapshotHistory(current, ctx.session.user.email)) {
 			await tx.insert(appointmentNoteHistory).values({
 				noteId: current.appointmentId,
 				content: current.content as JSONContent,

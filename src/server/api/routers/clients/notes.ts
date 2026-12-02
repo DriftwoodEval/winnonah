@@ -3,7 +3,11 @@ import type { JSONContent } from "@tiptap/core";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { setAuditDetail } from "~/server/api/audit";
-import { noteChanges } from "~/server/api/note-changes";
+import {
+	noteChanges,
+	sameNoteContent,
+	shouldSnapshotHistory,
+} from "~/server/api/note-changes";
 import {
 	type Context,
 	createTRPCRouter,
@@ -14,16 +18,6 @@ import { noteHistory, notes, users } from "~/server/db/schema";
 
 const noteEmitter = new EventEmitter();
 noteEmitter.setMaxListeners(100);
-
-const areContentsEqual = (
-	current: JSONContent | null | undefined,
-	incoming: JSONContent | null | undefined,
-): boolean => {
-	if (current === undefined || incoming === undefined) {
-		return false; // Treat undefined as a change if the other is defined
-	}
-	return JSON.stringify(current) === JSON.stringify(incoming);
-};
 
 export async function saveNoteInternal(
 	ctx: {
@@ -37,8 +31,6 @@ export async function saveNoteInternal(
 		title?: string | null;
 	},
 ) {
-	const HISTORY_MERGE_WINDOW = 5 * 60 * 1000; // 5 minutes
-
 	let changes: ReturnType<typeof noteChanges> | undefined;
 	const changed = await ctx.db.transaction(async (tx) => {
 		const currentNote = await tx.query.notes.findFirst({
@@ -68,10 +60,7 @@ export async function saveNoteInternal(
 		const newTitle =
 			input.title !== undefined ? input.title : currentNote.title;
 
-		const contentChanged = !areContentsEqual(
-			currentNote.content as JSONContent | null,
-			newContent,
-		);
+		const contentChanged = !sameNoteContent(currentNote.content, newContent);
 		const titleChanged = currentNote.title !== newTitle;
 
 		if (contentChanged || titleChanged) {
@@ -82,15 +71,7 @@ export async function saveNoteInternal(
 				},
 				{ content: newContent, title: newTitle },
 			);
-			const timeSinceLastUpdate = currentNote.updatedAt
-				? Date.now() - new Date(currentNote.updatedAt).getTime()
-				: Number.POSITIVE_INFINITY;
-
-			const isRecentEditBySameUser =
-				currentNote.updatedBy === ctx.session.user.email &&
-				timeSinceLastUpdate < HISTORY_MERGE_WINDOW;
-
-			if (!isRecentEditBySameUser) {
+			if (shouldSnapshotHistory(currentNote, ctx.session.user.email)) {
 				await tx.insert(noteHistory).values({
 					noteId: currentNote.clientId,
 					content: currentNote.content,

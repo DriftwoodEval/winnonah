@@ -11,6 +11,10 @@ import {
 } from "~/lib/insurance-notes-merge";
 import { setAuditDetail } from "~/server/api/audit";
 import {
+	sameNoteContent,
+	shouldSnapshotHistory,
+} from "~/server/api/note-changes";
+import {
 	createTRPCRouter,
 	permissionProcedure,
 	protectedProcedure,
@@ -25,15 +29,6 @@ import {
 } from "~/server/db/schema";
 import { pyFetch } from "~/server/py-api";
 import { saveNoteInternal } from "./notes";
-
-const HISTORY_MERGE_WINDOW = 5 * 60 * 1000;
-
-function areContentsEqual(
-	a: JSONContent | null | undefined,
-	b: JSONContent | null | undefined,
-): boolean {
-	return JSON.stringify(a) === JSON.stringify(b);
-}
 
 export const adminReviewRouter = createTRPCRouter({
 	getByClientId: protectedProcedure
@@ -73,21 +68,12 @@ export const adminReviewRouter = createTRPCRouter({
 					return;
 				}
 
-				const contentChanged = !areContentsEqual(
-					current.content as JSONContent | null,
-					input.contentJson,
-				);
+				if (sameNoteContent(current.content, input.contentJson)) return;
 
-				if (!contentChanged) return;
-
-				const timeSince = current.updatedAt
-					? Date.now() - new Date(current.updatedAt).getTime()
-					: Number.POSITIVE_INFINITY;
-				const isRecentSameUser =
-					current.updatedBy === ctx.session.user.email &&
-					timeSince < HISTORY_MERGE_WINDOW;
-
-				if (!isRecentSameUser && current.content !== null) {
+				if (
+					shouldSnapshotHistory(current, ctx.session.user.email) &&
+					current.content !== null
+				) {
 					await tx.insert(adminReviewHistory).values({
 						reviewId: current.clientId,
 						content: current.content,

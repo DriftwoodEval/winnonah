@@ -8,6 +8,10 @@ import { summarizeRecords } from "~/lib/records/records-status";
 import { formatInBusinessTime } from "~/lib/utils";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
 import {
+	sameNoteContent,
+	shouldSnapshotHistory,
+} from "~/server/api/note-changes";
+import {
 	assertPermissionOrBabyNetLimited,
 	type Context,
 	createTRPCRouter,
@@ -129,14 +133,6 @@ async function activateAdminReviewForShClient(
 		});
 	}
 }
-
-// biome-ignore lint/suspicious/noExplicitAny: JSON
-const areContentsEqual = (current: any, incoming: any): boolean => {
-	if (current === undefined || incoming === undefined) {
-		return false; // Treat undefined as a change if the other is defined
-	}
-	return JSON.stringify(current) === JSON.stringify(incoming);
-};
 
 // biome-ignore lint/suspicious/noExplicitAny: JSON
 const extractTextFromTiptapJson = (tiptapJson: any): string => {
@@ -637,8 +633,6 @@ export const externalRecordRouter = createTRPCRouter({
 					"Updating external records note",
 				);
 
-				const HISTORY_MERGE_WINDOW = 5 * 60 * 1000; // 5 minutes
-
 				let recordsReceived = false;
 				const changed = await ctx.db.transaction(async (tx) => {
 					const currentRecordNote = await tx.query.externalRecords.findFirst({
@@ -661,24 +655,18 @@ export const externalRecordRouter = createTRPCRouter({
 							? input.contentJson
 							: currentRecordNote.content;
 
-					const contentChanged = !areContentsEqual(
-						currentRecordNote.content,
-						newContent,
-					);
-
-					if (contentChanged) {
+					if (!sameNoteContent(currentRecordNote.content, newContent)) {
 						if (currentRecordNote.content === null) {
 							recordsReceived = true;
 						}
-						const timeSinceLastUpdate = currentRecordNote.updatedAt
-							? Date.now() - new Date(currentRecordNote.updatedAt).getTime()
-							: Number.POSITIVE_INFINITY;
 
-						const isRecentEditBySameUser =
-							currentRecordNote.updatedBy === ctx.session.user.email &&
-							timeSinceLastUpdate < HISTORY_MERGE_WINDOW;
-
-						if (!isRecentEditBySameUser && currentRecordNote.content !== null) {
+						if (
+							shouldSnapshotHistory(
+								currentRecordNote,
+								ctx.session.user.email,
+							) &&
+							currentRecordNote.content !== null
+						) {
 							await tx.insert(externalRecordHistory).values({
 								externalRecordId: currentRecordNote.clientId,
 								content: currentRecordNote.content,
