@@ -7,11 +7,12 @@ import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
 import { Card, CardContent, CardHeader } from "@ui/card";
 import { ScrollArea } from "@ui/scroll-area";
-import { format, formatDistanceToNowStrict } from "date-fns";
+import { formatDistanceToNowStrict } from "date-fns";
 import type { Change } from "diff";
 import { ChevronUp } from "lucide-react";
 import React, { useState } from "react";
 import { calculateDiff, extractTextFromTipTap } from "~/lib/diff-utils";
+import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 const UNCHANGED_THRESHOLD = 200;
@@ -165,7 +166,11 @@ export function VersionCardHeader({
 						<span className="text-xs text-muted-foreground">
 							{version.createdAt && (
 								<>
-									{format(new Date(version.createdAt), "MMM d, yyyy h:mm a")} (
+									{formatInBusinessTime(
+										version.createdAt,
+										"MMM d, yyyy h:mm a",
+									)}{" "}
+									(
 									{formatDistanceToNowStrict(new Date(version.createdAt), {
 										addSuffix: true,
 									})}

@@ -4,7 +4,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 
@@ -1294,6 +1294,10 @@ def find_gcal_event_by_client_and_time(
 # whenever this API changes a calendar, so its own edits show up immediately.
 CALENDAR_EVENTS_CACHE_SECONDS = 30
 CALENDAR_FETCH_WORKERS = 8
+# The whole batch returns by this deadline, so one slow calendar can't stall
+# the scheduling helper. Stays under the app's 20 second availability timeout
+# (getAvailability in src/server/api/routers/scheduling/schedulingHelper.ts).
+CALENDAR_FETCH_DEADLINE_SECONDS = 15
 _calendar_events_cache: dict[tuple[str, str, str], tuple[float, list[dict]]] = {}
 _calendar_events_cache_lock = threading.Lock()
 
@@ -1311,7 +1315,9 @@ def _list_calendar_events(
     Builds its own service because the underlying httplib2 connection is not
     thread-safe, and this runs on a worker thread.
     """
-    service = build_google_service("calendar", "v3", creds)
+    service = build_google_service(
+        "calendar", "v3", creds, timeout=CALENDAR_FETCH_DEADLINE_SECONDS
+    )
     events: list[dict] = []
     page_token = None
     try:
@@ -1342,9 +1348,10 @@ def list_calendar_events_batch(
 ) -> dict[str, list[dict]]:
     """Fetch events (expanded recurrences) for each given calendar id in a time range.
 
-    Returns {calendar_id: [event, ...]}. Calendars that error out (e.g. no access) are
-    returned with an empty list rather than raising. Calendars are fetched in
-    parallel, and successful results are cached for CALENDAR_EVENTS_CACHE_SECONDS.
+    Returns {calendar_id: [event, ...]}. Calendars that error out (e.g. no access)
+    or miss CALENDAR_FETCH_DEADLINE_SECONDS are returned with an empty list rather
+    than raising. Calendars are fetched in parallel, and successful results are
+    cached for CALENDAR_EVENTS_CACHE_SECONDS.
     """
     time_min_str = time_min.isoformat() + ("Z" if time_min.tzinfo is None else "")
     time_max_str = time_max.isoformat() + ("Z" if time_max.tzinfo is None else "")
@@ -1364,20 +1371,36 @@ def list_calendar_events_batch(
 
     if missing:
         creds = google_authenticate()
-        with ThreadPoolExecutor(max_workers=CALENDAR_FETCH_WORKERS) as pool:
-            fetched = pool.map(
-                lambda cid: _list_calendar_events(
-                    creds, cid, time_min_str, time_max_str
-                ),
-                missing,
+        pool = ThreadPoolExecutor(max_workers=CALENDAR_FETCH_WORKERS)
+        futures = {
+            calendar_id: pool.submit(
+                _list_calendar_events, creds, calendar_id, time_min_str, time_max_str
             )
-            for calendar_id, events in zip(missing, fetched, strict=True):
-                results[calendar_id] = events or []
-                if events is not None:
-                    with _calendar_events_cache_lock:
-                        _calendar_events_cache[
-                            (calendar_id, time_min_str, time_max_str)
-                        ] = (time.monotonic(), events)
+            for calendar_id in missing
+        }
+        wait(futures.values(), timeout=CALENDAR_FETCH_DEADLINE_SECONDS)
+        # Don't wait on stragglers: their own request timeout ends them.
+        pool.shutdown(wait=False, cancel_futures=True)
+
+        for calendar_id, future in futures.items():
+            if not future.done() or future.cancelled():
+                logger.warning(
+                    f"Calendar {calendar_id} missed the "
+                    f"{CALENDAR_FETCH_DEADLINE_SECONDS}s fetch deadline"
+                )
+                results[calendar_id] = []
+                continue
+            if error := future.exception():
+                logger.warning(f"Could not fetch calendar {calendar_id}: {error}")
+                results[calendar_id] = []
+                continue
+            events = future.result()
+            results[calendar_id] = events or []
+            if events is not None:
+                with _calendar_events_cache_lock:
+                    _calendar_events_cache[
+                        (calendar_id, time_min_str, time_max_str)
+                    ] = (time.monotonic(), events)
 
     return results
 

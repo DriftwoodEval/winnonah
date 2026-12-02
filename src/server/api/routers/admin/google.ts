@@ -1482,18 +1482,26 @@ export const googleRouter = createTRPCRouter({
 				},
 			});
 
+			if (!response.ok) {
+				// FastAPI errors are {"detail": "..."}; a proxy error page is not JSON.
+				const body = await response.text();
+				let detail = body.slice(0, 200);
+				try {
+					detail = (JSON.parse(body) as { detail?: string }).detail ?? detail;
+				} catch {}
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: detail || `Failed to claim folder (${response.status})`,
+				});
+			}
+
 			const data = (await response.json()) as {
 				status: string;
 				folder_claimed: string;
 				folder_id: string;
 				moved_into: string;
 				client_id: string;
-				detail?: string;
 			};
-
-			if (!response.ok) {
-				throw new Error(data.detail || "Failed to claim folder");
-			}
 
 			const newFolders = [
 				...currentFolders,

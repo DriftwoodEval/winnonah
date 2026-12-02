@@ -1,3 +1,4 @@
+import threading
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
@@ -33,6 +34,28 @@ def test_clearing_the_cache_refetches(fake_google):
     google.list_calendar_events_batch(["a"], START, END)
 
     assert fake_google.call_count == 2
+
+
+def test_slow_or_crashing_calendar_does_not_sink_the_batch(fake_google, monkeypatch):
+    monkeypatch.setattr(google, "CALENDAR_FETCH_DEADLINE_SECONDS", 0.2)
+    release = threading.Event()
+
+    def fetch(_creds, cid, *_):
+        if cid == "slow":
+            release.wait(5)
+        if cid == "broken":
+            raise TimeoutError("timed out")
+        return [{"id": cid}]
+
+    fake_google.side_effect = fetch
+    try:
+        result = google.list_calendar_events_batch(["a", "slow", "broken"], START, END)
+    finally:
+        release.set()
+
+    assert result == {"a": [{"id": "a"}], "slow": [], "broken": []}
+    google.list_calendar_events_batch(["a", "slow", "broken"], START, END)
+    assert fake_google.call_count == 5  # only "a" was cached
 
 
 def test_failed_calendar_is_empty_and_not_cached(fake_google):

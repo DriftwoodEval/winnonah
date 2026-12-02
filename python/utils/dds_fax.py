@@ -85,8 +85,11 @@ def ocr_lines(page: pymupdf.Page) -> list[list[tuple[str, pymupdf.Rect]]]:
             output_type=pytesseract.Output.DICT,
             timeout=OCR_TIMEOUT_SECONDS,
         )
+    except pytesseract.TesseractError:
+        # A real tesseract failure (bad image, missing language data), not a timeout.
+        raise
     except RuntimeError as e:
-        # pytesseract kills the process and raises RuntimeError on timeout.
+        # pytesseract kills the process and raises a plain RuntimeError on timeout.
         raise ValueError("Reading the DDS fax timed out, try again shortly") from e
     lines = defaultdict(list)
     for i, text in enumerate(data["text"]):
