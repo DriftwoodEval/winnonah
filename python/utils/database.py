@@ -2307,7 +2307,6 @@ def put_appointment_in_db(
         ON DUPLICATE KEY UPDATE
             clientId = VALUES(clientId),
             evaluatorNpi = VALUES(evaluatorNpi),
-            startTime = VALUES(startTime),
             endTime = VALUES(endTime),
             daEval = CASE WHEN VALUES(daEval) IS NOT NULL THEN VALUES(daEval) ELSE daEval END,
             asdAdhd = CASE WHEN VALUES(asdAdhd) IS NOT NULL THEN VALUES(asdAdhd) ELSE asdAdhd END,
@@ -2319,7 +2318,10 @@ def put_appointment_in_db(
             calendarEventTitle = CASE WHEN VALUES(calendarEventTitle) IS NOT NULL THEN VALUES(calendarEventTitle) ELSE calendarEventTitle END,
             confirmedAt = CASE WHEN startTime != VALUES(startTime) THEN NULL WHEN confirmedAt IS NOT NULL THEN confirmedAt WHEN VALUES(confirmedAt) IS NOT NULL THEN VALUES(confirmedAt) ELSE NULL END,
             billingOnly = VALUES(billingOnly),
-            placeholder = VALUES(placeholder);
+            placeholder = VALUES(placeholder),
+            -- startTime goes last: MySQL applies assignments left to right, so the
+            -- CASE checks above must still see the old startTime.
+            startTime = VALUES(startTime);
     """
     params = (
         appointment_id,
@@ -2341,6 +2343,13 @@ def put_appointment_in_db(
 
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
+        if rescheduled:
+            # Reminder logs are kept as history; sends before this moment no
+            # longer count, so the moved appointment gets its reminders again.
+            cursor.execute(
+                f"UPDATE `{TABLE_APPOINTMENT}` SET remindersResetAt = UTC_TIMESTAMP() WHERE id = %s",
+                (appointment_id,),
+            )
         connection.commit()
 
     return existing is None, rescheduled

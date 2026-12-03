@@ -513,8 +513,8 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                         JOIN {TABLE_CLIENT} c ON a.clientId = c.id
                         LEFT JOIN {TABLE_OFFICE} o ON a.locationKey = o.`key`
                         LEFT JOIN {TABLE_EI_CONTACT} ei ON c.eiContactId = ei.id
-                        LEFT JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l_this ON a.id = l_this.appointmentId AND l_this.reminderTemplateId = %s
-                        JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l_prev ON a.id = l_prev.appointmentId AND l_prev.reminderTemplateId != %s
+                        LEFT JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l_this ON a.id = l_this.appointmentId AND l_this.reminderTemplateId = %s AND l_this.sentAt >= COALESCE(a.remindersResetAt, '1970-01-01')
+                        JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l_prev ON a.id = l_prev.appointmentId AND l_prev.reminderTemplateId != %s AND l_prev.sentAt >= COALESCE(a.remindersResetAt, '1970-01-01')
                         JOIN {TABLE_APPOINTMENT_REMINDER_TEMPLATES} t_prev ON l_prev.reminderTemplateId = t_prev.id AND t_prev.isEiReminder = %s
                         WHERE l_this.id IS NULL
                         AND l_prev.id IS NOT NULL
@@ -545,7 +545,7 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                         JOIN {TABLE_CLIENT} c ON a.clientId = c.id
                         LEFT JOIN {TABLE_OFFICE} o ON a.locationKey = o.`key`
                         LEFT JOIN {TABLE_EI_CONTACT} ei ON c.eiContactId = ei.id
-                        LEFT JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l_this ON a.id = l_this.appointmentId AND l_this.reminderTemplateId = %s
+                        LEFT JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l_this ON a.id = l_this.appointmentId AND l_this.reminderTemplateId = %s AND l_this.sentAt >= COALESCE(a.remindersResetAt, '1970-01-01')
                         WHERE l_this.id IS NULL
                         AND a.confirmedAt IS NOT NULL
                         AND a.cancelled = 0
@@ -572,7 +572,7 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                         JOIN {TABLE_CLIENT} c ON a.clientId = c.id
                         LEFT JOIN {TABLE_OFFICE} o ON a.locationKey = o.`key`
                         LEFT JOIN {TABLE_EI_CONTACT} ei ON c.eiContactId = ei.id
-                        LEFT JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l ON a.id = l.appointmentId AND l.reminderTemplateId = %s
+                        LEFT JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l ON a.id = l.appointmentId AND l.reminderTemplateId = %s AND l.sentAt >= COALESCE(a.remindersResetAt, '1970-01-01')
                         WHERE l.id IS NULL
                         AND a.cancelled = 0
                         AND a.rescheduled = 0

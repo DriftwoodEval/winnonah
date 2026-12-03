@@ -797,6 +797,29 @@ class TestPutAppointmentInDb:
 
         assert self._audit_inserts(cursor) == []
 
+    def _reminders_reset_updates(self, cursor):
+        return [
+            params
+            for query, params in cursor.executed
+            if "SET remindersResetAt" in query
+        ]
+
+    def test_reschedule_resets_reminders(self):
+        cursor = _RoutingCursor(self._routes(self._existing_row()))
+        conn = FakeConnection(cursor)
+
+        self._call(conn, start_time=dt.datetime(2025, 1, 2, 14, 0, tzinfo=dt.UTC))
+
+        assert self._reminders_reset_updates(cursor) == [("appt1",)]
+
+    def test_unchanged_start_time_keeps_reminders(self):
+        cursor = _RoutingCursor(self._routes(self._existing_row()))
+        conn = FakeConnection(cursor)
+
+        self._call(conn)
+
+        assert self._reminders_reset_updates(cursor) == []
+
     def test_logs_reschedule_when_start_time_changes(self):
         cursor = _RoutingCursor(self._routes(self._existing_row()))
         conn = FakeConnection(cursor)

@@ -891,6 +891,7 @@ export const appointments = createTable(
 		calendarEventId: d.varchar({ length: 255 }),
 		calendarEventTitle: d.varchar({ length: 255 }),
 		confirmedAt: d.timestamp(),
+		remindersResetAt: d.timestamp(),
 		doNotRemind: d.boolean().notNull().default(false),
 		lastTaskCompletedDate: d.date({ mode: "string" }),
 		dueDateOverride: d.date({ mode: "string" }),
