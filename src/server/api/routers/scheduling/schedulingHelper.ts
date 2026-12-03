@@ -439,6 +439,59 @@ export const schedulingHelperRouter = createTRPCRouter({
 			return created;
 		}),
 
+	// The placeholder event's live title and description, for the edit dialog.
+	getPlaceholderDetails: permissionProcedure(SCHEDULING_HELPER_PERMISSION)
+		.input(z.object({ appointmentId: z.string() }))
+		.query(async ({ ctx, input }) => {
+			const response = await pyFetch(
+				`/appointments/placeholder/${input.appointmentId}/details`,
+				{ session: ctx.headers },
+			);
+			if (!response.ok) {
+				throw new Error(await parsePyApiError(response));
+			}
+			return (await response.json()) as { title: string; description: string };
+		}),
+
+	// Edits the placeholder's Google Calendar event title and/or description.
+	// Omitted fields stay as they are.
+	updatePlaceholderDetails: permissionProcedure(SCHEDULING_HELPER_PERMISSION)
+		.input(
+			z.object({
+				appointmentId: z.string(),
+				title: z.string().min(1).max(255).optional(),
+				description: z.string().optional(),
+				baseTitle: z.string(),
+				baseDescription: z.string(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const response = await pyFetch(
+				`/appointments/placeholder/${input.appointmentId}/details`,
+				{
+					method: "PATCH",
+					session: ctx.headers,
+					json: {
+						title: input.title,
+						description: input.description,
+						base_title: input.baseTitle,
+						base_description: input.baseDescription,
+					},
+				},
+			);
+
+			if (!response.ok) {
+				throw new Error(await parsePyApiError(response));
+			}
+
+			setAuditDetail(ctx, {
+				appointmentId: input.appointmentId,
+				title: input.title,
+				descriptionChanged: input.description !== undefined,
+			});
+			return { status: "ok" as const };
+		}),
+
 	deletePlaceholder: permissionProcedure(SCHEDULING_HELPER_PERMISSION)
 		.input(z.object({ appointmentId: z.string() }))
 		.mutation(async ({ ctx, input }) => {

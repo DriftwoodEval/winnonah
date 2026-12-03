@@ -13,6 +13,8 @@ from utils.appointments import (
     find_matching_placeholders,
     format_age_at,
     is_shadow_title,
+    merge_placeholder_description,
+    merge_placeholder_title,
     parse_location_and_type,
     real_title_for_placeholder_event,
     replace_placeholder_with_real_appointment,
@@ -83,9 +85,58 @@ class TestBuildPlaceholderTitle:
             == "plchldr Jane Doe DA [V]"
         )
 
+    def test_appends_evaluation_type(self):
+        assert (
+            build_placeholder_title("Jane Doe", "DA", "COL", "ASD+ADHD")
+            == "plchldr Jane Doe DA ASD+ADHD [COL-D]"
+        )
+
+    def test_promotion_keeps_evaluation_type(self):
+        title = build_placeholder_title("Jane Doe", "DA", "COL", "ASD+LD")
+        assert (
+            real_title_for_placeholder_event(title, "Jane Doe")
+            == "Jane Doe DA ASD+LD [COL-D]"
+        )
+
     def test_round_trips_through_parse_location_and_type(self):
         title = build_placeholder_title("Jane Doe", "DAEVAL", "COL")
         assert parse_location_and_type(title) == ("COL", "DAEVAL", False)
+
+
+class TestMergePlaceholderTitle:
+    FRESH = "plchldr Jane Doe DA ASD [NYC-D]"
+
+    def test_untouched_title_is_rebuilt(self):
+        old = "plchldr Jane Doe DA [COL-D]"
+        assert merge_placeholder_title(old, old, self.FRESH) == self.FRESH
+
+    def test_unreadable_event_is_rebuilt(self):
+        assert merge_placeholder_title(None, "x", self.FRESH) == self.FRESH
+
+    def test_edited_title_is_kept_with_new_location_tag(self):
+        live = "plchldr Jane (rush) DA [COL-D]"
+        assert (
+            merge_placeholder_title(live, "plchldr Jane Doe DA [COL-D]", self.FRESH)
+            == "plchldr Jane (rush) DA [NYC-D]"
+        )
+
+    def test_edited_title_without_tag_is_kept_as_is(self):
+        assert merge_placeholder_title("Hold for Jane", "old", self.FRESH) == (
+            "Hold for Jane"
+        )
+
+
+class TestMergePlaceholderDescription:
+    FRESH = "Age: 6 years\nClient ID: 1"
+
+    def test_unreadable_event_uses_fresh(self):
+        assert merge_placeholder_description(None, self.FRESH) == self.FRESH
+
+    def test_keeps_edits_and_refreshes_age(self):
+        live = "Age: 5 years\nClient ID: 1\nCall mom first"
+        assert merge_placeholder_description(live, self.FRESH) == (
+            "Age: 6 years\nClient ID: 1\nCall mom first"
+        )
 
 
 def make_appointment(name: str) -> pd.Series:

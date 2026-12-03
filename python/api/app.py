@@ -20,8 +20,12 @@ from api import appointment_reminders, greeter_proxy
 from cron.questionnaire_pdf_check import check_questionnaire_pdfs
 from utils.appointments import (
     DAEvalType,
+    _is_placeholder_title,
     build_placeholder_description,
     build_placeholder_title,
+    merge_placeholder_description,
+    merge_placeholder_title,
+    placeholder_title_tail,
     real_title_for_placeholder_event,
 )
 from utils.constants import (
@@ -41,6 +45,7 @@ from utils.database import (
     PLACEHOLDER_ID_PREFIX,
     delete_appointment,
     get_appointment_calendar_title,
+    get_client_asd_adhd,
     get_client_dob,
     get_client_drive_id,
     get_client_eligibility_debug,
@@ -58,6 +63,7 @@ from utils.database import (
     reconcile_pool_report_queue_state,
     rematch_client,
     rematch_evaluator,
+    set_appointment_calendar_title,
 )
 from utils.dds_fax import build_request_fax_pdf, get_dds_request
 from utils.forms import fill_select_health_form
@@ -67,12 +73,14 @@ from utils.google import (
     create_all_day_event,
     create_placeholder_event,
     delete_calendar_event,
+    get_gcal_event,
     get_gmail_message,
     google_authenticate,
     list_calendar_events_batch,
     list_gmail_messages,
     mark_gmail_message_read,
     send_gmail,
+    update_gcal_event_details,
     update_gcal_event_title,
 )
 from utils.location import search_addresses
@@ -186,6 +194,15 @@ class MovePlaceholderAppointmentRequest(BaseModel):
     location_key: str
     # Keeps the placeholder's current type when omitted.
     da_eval: DAEvalType | None = None
+
+
+class UpdatePlaceholderDetailsRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    description: str | None = None
+    # The values the editor loaded. A mismatch with the live event means someone
+    # changed it in Google Calendar meanwhile, so the save is refused.
+    base_title: str | None = None
+    base_description: str | None = None
 
 
 class PlanOfficeRequest(BaseModel):
@@ -1079,7 +1096,12 @@ def create_placeholder_appointment(
     start_time = business_to_utc(start_time_business)
     end_time = business_to_utc(end_time_business)
 
-    title = build_placeholder_title(client_name, request.da_eval, request.location_key)
+    title = build_placeholder_title(
+        client_name,
+        request.da_eval,
+        request.location_key,
+        get_client_asd_adhd(request.client_id),
+    )
     description = build_placeholder_description(
         request.client_id, client_dob, client_drive_id, start_time_business.date()
     )
@@ -1292,12 +1314,30 @@ def move_placeholder_appointment(
     end_time = business_to_utc(end_time_business)
 
     da_eval = request.da_eval or appointment["daEval"]
-    title = build_placeholder_title(client_name, da_eval, request.location_key)
-    description = build_placeholder_description(
+    fresh_title = build_placeholder_title(
+        client_name,
+        da_eval,
+        request.location_key,
+        get_client_asd_adhd(appointment["clientId"]),
+    )
+    fresh_description = build_placeholder_description(
         appointment["clientId"],
         client_dob,
         client_drive_id,
         start_time_business.date(),
+    )
+    # Staff may have edited the event in Google Calendar or the app. Carry
+    # those edits over to the new event instead of rebuilding from scratch.
+    live_event = (
+        get_gcal_event(appointment["evaluatorEmail"], appointment["calendarEventId"])
+        if appointment["calendarEventId"] and appointment["evaluatorEmail"]
+        else None
+    ) or {}
+    title = merge_placeholder_title(
+        live_event.get("summary"), appointment["calendarEventTitle"], fresh_title
+    )
+    description = merge_placeholder_description(
+        live_event.get("description") if live_event else None, fresh_description
     )
 
     # Create the new event first and delete the old one last, so a failure or a
@@ -1376,6 +1416,98 @@ def move_placeholder_appointment(
         "calendarEventId": calendar_event_id,
         "calendarEventTitle": title,
     }
+
+
+@app.get("/appointments/placeholder/{appointment_id}/details")
+def get_placeholder_details(
+    appointment_id: str, current_user: dict = Depends(get_current_user)
+):
+    """Return the placeholder event's live title and description for the edit dialog."""
+    if not has_permission(current_user["permissions"], "pages:scheduling-helper"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    appointment = get_placeholder_appointment(appointment_id)
+    if appointment is None:
+        raise HTTPException(status_code=404, detail="Placeholder appointment not found")
+    if not (appointment["calendarEventId"] and appointment["evaluatorEmail"]):
+        raise HTTPException(status_code=409, detail="Placeholder has no calendar event")
+
+    live_event = get_gcal_event(
+        appointment["evaluatorEmail"], appointment["calendarEventId"]
+    )
+    if live_event is None:
+        return {
+            "title": appointment["calendarEventTitle"] or "",
+            "description": "",
+        }
+    return {
+        "title": live_event.get("summary") or appointment["calendarEventTitle"] or "",
+        "description": live_event.get("description") or "",
+    }
+
+
+@app.patch(
+    "/appointments/placeholder/{appointment_id}/details",
+    dependencies=[Depends(clear_calendar_cache_after)],
+)
+def update_placeholder_details(
+    appointment_id: str,
+    request: UpdatePlaceholderDetailsRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Let the scheduler edit a placeholder event's title and/or description."""
+    if not has_permission(current_user["permissions"], "pages:scheduling-helper"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    # Without the marker the sync would treat the hold as a real appointment.
+    if request.title is not None and not _is_placeholder_title(request.title):
+        raise HTTPException(
+            status_code=422, detail='The title must keep the "plchldr" marker'
+        )
+
+    appointment = get_placeholder_appointment(appointment_id)
+    if appointment is None:
+        raise HTTPException(status_code=404, detail="Placeholder appointment not found")
+    if not (appointment["calendarEventId"] and appointment["evaluatorEmail"]):
+        raise HTTPException(status_code=409, detail="Placeholder has no calendar event")
+
+    # Check against the live event so a Google Calendar edit is never
+    # overwritten and the generated tail of the title stays intact.
+    live_event = get_gcal_event(
+        appointment["evaluatorEmail"], appointment["calendarEventId"]
+    )
+    if live_event is None:
+        raise HTTPException(status_code=502, detail="Could not read calendar event")
+    live_title = live_event.get("summary") or ""
+    live_description = live_event.get("description") or ""
+    if (request.title is not None and request.base_title != live_title) or (
+        request.description is not None and request.base_description != live_description
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="The event was changed in Google Calendar. Close and reopen to see the latest.",
+        )
+    if request.title is not None and placeholder_title_tail(
+        request.title
+    ) != placeholder_title_tail(live_title):
+        raise HTTPException(
+            status_code=422,
+            detail="The DA/EVAL, type and office part of the title can't be edited",
+        )
+
+    updated = update_gcal_event_details(
+        appointment["calendarEventId"],
+        appointment["evaluatorEmail"],
+        title=request.title,
+        description=request.description,
+        client_id=appointment["clientId"],
+        appointment_id=appointment_id,
+        actor=_audit_actor(current_user),
+    )
+    if not updated:
+        raise HTTPException(status_code=502, detail="Could not update calendar event")
+    if request.title is not None:
+        set_appointment_calendar_title(appointment_id, request.title)
+    return {"id": appointment_id, "calendarEventTitle": request.title}
 
 
 @app.post(

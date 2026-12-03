@@ -1087,6 +1087,54 @@ def update_gcal_event_title(
     return patched
 
 
+def get_gcal_event(calendar_id: str, event_id: str) -> dict | None:
+    """Fetch one calendar event, or None if it is gone or can't be read."""
+    try:
+        return (
+            get_calendar_service()
+            .events()
+            .get(calendarId=calendar_id, eventId=event_id)
+            .execute()
+        )
+    except HttpError as e:
+        logger.warning(f"Could not read event {event_id} on {calendar_id}: {e}")
+        return None
+
+
+def update_gcal_event_details(
+    event_id: str,
+    calendar_id: str,
+    *,
+    title: str | None = None,
+    description: str | None = None,
+    client_id: int | None = None,
+    appointment_id: str | None = None,
+    actor: tuple[str, str] | None = None,
+) -> bool:
+    """Set a calendar event's title and/or description (None leaves a field
+    alone). Returns True if updated."""
+    body = {
+        key: value
+        for key, value in (("summary", title), ("description", description))
+        if value is not None
+    }
+    patched = _patch_gcal_event(event_id, calendar_id, lambda _event: body)
+    if patched:
+        _audit_gcal_change(
+            "python.gcal.event_details_updated",
+            client_id,
+            {
+                "calendarEventId": event_id,
+                "calendarId": calendar_id,
+                "newTitle": title,
+                "descriptionChanged": description is not None,
+                "appointmentId": appointment_id,
+            },
+            actor,
+        )
+    return patched
+
+
 def append_gcal_event_description(
     event_id: str,
     text: str,

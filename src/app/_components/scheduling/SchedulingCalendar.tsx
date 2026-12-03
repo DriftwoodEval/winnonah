@@ -1,6 +1,10 @@
 "use client";
 
 import { ClientHoverCard } from "@components/client/ClientHoverCard";
+import {
+	type BlockAction,
+	BlockActions,
+} from "@components/day-ahead/BlockActions";
 import { Button } from "@ui/button";
 import { Input } from "@ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@ui/popover";
@@ -13,7 +17,7 @@ import {
 } from "@ui/select";
 import { format } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
-import { Check, Eye, Star, X } from "lucide-react";
+import { Check, Eye, Pencil, Star, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useReducer, useRef, useState } from "react";
 import {
@@ -177,6 +181,7 @@ export function SchedulingCalendar({
 	onDelete,
 	onCancel,
 	onBooked,
+	onEdit,
 	onShadow,
 	offices,
 }: {
@@ -218,6 +223,8 @@ export function SchedulingCalendar({
 	/** Called to free the slot of a real appointment TA hasn't reported as cancelled or rescheduled yet. */
 	onCancel: (appointmentId: string) => void;
 	onBooked: (appointmentId: string) => void;
+	/** Called to edit a placeholder's title and description. */
+	onEdit: (appointmentId: string) => void;
 	/** Called when the shadowing button on an appointment or placeholder is clicked. */
 	onShadow: (appt: CalendarBooking, evaluatorNpi: number) => void;
 	/** Offices a placeholder can be moved to, besides Virtual. */
@@ -230,6 +237,49 @@ export function SchedulingCalendar({
 	const rootRef = useRef<HTMLDivElement>(null);
 	const edgeDirRef = useRef<-1 | 0 | 1>(0);
 	const edgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	// Actions shown on a block, in display order: placeholders can be edited,
+	// marked booked or deleted; real appointments can be marked cancelled.
+	function blockActions(
+		appt: CalendarBooking,
+		npi: number,
+		isPlaceholder: boolean,
+	): BlockAction[] {
+		const actions: BlockAction[] = [];
+		if (isPlaceholder) {
+			actions.push(
+				{
+					label: "Edit placeholder",
+					icon: Pencil,
+					run: () => onEdit(appt.id),
+					hoverClass: "hover:text-foreground",
+				},
+				{
+					label: "Mark as booked",
+					icon: Check,
+					run: () => onBooked(appt.id),
+					hoverClass: "hover:text-success",
+				},
+			);
+		}
+		actions.push(
+			{
+				label: "Add shadowing event",
+				icon: Eye,
+				run: () => onShadow(appt, npi),
+				hoverClass: "hover:text-foreground",
+			},
+			{
+				label: isPlaceholder
+					? "Delete placeholder"
+					: "Mark cancelled or rescheduled",
+				icon: X,
+				run: () => (isPlaceholder ? onDelete(appt.id) : onCancel(appt.id)),
+				hoverClass: "hover:text-destructive",
+			},
+		);
+		return actions;
+	}
 
 	function setEdgeDirection(dir: -1 | 0 | 1) {
 		if (dir === edgeDirRef.current) return;
@@ -644,7 +694,7 @@ export function SchedulingCalendar({
 													<PopoverAnchor asChild>
 														<div
 															className={cn(
-																"group absolute overflow-hidden rounded-sm border px-1 py-0.5 text-[11px] leading-tight shadow-sm",
+																"group @container/appt absolute overflow-hidden rounded-sm border px-1 py-0.5 text-[11px] leading-tight shadow-sm",
 																isPlaceholder
 																	? "cursor-grab border-2 border-dashed border-warning bg-warning/15 active:cursor-grabbing dark:bg-warning/25"
 																	: `border-l-4 ${colorByNpi.get(ev.npi) ?? ""}`,
@@ -704,46 +754,14 @@ export function SchedulingCalendar({
 																		.join(" · ")}
 																</div>
 															)}
-															{isPlaceholder && (
-																<button
-																	aria-label="Mark as booked"
-																	className="absolute top-0.5 right-9 hidden rounded-sm bg-background/80 p-0.5 text-muted-foreground group-hover:block hover:text-success"
-																	onClick={() => onBooked(appt.id)}
-																	onPointerDown={(e) => e.stopPropagation()}
-																	type="button"
-																>
-																	<Check className="h-3 w-3" />
-																</button>
-															)}
-															<button
-																aria-label="Add shadowing event"
-																className={cn(
-																	"absolute top-0.5 hidden rounded-sm bg-background/80 p-0.5 text-muted-foreground group-hover:block hover:text-foreground",
-																	"right-5",
+															<BlockActions
+																actions={blockActions(
+																	appt,
+																	ev.npi,
+																	isPlaceholder,
 																)}
-																onClick={() => onShadow(appt, ev.npi)}
-																onPointerDown={(e) => e.stopPropagation()}
-																type="button"
-															>
-																<Eye className="h-3 w-3" />
-															</button>
-															<button
-																aria-label={
-																	isPlaceholder
-																		? "Delete placeholder"
-																		: "Mark cancelled or rescheduled"
-																}
-																className="absolute top-0.5 right-0.5 hidden rounded-sm bg-background/80 p-0.5 text-muted-foreground group-hover:block hover:text-destructive"
-																onClick={() =>
-																	isPlaceholder
-																		? onDelete(appt.id)
-																		: onCancel(appt.id)
-																}
-																onPointerDown={(e) => e.stopPropagation()}
-																type="button"
-															>
-																<X className="h-3 w-3" />
-															</button>
+																hoverOnly
+															/>
 														</div>
 													</PopoverAnchor>
 													<PopoverContent

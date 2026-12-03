@@ -77,6 +77,7 @@ import {
 	DAY_END,
 	DAY_START,
 } from "~/app/_components/day-ahead/CalendarGrid";
+import { EditPlaceholderDialog } from "~/app/_components/scheduling/EditPlaceholderDialog";
 import {
 	type CalendarBooking,
 	type CalendarNote,
@@ -1275,6 +1276,9 @@ function SchedulingHelperGrid({
 	});
 
 	const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+	const [editPlaceholderId, setEditPlaceholderId] = useState<string | null>(
+		null,
+	);
 
 	// The appointment a shadowing event is being created for, and which
 	// evaluator's calendar it goes on.
@@ -2000,6 +2004,7 @@ function SchedulingHelperGrid({
 									}
 									onCreate={handleCalendarCreate}
 									onDelete={setPendingDeleteId}
+									onEdit={setEditPlaceholderId}
 									onMove={handleCalendarMove}
 									onSelect={handleCalendarSelect}
 									onShadow={(appt, npi) =>
@@ -2429,6 +2434,7 @@ function SchedulingHelperGrid({
 										}
 										onCancelAppointment={setPendingCancelId}
 										onDeletePlaceholder={setPendingDeleteId}
+										onEditPlaceholder={setEditPlaceholderId}
 										onMovePlaceholder={handleMovePlaceholderDrop}
 										onShadowAppointment={setShadowAppt}
 										onSlotClick={(npi, minutes) => {
@@ -2622,6 +2628,12 @@ function SchedulingHelperGrid({
 						</AlertDialogFooter>
 					</AlertDialogContent>
 				</AlertDialog>
+
+				<EditPlaceholderDialog
+					appointmentId={editPlaceholderId}
+					onClose={() => setEditPlaceholderId(null)}
+					onSaved={refreshHelperData}
+				/>
 
 				<AlertDialog
 					onOpenChange={(open) => !open && setPendingDeleteId(null)}

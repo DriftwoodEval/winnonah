@@ -5,7 +5,7 @@ import { Badge } from "@ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/tooltip";
 import { format } from "date-fns";
-import { Check, DoorOpen, Eye, LogIn, LogOut, X } from "lucide-react";
+import { Check, DoorOpen, Eye, LogIn, LogOut, Pencil, X } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useMemo, useState } from "react";
 import { hasInPersonAppointment, isVirtualAppointment } from "~/lib/checkin";
@@ -17,6 +17,7 @@ import {
 	toBusinessZonedTime,
 } from "~/lib/utils";
 import type { RouterOutputs } from "~/trpc/react";
+import { type BlockAction, BlockActions } from "./BlockActions";
 import { CheckInOutControl } from "./CheckInOutControl";
 import { ApptMessagesPopover, type RecentMessagesMap } from "./DayAheadShared";
 import { EvaluatorCheckInOutControl } from "./EvaluatorCheckInOutControl";
@@ -340,6 +341,7 @@ export function ApptBlock({
 	onDelete,
 	onCancel,
 	onBooked,
+	onEdit,
 	onShadow,
 }: {
 	appt: CalAppt;
@@ -360,6 +362,8 @@ export function ApptBlock({
 	/** Shows a button to mark a real appointment cancelled or rescheduled before TA reports it. */
 	onCancel?: () => void;
 	onBooked?: () => void;
+	/** Shows a button to edit the placeholder's title and description. */
+	onEdit?: () => void;
 	/** Shows a button to add a shadowing event for this appointment on another evaluator's calendar. */
 	onShadow?: () => void;
 }) {
@@ -389,6 +393,49 @@ export function ApptBlock({
 	const placeholderClass =
 		"border-2 border-dashed border-warning bg-warning/15 dark:bg-warning/25";
 
+	// Per-block actions, in display order. Shown as icon buttons, or folded
+	// into a "..." menu when the block is too narrow for them.
+	const actions: BlockAction[] = [];
+	if (!appt.isPreview) {
+		const hoverDefault = "hover:text-foreground";
+		const hoverDestructive = "hover:text-destructive";
+		if (appt.placeholder && onEdit)
+			actions.push({
+				label: "Edit placeholder",
+				icon: Pencil,
+				run: onEdit,
+				hoverClass: hoverDefault,
+			});
+		if (appt.placeholder && onBooked)
+			actions.push({
+				label: "Mark as booked",
+				icon: Check,
+				run: onBooked,
+				hoverClass: "hover:text-success",
+			});
+		if (onShadow)
+			actions.push({
+				label: "Add shadowing event",
+				icon: Eye,
+				run: onShadow,
+				hoverClass: hoverDefault,
+			});
+		if (appt.placeholder && onDelete)
+			actions.push({
+				label: "Delete placeholder",
+				icon: X,
+				run: onDelete,
+				hoverClass: hoverDestructive,
+			});
+		if (!appt.placeholder && onCancel)
+			actions.push({
+				label: "Mark cancelled or rescheduled",
+				icon: X,
+				run: onCancel,
+				hoverClass: hoverDestructive,
+			});
+	}
+
 	return (
 		<Tooltip
 			onOpenChange={(open) => {
@@ -402,7 +449,7 @@ export function ApptBlock({
 			<TooltipTrigger asChild>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: drag-to-move has no keyboard equivalent here - see CalendarDayView's onMovePlaceholder doc comment. */}
 				<div
-					className={`absolute overflow-hidden rounded-sm border border-l-2 py-0.5 pr-4 pl-1.5 shadow-sm ${appt.isPreview ? previewClass : appt.placeholder ? placeholderClass : colorClass} ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+					className={`@container/appt absolute overflow-hidden rounded-sm border border-l-2 py-0.5 pr-4 pl-1.5 shadow-sm ${appt.isPreview ? previewClass : appt.placeholder ? placeholderClass : colorClass} ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
 					draggable={draggable}
 					onDragStart={onDragStart}
 					style={style}
@@ -484,67 +531,7 @@ export function ApptBlock({
 							onOpenChange={setMessagesOpen}
 						/>
 					)}
-					{!appt.isPreview && appt.placeholder && onDelete && (
-						<button
-							aria-label="Delete placeholder"
-							className="absolute top-0.5 right-0.5 rounded-sm p-0.5 text-muted-foreground hover:bg-background/80 hover:text-destructive"
-							onClick={(e) => {
-								e.stopPropagation();
-								onDelete();
-							}}
-							type="button"
-						>
-							<X className="h-3 w-3" />
-						</button>
-					)}
-					{!appt.isPreview && appt.placeholder && onBooked && (
-						<button
-							aria-label="Mark as booked"
-							className={cn(
-								"absolute top-0.5 rounded-sm p-0.5 text-muted-foreground hover:bg-background/80 hover:text-success",
-								onShadow ? "right-9" : "right-5",
-							)}
-							onClick={(e) => {
-								e.stopPropagation();
-								onBooked();
-							}}
-							type="button"
-						>
-							<Check className="h-3 w-3" />
-						</button>
-					)}
-					{!appt.isPreview && !appt.placeholder && onCancel && (
-						<button
-							aria-label="Mark cancelled or rescheduled"
-							className="absolute top-0.5 right-0.5 rounded-sm p-0.5 text-muted-foreground hover:bg-background/80 hover:text-destructive"
-							onClick={(e) => {
-								e.stopPropagation();
-								onCancel();
-							}}
-							type="button"
-						>
-							<X className="h-3 w-3" />
-						</button>
-					)}
-					{!appt.isPreview && onShadow && (
-						<button
-							aria-label="Add shadowing event"
-							className={cn(
-								"absolute top-0.5 rounded-sm p-0.5 text-muted-foreground hover:bg-background/80 hover:text-foreground",
-								(appt.placeholder && onDelete) ||
-									(!appt.placeholder && onCancel)
-									? "right-5"
-									: "right-0.5",
-							)}
-							onClick={(e) => {
-								e.stopPropagation();
-								onShadow();
-							}}
-							type="button"
-						>
-							<Eye className="h-3 w-3" />
-						</button>
-					)}
+					<BlockActions actions={actions} />
 					{!isVirtualAppointment(appt.locationKey) &&
 						(!canCheckin || checkinDateGate(apptDateKey(appt.startTime))) && (
 							<CheckinIndicator appt={appt} readOnly={!canCheckin} />
@@ -608,6 +595,7 @@ export function CalendarDayView({
 	onDeletePlaceholder,
 	onCancelAppointment,
 	onBookedPlaceholder,
+	onEditPlaceholder,
 	onShadowAppointment,
 }: {
 	appointments: CalAppt[];
@@ -653,6 +641,8 @@ export function CalendarDayView({
 	/** Shows a button on real appointments to mark them cancelled or rescheduled ahead of the TA sync. */
 	onCancelAppointment?: (appointmentId: string) => void;
 	onBookedPlaceholder?: (appointmentId: string) => void;
+	/** Shows an edit button on placeholder blocks, called with the appointment id. */
+	onEditPlaceholder?: (appointmentId: string) => void;
 	/** Shows a shadowing button on each block, called with that appointment. */
 	onShadowAppointment?: (appt: CalAppt) => void;
 }) {
@@ -838,6 +828,11 @@ export function CalendarDayView({
 													);
 													e.dataTransfer.effectAllowed = "move";
 												}
+											: undefined
+									}
+									onEdit={
+										onEditPlaceholder && appt.placeholder === true
+											? () => onEditPlaceholder(appt.id)
 											: undefined
 									}
 									onShadow={

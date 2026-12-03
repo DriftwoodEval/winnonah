@@ -347,6 +347,10 @@ export const FIXTURES: Fixtures = {
 	"schedulingHelper.getEvaluatorAppointmentsInRange": appointmentsInRange,
 	"schedulingHelper.getEvaluatorDayAppointments": dayAppointments,
 	"schedulingHelper.getOfficeCalendar": officeCalendar,
+	"schedulingHelper.getPlaceholderDetails": {
+		title: "plchldr Sample Client EVAL ASD [OFF-D]",
+		description: "Age: 7",
+	},
 	"workSummary.listAppointments": listAppointments,
 	"google.getAvailability": getAvailability,
 	"google.getTeamAvailability": getTeamAvailability,

@@ -2401,6 +2401,19 @@ def get_client_dob(client_id: int, connection: Connection[DictCursor]) -> date |
 
 
 @provide_connection
+def get_client_asd_adhd(
+    client_id: int, connection: Connection[DictCursor]
+) -> str | None:
+    """Returns the client's evaluation type (ASD, ADHD, LD, ...), or None if unset."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT asdAdhd FROM {TABLE_CLIENT} WHERE id = %s", (client_id,)
+        )
+        row = cursor.fetchone()
+        return row["asdAdhd"] if row else None
+
+
+@provide_connection
 def get_client_drive_id(
     client_id: int, connection: Connection[DictCursor]
 ) -> str | None:
@@ -2433,14 +2446,14 @@ def get_placeholder_appointment(
     appointment_id: str, connection: Connection[DictCursor]
 ) -> dict | None:
     """Returns a placeholder appointment's id, clientId, evaluatorNpi, daEval,
-    calendarEventId and the evaluator's email (their calendar id), or None if not
+    calendarEventId, calendarEventTitle, startTime and the evaluator's email (their calendar id), or None if not
     found or not a placeholder.
     """
     with connection.cursor() as cursor:
         cursor.execute(
             f"""
             SELECT a.id, a.clientId, a.evaluatorNpi, a.daEval, a.calendarEventId,
-                   e.email AS evaluatorEmail
+                   a.calendarEventTitle, a.startTime, e.email AS evaluatorEmail
             FROM `{TABLE_APPOINTMENT}` a
             JOIN {TABLE_EVALUATOR} e ON e.npi = a.evaluatorNpi
             WHERE a.id = %s AND a.placeholder = 1
@@ -2456,6 +2469,19 @@ def get_placeholder_appointment(
 PLACEHOLDER_ID_PREFIX = "plchldr-"
 # `%%` is a literal `%` in a parameterized query.
 _HOLD_ROW_CONDITION = f"(a.placeholder = 1 OR a.id LIKE '{PLACEHOLDER_ID_PREFIX}%%')"
+
+
+@provide_connection
+def set_appointment_calendar_title(
+    appointment_id: str, title: str, connection: Connection[DictCursor]
+) -> None:
+    """Records the title of an appointment's Google Calendar event."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE `{TABLE_APPOINTMENT}` SET calendarEventTitle = %s WHERE id = %s",
+            (title, appointment_id),
+        )
+        connection.commit()
 
 
 @provide_connection

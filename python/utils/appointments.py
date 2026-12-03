@@ -1797,19 +1797,30 @@ def parse_location_and_type(
 
 
 def build_placeholder_title(
-    client_name: str, da_eval: DAEvalType, location_key: str
+    client_name: str,
+    da_eval: DAEvalType,
+    location_key: str,
+    asd_adhd: str | None = None,
 ) -> str:
     """Build a placeholder calendar event title in the standard [LOC-TYPE] format.
 
+    The client's evaluation type (ASD, ADHD, LD, ...) follows the DA/EVAL type
+    when known.
+
     Examples:
         ("Jane Doe", "DAEVAL", "COL") -> "plchldr Jane Doe DAEVAL [COL-DE]"
-        ("Jane Doe", "DA", "Virtual") -> "plchldr Jane Doe DA [V]"
+        ("Jane Doe", "DA", "Virtual", "ASD+ADHD") -> "plchldr Jane Doe DA ASD+ADHD [V]"
     """
-    return f"plchldr {build_real_title(client_name, da_eval, location_key)}"
+    return f"plchldr {build_real_title(client_name, da_eval, location_key, asd_adhd)}"
 
 
-def build_real_title(client_name: str, da_eval: DAEvalType, location_key: str) -> str:
-    """Build a real appointment's calendar event title in the standard format.
+def build_real_title(
+    client_name: str,
+    da_eval: DAEvalType,
+    location_key: str,
+    asd_adhd: str | None = None,
+) -> str:
+    """Build a calendar event title in the standard format.
 
     Examples:
         ("Jane Doe", "DAEVAL", "COL") -> "Jane Doe DAEVAL [COL-DE]"
@@ -1826,7 +1837,54 @@ def build_real_title(client_name: str, da_eval: DAEvalType, location_key: str) -
     else:
         tag = f"[{location_key}-{type_letter_map[da_eval]}]"
 
-    return f"{client_name} {da_eval} {tag}"
+    type_part = f" {asd_adhd}" if asd_adhd else ""
+    return f"{client_name} {da_eval}{type_part} {tag}"
+
+
+_LOCATION_TAG_RE = re.compile(r"\[(?:[A-Z]+-[A-Z]+|V)\]")
+
+
+_TITLE_TAIL_RE = re.compile(r"^.*\s((?:DAEVAL|EVAL|DA)(?:\s.*)?)$")
+
+
+def placeholder_title_tail(title: str) -> str | None:
+    """The generated part of a placeholder title: the DA/EVAL type through the
+    end ("EVAL ASD [COL-E]"). Staff edits only the text before it. None if the
+    title has no DA/EVAL word.
+    """
+    match = _TITLE_TAIL_RE.match(title)
+    return match.group(1) if match else None
+
+
+def merge_placeholder_title(
+    live_title: str | None, stored_title: str | None, fresh_title: str
+) -> str:
+    """The title a moved placeholder's event should carry.
+
+    A live title that differs from the one we last saved was edited by staff
+    (in Google Calendar or the app), so it is kept and only its [LOC-TYPE] tag
+    follows the move. An untouched or unreadable title is rebuilt fresh.
+    """
+    if not live_title or live_title == stored_title:
+        return fresh_title
+    new_tag = _LOCATION_TAG_RE.search(fresh_title)
+    if new_tag and _LOCATION_TAG_RE.search(live_title):
+        return _LOCATION_TAG_RE.sub(new_tag.group(), live_title, count=1)
+    return live_title
+
+
+def merge_placeholder_description(
+    live_description: str | None, fresh_description: str
+) -> str:
+    """The description a moved placeholder's event should carry.
+
+    The live description is kept (staff edits, appended reminder replies, the
+    Drive link); only its "Age:" line is refreshed for the new date.
+    """
+    if live_description is None:
+        return fresh_description
+    age_line = fresh_description.splitlines()[0]
+    return re.sub(r"^Age: .*$", age_line, live_description, count=1, flags=re.MULTILINE)
 
 
 def strip_placeholder_marker(title: str) -> str:
@@ -1852,7 +1910,7 @@ def real_title_for_placeholder_event(title: str, client_name: str) -> str | None
     """The title a placeholder hold event takes on once it becomes the real
     appointment's event, or None if one can't be produced.
 
-    Strips the placeholder word; if the title still reads as a placeholder (for
+    Strips the placeholder word (any evaluation type in the title stays); if the title still reads as a placeholder (for
     example a marker split across words), rebuilds it from the client name and
     the type and location parsed from the old title.
     """

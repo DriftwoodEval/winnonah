@@ -574,6 +574,7 @@ class TestMovePlaceholderOrder:
         "daEval": "EVAL",
         "calendarEventId": "old-event",
         "evaluatorEmail": "old@example.com",
+        "calendarEventTitle": "title",
     }
 
     def _move(self, calls, db_error=None, delete_error=None):
@@ -602,6 +603,8 @@ class TestMovePlaceholderOrder:
             "get_placeholder_appointment": lambda _id: self.APPT,
             "get_client_name": lambda _id: "Client",
             "get_client_dob": lambda _id: None,
+            "get_client_asd_adhd": lambda _id: None,
+            "get_gcal_event": lambda *_: None,
             "get_client_drive_id": lambda _id: None,
             "get_evaluator_email": lambda _npi: "new@example.com",
             "build_placeholder_title": lambda *_: "title",
@@ -631,3 +634,87 @@ class TestMovePlaceholderOrder:
         calls = []
         result = self._move(calls, delete_error=RuntimeError("google down"))
         assert result["calendarEventId"] == "new-event"
+
+
+class TestPlaceholderDetails:
+    """The edit endpoint keeps the marker, and the read endpoint prefers the live event."""
+
+    APPT: ClassVar[dict] = {
+        "clientId": 1,
+        "calendarEventId": "evt",
+        "evaluatorEmail": "ev@example.com",
+        "calendarEventTitle": "plchldr Client EVAL [OFF-D]",
+    }
+    USER: ClassVar[dict] = {
+        "user_id": "u",
+        "email": "e@example.com",
+        "permissions": {"pages:scheduling-helper": True},
+    }
+
+    def _patch(self, **extra):
+        patches = {
+            "has_permission": lambda *_: True,
+            "get_placeholder_appointment": lambda _id: self.APPT,
+            "update_gcal_event_details": lambda *_, **__: True,
+            "set_appointment_calendar_title": lambda *_: None,
+            "get_gcal_event": lambda *_: None,
+            **extra,
+        }
+        return patch.multiple(api_app, **patches)
+
+    def test_rejects_a_title_without_the_marker(self):
+        request = api_app.UpdatePlaceholderDetailsRequest(title="Client EVAL")
+        with self._patch(), pytest.raises(HTTPException) as exc:
+            api_app.update_placeholder_details("a1", request, self.USER)
+        assert exc.value.status_code == 422
+
+    LIVE: ClassVar[dict] = {
+        "summary": "plchldr Client EVAL [OFF-D]",
+        "description": "d",
+    }
+
+    def _update(self, **fields):
+        request = api_app.UpdatePlaceholderDetailsRequest(
+            base_title=self.LIVE["summary"], base_description="d", **fields
+        )
+        with self._patch(get_gcal_event=lambda *_: self.LIVE):
+            return api_app.update_placeholder_details("a1", request, self.USER)
+
+    def test_accepts_a_name_edit_that_keeps_the_tail(self):
+        result = self._update(title="plchldr Client call first EVAL [OFF-D]")
+        assert result["calendarEventTitle"] == "plchldr Client call first EVAL [OFF-D]"
+
+    def test_rejects_a_changed_tail(self):
+        with pytest.raises(HTTPException) as exc:
+            self._update(title="plchldr Client EVAL [COL-D]")
+        assert exc.value.status_code == 422
+
+    def test_refuses_when_the_event_changed_in_gcal(self):
+        request = api_app.UpdatePlaceholderDetailsRequest(
+            description="mine", base_title="x", base_description="stale"
+        )
+        with (
+            self._patch(get_gcal_event=lambda *_: self.LIVE),
+            pytest.raises(HTTPException) as exc,
+        ):
+            api_app.update_placeholder_details("a1", request, self.USER)
+        assert exc.value.status_code == 409
+
+    def test_refuses_when_the_live_event_cannot_be_read(self):
+        request = api_app.UpdatePlaceholderDetailsRequest(
+            description="mine", base_description="d"
+        )
+        with self._patch(), pytest.raises(HTTPException) as exc:
+            api_app.update_placeholder_details("a1", request, self.USER)
+        assert exc.value.status_code == 502
+
+    def test_get_returns_live_event_text(self):
+        live = {"summary": "plchldr edited", "description": "notes"}
+        with self._patch(get_gcal_event=lambda *_: live):
+            result = api_app.get_placeholder_details("a1", self.USER)
+        assert result == {"title": "plchldr edited", "description": "notes"}
+
+    def test_get_falls_back_to_stored_title(self):
+        with self._patch():
+            result = api_app.get_placeholder_details("a1", self.USER)
+        assert result == {"title": self.APPT["calendarEventTitle"], "description": ""}
