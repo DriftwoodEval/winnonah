@@ -454,7 +454,6 @@ export const PY_CONFIG = {
 		initials: "DEC",
 		name: PRACTICE_NAME,
 		referral_sender_name: "Taylor",
-		private_pay_sender_name: "Preview",
 		email: "office@example.com",
 		automated_email: "automated@example.com",
 		qreceive_emails: ["qreceive@example.com"],
