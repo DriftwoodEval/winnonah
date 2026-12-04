@@ -259,7 +259,7 @@ importers:
         version: 11.36.1(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(typescript@7.0.2)
       '@trpc/react-query':
         specifier: ^11.18.0
-        version: 11.28.5(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.36.1(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
+        version: 11.35.2(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.36.1(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
       '@trpc/server':
         specifier: ^11.18.0
         version: 11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)
@@ -3009,12 +3009,13 @@ packages:
       '@trpc/server': 11.36.1
       typescript: '>=5.7.2'
 
-  '@trpc/react-query@11.28.5':
-    resolution: {integrity: sha512-ddf/Pu+TQU+CbTUaNr3aK1fCx8bcfWGw0TW9M36mni1fHWDQlrdaScMYzSbw/jBqMutOm0kzMsqvChTvILjKdg==}
+  '@trpc/react-query@11.35.2':
+    resolution: {integrity: sha512-2ZqIsgbPVk0AxgMdJ9Lom3L2JgZvAWBNAxt/JxinldXDfHYONKvGvcnC2iaLA1EdoUV6c43pACvhg60BqbM0SQ==}
+    deprecated: '@trpc/react-query only gets bug fixes and will be removed in the next major version of tRPC. Use @trpc/tanstack-react-query instead: https://trpc.io/docs/client/tanstack-react-query/migrating'
     peerDependencies:
       '@tanstack/react-query': ^5.80.3
-      '@trpc/client': 11.28.5
-      '@trpc/server': 11.28.5
+      '@trpc/client': 11.35.2
+      '@trpc/server': 11.35.2
       react: '>=18.2.0'
       typescript: '>=5.7.2'
 
@@ -8391,7 +8392,7 @@ snapshots:
       '@trpc/server': 11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)
       typescript: 7.0.2
 
-  '@trpc/react-query@11.28.5(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.36.1(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)':
+  '@trpc/react-query@11.35.2(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.36.1(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)':
     dependencies:
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
       '@trpc/client': 11.36.1(@trpc/server@11.36.1(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.17)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(typescript@7.0.2)
