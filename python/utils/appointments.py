@@ -1685,7 +1685,7 @@ def move_client_folders_for_upcoming_appointments() -> None:
                         continue
 
             if client_drive_id == "N/A":
-                msg = f"{client_name} (ID: {client_id}): Drive folder is marked N/A."
+                msg = f"{client_name} (ID: {client_id}): Drive folder is marked N/A in EMR. Create a Drive folder or link the client's Drive folder in the EMR."
                 logger.warning(msg)
                 errors.append(msg)
                 continue
