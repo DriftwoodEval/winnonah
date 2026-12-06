@@ -9,7 +9,8 @@ const VARIANTS = {
 	},
 	notDone: {
 		title: "This page is a work in progress",
-		description: "We haven't finished writing it yet.",
+		description:
+			"All of the information is accurate, but we haven't finished writing it yet.",
 	},
 };
 
