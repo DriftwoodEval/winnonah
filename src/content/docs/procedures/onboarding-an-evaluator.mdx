@@ -25,8 +25,8 @@ Before you start, collect:
 The evaluator's Google account (their `@driftwoodeval.com` login and its calendar) is set up in Google Workspace, not in this app. It needs to exist before the rest of this is useful, because:
 
 - They log into the app with that Google account.
-- Their [Availability](/docs/procedures/availability) entries are events on that account's calendar.
-- Their weekly [Appointment Agenda Emails](/docs/procedures/appointment-agenda-emails) are built from that same calendar.
+- Their Availability entries are events on that account's calendar.
+- Their weekly Appointment Agenda Emails are built from that same calendar.
 
 ## 3. Create the evaluator profile
 
@@ -37,7 +37,7 @@ On the **People** page, click **Add Evaluator**. The form has several sections.
 - **NPI**: the 10-digit number. Permanent.
 - **Provider Name**: their legal name used for billing and insurance, can be different than the name used on their Google account.
 - **Email**: the address they log in with. This is also the link between the evaluator profile and their user account, see [step 5](#5-give-them-a-login). Permanent.
-- **Writes Own Reports**: turn on if this evaluator writes the reports for their own clients. When a report's writer is left blank on the punch list (the prioritization spreadsheet), this lets the [piecework](/docs/procedures/piecework) script credit them automatically based on their most recent testing appointment.
+- **Writes Own Reports**: turn on if this evaluator writes the reports for their own clients. When a report's writer is left blank on the punch list (the prioritization spreadsheet), this lets the piecework script credit them automatically based on their most recent testing appointment.
 
 ### Drive Folders
 
@@ -46,8 +46,8 @@ On the **People** page, click **Add Evaluator**. The form has several sections.
 
 ### Insurance & Offices
 
-- **Insurance**: check every insurance this evaluator accepts. This directly controls which clients they can be matched to, see [Evaluator Matching](/docs/documentation/evaluator-matching).
-- **Offices**: check each office they can ever work from. This also affects [Evaluator Matching](/docs/documentation/evaluator-matching).
+- **Insurance**: check every insurance this evaluator accepts. This directly controls which clients they can be matched to, see Evaluator Matching.
+- **Offices**: check each office they can ever work from. This also affects Evaluator Matching.
 - **Blocked School Districts** and **Blocked Zip Codes**: leave empty in the normal case. An evaluator covers everywhere by default. Only add a district or zip here if this evaluator should *never* be matched to clients from that area. Blocked zips can be typed in if they aren't already in the list.
 
 ### Appointment Types & Durations
@@ -59,13 +59,13 @@ Click **Create Evaluator**.
 
 ## 4. What happens automatically when you save
 
-Saving the profile kicks off a background recheck that compares this evaluator against every client and builds their eligible-client links. You don't have to trigger anything. The same recheck runs whenever you later edit, archive, or unarchive the profile. See [Evaluator Matching](/docs/documentation/evaluator-matching) for exactly what makes a client eligible.
+Saving the profile kicks off a background recheck that compares this evaluator against every client and builds their eligible-client links. You don't have to trigger anything. The same recheck runs whenever you later edit, archive, or unarchive the profile. See Evaluator Matching for exactly what makes a client eligible.
 
 ## 5. Give them a login
 
 The evaluator profile by itself does not let anyone log in. A profile and a user account are matched up automatically when their email addresses are identical, which is why step 3 stressed using the real login email. Oen their row in the People list and click **Send Invite**. They accept the invite by signing in with Google, at which point their user account exists and links to the profile.
 
-See [Permissions and Roles](/docs/documentation/permissions-and-roles) for how invitations and roles work.
+See Permissions and Roles for how invitations and roles work.
 
 ## 6. Set their role, permissions, and contact info
 
@@ -73,7 +73,7 @@ Once they have accepted the invite, open the person's row again. The same dialog
 
 - **Role**: pick the role that matches what this evaluator should be able to do. Permissions checked below the role are applied on top of it as overrides.
 - **Phone Number**: the evaluator's personal phone number, for being reached by staff or automated messages.
-- **Max Claimed Reports**: leave blank unless this evaluator should be allowed more or fewer claimed reports to write at once than the default (see [Claim Reports](/docs/procedures/claim-reports)).
+- **Max Claimed Reports**: leave blank unless this evaluator should be allowed more or fewer claimed reports to write at once than the default (see [Report Tracking](/docs/documentation/reports/report-tracking)).
 - **Blocked Evaluators**: unrelated to client matching. It stops *this* person from claiming or being notified about *other* evaluators' reports. Usually left empty.
 
 ## 7. Add them to piecework
@@ -84,12 +84,12 @@ If this evaluator writes other people's reports, their initials have to resolve 
 - Add their **payroll email**.
 - Set their **rates** for each unit type they earn (DA, ADHDDA, EVAL, DAEVAL, REPORT).
 
-If this is skipped, the [piecework](/docs/procedures/piecework) script will stop and prompt whoever runs it when it hits a report or appointment it can't attribute.
+If this is skipped, the piecework script will stop and prompt whoever runs it when it hits a report or appointment it can't attribute.
 
 ## 8. Confirm everything took
 
 - Open a client you know this evaluator should be eligible for and check the **Eligible Evaluators** card. If you have the Manage Evaluators permission, the **Why?** button explains any evaluator's eligibility in plain language.
-- If they log in, have them open [Availability](/docs/procedures/availability) and confirm they can add entries.
+- If they log in, have them open Availability and confirm they can add entries.
 
 ## Offboarding
 

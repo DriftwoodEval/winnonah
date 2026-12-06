@@ -3,7 +3,7 @@ title: Work Summary
 needsCleanup: true
 ---
 
-**Work Summary** is a manager-facing dashboard covering every evaluator over a chosen date range, not a personal self-report. It's a separate feature from [Piecework / Payment Process](/docs/procedures/piecework), that page determines pay, this one is for spotting patterns in appointment load, lateness, and reporting.
+**Work Summary** is a manager-facing dashboard covering every evaluator over a chosen date range, not a personal self-report. It's a separate feature from Piecework / Payment Process, that page determines pay, this one is for spotting patterns in appointment load, lateness, and reporting.
 
 ## Picking a range
 
@@ -13,7 +13,7 @@ A range toggle (**4 Weeks**, **3 Months**, **6 Months**, or **Custom** with its 
 
 - **Appointments by Evaluator**: counts per evaluator, broken out by DA/EVAL/DAEVAL, and for EVAL/DAEVAL further split by diagnosis (ASD, ADHD, ASD+LD, ADHD+LD, LD) and age band. Clicking a row opens the Database page's Appointments table for the same dates, filtered to that evaluator. It shows the date, client, type, and projected versus logged minutes for each appointment.
 - **Appointment Timing**: one row per evaluator with three groups, each showing an average and a median. **Appointment length vs expected** reads like "5 min over" or "3 min under". **Late start** compares when the appointment started to its scheduled time (or to when the client arrived, if later). **Arrival** compares the evaluator's day check-in to their first scheduled appointment. Late start and arrival read like "5 min late" or "3 min early". A dash means there is no data yet. Times come from [Arrivals and Departures](/docs/documentation/scheduling/arrivals-and-departures).
-- **Reports Written**: a count per writer, sourced from the same report-tracking data [Piecework](/docs/procedures/piecework) uses to figure out who gets credit for a report.
+- **Reports Written**: a count per writer, sourced from the same report-tracking data Piecework uses to figure out who gets credit for a report.
 - **Appointment Check-ins**: one row per person who checked someone in. **Client check-ins** counts how many clients they marked as Arrived, Started, and Left. **Evaluator check-ins** counts how many evaluator day check-ins they marked as Arrived and Left. An **Out of order** column appears only when someone entered a time earlier than the step before it (for example a left time before the started time), and counts those entries per person. Click a client count or an Out of order count to open the Database page's Appointments table for the same dates, filtered to that person.
 
 ## Where "expected duration" comes from
