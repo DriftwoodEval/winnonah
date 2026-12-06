@@ -48,8 +48,9 @@ yarn-error.log*
 # idea files
 .idea
 
-# claude code local settings
+# agent stuff
 .claude/settings.local.json
+.impeccable
 
 # data files
 *.csv

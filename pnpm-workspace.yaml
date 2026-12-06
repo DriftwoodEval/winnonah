@@ -9,3 +9,31 @@ catalog:
 
 overrides:
   google-auth-library: "catalog:"
+
+permissions:
+  "@trpc/client":
+    skills: [client-setup, links, superjson]
+  "@trpc/server":
+    skills:
+      [
+        adapter-aws-lambda,
+        adapter-express,
+        adapter-fastify,
+        adapter-fetch,
+        adapter-standalone,
+        auth,
+        caching,
+        error-handling,
+        middlewares,
+        non-json-content-types,
+        server-setup,
+        server-side-calls,
+        service-oriented-architecture,
+        subscriptions,
+        trpc-router,
+        validators,
+      ]
+
+skills:
+  dirs:
+    - .claude/skills
