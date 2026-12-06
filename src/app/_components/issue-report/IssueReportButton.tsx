@@ -27,6 +27,10 @@ async function capturePage(): Promise<string | null> {
 	const hidden = Array.from(
 		document.querySelectorAll<HTMLElement>("[data-issue-report-ignore]"),
 	);
+	// The share prompt blurs the window, and Radix Select closes itself on window
+	// blur. Swallowing blur in the capture phase keeps an open Select in the shot.
+	const swallowBlur = (event: Event) => event.stopImmediatePropagation();
+	window.addEventListener("blur", swallowBlur, true);
 	try {
 		stream = await navigator.mediaDevices.getDisplayMedia({
 			video: true,
@@ -62,6 +66,7 @@ async function capturePage(): Promise<string | null> {
 		}
 		return null;
 	} finally {
+		window.removeEventListener("blur", swallowBlur, true);
 		for (const el of hidden) el.style.visibility = "";
 		for (const track of stream?.getTracks() ?? []) track.stop();
 	}
