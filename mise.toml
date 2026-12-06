@@ -42,11 +42,8 @@ log() { echo "[sync-db $(date +%H:%M:%S)] $1"; }
 WAS_RUNNING="$(docker ps -q -f name=driftwood-db -f status=running)"
 if [ -z "$WAS_RUNNING" ]; then
     log "Database container is not running. Starting driftwood-db..."
-    docker compose up -d driftwood-db
     log "Waiting for database to become healthy..."
-    while ! docker compose ps driftwood-db --format json | grep -q '"Health":"healthy"'; do
-        sleep 0.5
-    done
+    docker compose up -d --wait driftwood-db || exit 1
 fi
 
 log "Waiting for local database to accept connections..."
@@ -112,10 +109,7 @@ sed -e '/^--> statement-breakpoint$/d' -e 's/--> statement-breakpoint//' "$lates
 description = "Open Drizzle Studio against the local database"
 shell = "bash -c"
 run = """
-docker compose up -d driftwood-db
-while ! docker compose ps driftwood-db --format json | grep -q '"Health":"healthy"'; do
-    sleep 0.5
-done
+docker compose up -d --wait driftwood-db || exit 1
 pnpm db:studio
 """
 
@@ -127,10 +121,7 @@ run = "ssh -t -L 8282:localhost:8282 opti \"bash -ic 'cd winnonah && pnpm db:stu
 description = "Open a SQL TUI (Harlequin) against the local database"
 shell = "bash -c"
 run = """
-docker compose up -d driftwood-db
-while ! docker compose ps driftwood-db --format json | grep -q '"Health":"healthy"'; do
-    sleep 0.5
-done
+docker compose up -d --wait driftwood-db || exit 1
 uvx --with harlequin-mysql harlequin -a mysql -h 127.0.0.1 -u root --password "$MYSQL_ROOT_PASSWORD" -d "$MYSQL_DATABASE"
 """
 
@@ -162,10 +153,7 @@ echo "# $latest" >&2
 echo "$sql"
 read -p "Apply to the LOCAL database? [y/N] " answer
 [[ "$answer" =~ ^[Yy]$ ]] || { echo "Aborted." >&2; exit 1; }
-docker compose up -d driftwood-db
-while ! docker compose ps driftwood-db --format json | grep -q '"Health":"healthy"'; do
-    sleep 0.5
-done
+docker compose up -d --wait driftwood-db || exit 1
 echo "$sql" | docker compose exec -T -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" driftwood-db mysql -uroot "$MYSQL_DATABASE"
 """
 
