@@ -13,6 +13,8 @@ export interface DocFrontmatter {
 	title: string;
 	needsCleanup?: boolean;
 	notDone?: boolean;
+	/** Sort order within the folder; lower first, unset pages go last. */
+	position?: number;
 }
 
 export interface DocHeading {
@@ -30,6 +32,7 @@ export interface DocFile {
 export interface DocNavItem {
 	slug: string[];
 	title: string;
+	position: number;
 }
 
 export interface DocNavCategory {
@@ -148,6 +151,7 @@ export function getDocBySlug(slug: string[]): DocFile | null {
 			title: data.title ?? slug.at(-1) ?? "Untitled",
 			needsCleanup: data.needsCleanup,
 			notDone: data.notDone,
+			position: typeof data.position === "number" ? data.position : undefined,
 		},
 		content,
 	};
@@ -177,6 +181,7 @@ function toDocNavItem(slug: string[]): DocNavItem | null {
 	return {
 		slug,
 		title: doc.frontmatter.title,
+		position: doc.frontmatter.position ?? Number.MAX_SAFE_INTEGER,
 	};
 }
 
@@ -198,10 +203,11 @@ function buildCategory(
 ): DocNavCategory | null {
 	const meta = getCategoryMeta(folderPath);
 
-	const items = listDirectDocSlugs(folderPath, slugSegments)
-		.map(toDocNavItem)
-		.filter((item): item is DocNavItem => item !== null)
-		.sort((a, b) => a.title.localeCompare(b.title));
+	const items = sortByPosition(
+		listDirectDocSlugs(folderPath, slugSegments)
+			.map(toDocNavItem)
+			.filter((item): item is DocNavItem => item !== null),
+	);
 
 	const subcategories = fs
 		.readdirSync(folderPath, { withFileTypes: true })
