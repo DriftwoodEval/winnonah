@@ -20,7 +20,6 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import { useSessionState } from "~/hooks/use-session-state";
 import {
 	fuzzyNameRowMatches,
 	nameSearchWords,
@@ -362,18 +361,16 @@ export function AppointmentsDataView() {
 	}, [linkParams]);
 	const [sort, setSort] = useState<SortKey>("date");
 	const [sortDir, setSortDir] = useState<SortDir>("desc");
-	const [clientSearch, setClientSearch] = useSessionState(
-		"database-appointments-search",
-		"",
-	);
+	const [clientSearch, setClientSearch] = useState("");
 
 	useSavedView(
 		"appointments",
-		{ filters, sort, sortDir },
+		{ filters, sort, sortDir, clientSearch },
 		(saved) => {
 			if (saved.filters) setFilters({ ...DEFAULT_FILTERS, ...saved.filters });
 			if (saved.sort) setSort(saved.sort);
 			if (saved.sortDir) setSortDir(saved.sortDir);
+			if (saved.clientSearch) setClientSearch(saved.clientSearch);
 		},
 		!linked,
 	);
