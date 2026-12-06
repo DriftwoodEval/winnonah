@@ -14,12 +14,14 @@ import { useState } from "react";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
+import { IssueReportDetailDialog } from "./IssueReportDetailDialog";
 
 const TYPE_LABELS = { bug: "Bug", feature: "Feature request" } as const;
 
 export function IssueReportList() {
 	const canViewAll = useCheckPermission()("settings:issue-report:edit");
 	const [showAll, setShowAll] = useState(false);
+	const [openId, setOpenId] = useState<number | null>(null);
 	const all = canViewAll && showAll;
 	const mine = api.issueReport.listMine.useQuery(undefined, { enabled: !all });
 	const everyone = api.issueReport.listAll.useQuery(undefined, {
@@ -65,7 +67,11 @@ export function IssueReportList() {
 					</TableHeader>
 					<TableBody>
 						{reports?.map((report) => (
-							<TableRow key={report.id}>
+							<TableRow
+								className="cursor-pointer"
+								key={report.id}
+								onClick={() => setOpenId(report.id)}
+							>
 								<TableCell>
 									{formatInBusinessTime(report.createdAt, "MMM d, yyyy")}
 								</TableCell>
@@ -79,7 +85,17 @@ export function IssueReportList() {
 								)}
 								<TableCell>{TYPE_LABELS[report.type]}</TableCell>
 								<TableCell>
-									{report.subject}
+									{/* Real button so keyboard users can open the report; the row click covers the mouse. */}
+									<button
+										className="text-left hover:underline"
+										onClick={(e) => {
+											e.stopPropagation();
+											setOpenId(report.id);
+										}}
+										type="button"
+									>
+										{report.subject}
+									</button>
 									{"sharedWithYou" in report && report.sharedWithYou && (
 										<Badge className="ml-2" variant="secondary">
 											Shared with you
@@ -98,6 +114,10 @@ export function IssueReportList() {
 					</TableBody>
 				</Table>
 			)}
+			<IssueReportDetailDialog
+				onClose={() => setOpenId(null)}
+				reportId={openId}
+			/>
 		</div>
 	);
 }

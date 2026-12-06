@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { desc, eq, or, type SQL, sql } from "drizzle-orm";
+import z from "zod";
 import { hasPermission } from "~/lib/utils";
 import {
 	issueReportRecipientsSchema,
@@ -125,6 +126,51 @@ export const issueReportRouter = createTRPCRouter({
 			sharedWithYou: reporterId !== id,
 		}));
 	}),
+
+	// One full report with its screenshots. Visible to the sender, anyone CC'd, and admins.
+	get: protectedProcedure
+		.input(z.object({ id: z.number().int() }))
+		.query(async ({ ctx, input }) => {
+			const { id: userId, email } = ctx.session.user;
+			const [row] = await ctx.db
+				.select({ report: issueReports, reporterName: users.name })
+				.from(issueReports)
+				.innerJoin(users, eq(users.id, issueReports.reporterUserId))
+				.where(eq(issueReports.id, input.id));
+			const report = row?.report;
+			const ccedOn = !!email && report?.ccEmails.includes(email.toLowerCase());
+			const allowed =
+				report &&
+				(report.reporterUserId === userId ||
+					ccedOn ||
+					hasPermission(ctx.session.user.permissions, EDIT_PERMISSION));
+			if (!report || !allowed) throw new TRPCError({ code: "NOT_FOUND" });
+
+			const screenshots = await ctx.db
+				.select({
+					id: issueReportScreenshots.id,
+					pageUrl: issueReportScreenshots.pageUrl,
+					base64: issueReportScreenshots.base64,
+				})
+				.from(issueReportScreenshots)
+				.where(eq(issueReportScreenshots.reportId, report.id))
+				.orderBy(issueReportScreenshots.id);
+			return {
+				id: report.id,
+				type: report.type,
+				subject: report.subject,
+				body: report.body,
+				priority: report.priority,
+				pageUrl: report.pageUrl,
+				userAgent: report.userAgent,
+				recentErrors: report.recentErrors,
+				jiraKey: report.jiraKey,
+				jiraStatus: report.jiraStatus,
+				createdAt: report.createdAt,
+				reporterName: row.reporterName,
+				screenshots,
+			};
+		}),
 
 	// Every report from every user, for issue report admins.
 	listAll: protectedProcedure.query(({ ctx }) => {
