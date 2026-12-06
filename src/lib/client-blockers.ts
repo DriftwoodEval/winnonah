@@ -164,7 +164,7 @@ export function isAdhdOnly(asdAdhd: string | null | undefined): boolean {
 /**
  * Every reason a client's external records aren't being requested, as the
  * client page lists them: records failures (such as a school district that
- * doesn't match), a missing records-needed status, pause or autism stop, age,
+ * doesn't match), a missing records-needed status, pause, age,
  * and the getRecordsBlockerReason result. Shared by the client page and the
  * Database page's External Records table.
  */
@@ -200,10 +200,10 @@ export function getRecordsBlockers(input: {
 		return blockers;
 	}
 
-	// Pause and autism stop also halt records requests, but only matter
-	// while records are actually outstanding.
+	// A pause also halts records requests, but only matters while records are
+	// actually outstanding. An autism stop does not block records requests.
 	if (client.recordsNeeded === "Needed" && !hasContent) {
-		blockers.push(...getHoldBlockers(client));
+		if (client.pause) blockers.push("Client paused for review.");
 		const age = calculateAgeYearsMonths(client.dob)?.years;
 		if (age !== undefined && age >= SCHOOL_RECORDS_ADULT_AGE) {
 			blockers.push(
