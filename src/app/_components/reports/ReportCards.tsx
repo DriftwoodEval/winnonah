@@ -10,7 +10,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useId } from "react";
 import { getHexFromColor } from "~/lib/colors";
-import { cn, formatCurrency, type ReportField } from "~/lib/utils";
+import {
+	cn,
+	evaluatorDisplayName,
+	formatCurrency,
+	type ReportField,
+} from "~/lib/utils";
 import { ReportNoteCell } from "./ReportNoteCell";
 import {
 	ClientDriveLink,
@@ -102,7 +107,9 @@ function EvalLine({ r }: { r: Report }) {
 				? formatReportDate(r.evalAppointmentAt)
 				: "date unknown"}
 			{" · "}
-			{r.evalEvaluatorName ?? "no evaluator"}
+			{r.evalEvaluatorName
+				? evaluatorDisplayName(r.evalEvaluatorName)
+				: "no evaluator"}
 		</div>
 	);
 }
@@ -255,7 +262,11 @@ export function ReportCard({
 				<Field label="Eval date">
 					{r.evalAppointmentAt ? formatReportDate(r.evalAppointmentAt) : "-"}
 				</Field>
-				<Field label="Evaluator">{r.evalEvaluatorName ?? "-"}</Field>
+				<Field label="Evaluator">
+					{r.evalEvaluatorName
+						? evaluatorDisplayName(r.evalEvaluatorName)
+						: "-"}
+				</Field>
 				<Field label="Writer">
 					<WriterCell report={r} />
 				</Field>

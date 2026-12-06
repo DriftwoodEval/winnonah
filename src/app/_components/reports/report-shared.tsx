@@ -7,6 +7,7 @@ import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import {
+	evaluatorFirstName,
 	formatInBusinessTime,
 	formatShortDate,
 	REPORT_FIELD_PERMISSIONS,
@@ -110,7 +111,9 @@ export function formatReportDate(date: Date) {
 
 // Rows for Beth's evals are shown in bold.
 export function isBethEvaluator(providerName: string | null) {
-	return providerName?.split(" ")[0]?.toLowerCase() === "beth";
+	return providerName
+		? evaluatorFirstName(providerName).toLowerCase() === "beth"
+		: false;
 }
 
 export function statusLabel(status: Report["status"]) {

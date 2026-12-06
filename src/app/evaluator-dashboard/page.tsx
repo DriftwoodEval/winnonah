@@ -1,6 +1,7 @@
 import { EvaluatorDashboard } from "@components/evaluator-dashboard/EvaluatorDashboard";
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
+import { evaluatorFirstName } from "~/lib/utils";
 import { db } from "~/server/db";
 import { evaluators } from "~/server/db/schema";
 
@@ -14,7 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
 			columns: { providerName: true },
 		})
 		.catch(() => null);
-	const firstName = evaluator?.providerName?.split(" ")[0];
+	const firstName = evaluator
+		? evaluatorFirstName(evaluator.providerName)
+		: null;
 	return {
 		title: firstName ? `${firstName}'s Report Dashboard` : "Report Dashboard",
 	};

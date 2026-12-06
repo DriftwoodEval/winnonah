@@ -14,6 +14,7 @@ import {
 import { Button } from "@ui/button";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { evaluatorDisplayName } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 interface ReportCompleteButtonProps {
@@ -58,7 +59,7 @@ export function ReportCompleteButton({
 			<div className="flex flex-col gap-1">
 				<span className="text-xs whitespace-nowrap text-muted-foreground">
 					{format(completedDate, "MMM d")}
-					{completedByName && ` · ${completedByName}`}
+					{completedByName && ` · ${evaluatorDisplayName(completedByName)}`}
 				</span>
 				{isAdmin && (
 					<Button

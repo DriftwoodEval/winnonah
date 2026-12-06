@@ -72,6 +72,7 @@ import {
 } from "~/lib/referral-history";
 import {
 	compareDateOnly,
+	evaluatorFirstName,
 	formatInBusinessTime,
 	getClosestOfficeKey,
 	getInsuranceMismatchSignature,
@@ -856,7 +857,7 @@ export const clientRouter = createTRPCRouter({
 					assignedEvaluatorNpiByClientId.get(clientId);
 				if (!npi) return null;
 				const providerName = evaluatorNameByNpi.get(npi);
-				return providerName ? (providerName.split(" ")[0] ?? null) : null;
+				return providerName ? evaluatorFirstName(providerName) : null;
 			};
 
 			const getLocation = (clientId: number): string | null => {

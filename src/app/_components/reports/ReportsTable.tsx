@@ -32,7 +32,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useMediaQuery } from "~/hooks/use-media-query";
-import { cn } from "~/lib/utils";
+import { cn, evaluatorDisplayName } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { ReportCard } from "./ReportCards";
 import { ReportNoteCell } from "./ReportNoteCell";
@@ -103,7 +103,9 @@ function filterValue(r: Report, key: FilterKey) {
 		case "type":
 			return r.asdAdhd ?? "None";
 		case "evaluator":
-			return r.evalEvaluatorName ?? "None";
+			return r.evalEvaluatorName
+				? evaluatorDisplayName(r.evalEvaluatorName)
+				: "None";
 		case "secondReview":
 			if (r.secondReviewDone) return "Done";
 			return r.secondReviewNeeded ? "Needed" : "Not needed";
@@ -621,7 +623,8 @@ export function ReportsTable({
 											)}
 										</TableCell>
 										<TableCell className="text-sm whitespace-nowrap">
-											{r.evalEvaluatorName ?? (
+											{(r.evalEvaluatorName &&
+												evaluatorDisplayName(r.evalEvaluatorName)) || (
 												<span className="text-xs text-muted-foreground">-</span>
 											)}
 										</TableCell>

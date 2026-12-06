@@ -896,7 +896,7 @@ export default function PieceworkSummary() {
 											<TableCell
 												className={cn(STICKY_FIRST, "bg-card font-medium")}
 											>
-												{row.name}
+												{evaluatorDisplayName(row.name)}
 											</TableCell>
 											<TableCell className="border-l text-center tabular-nums">
 												{row.count}
@@ -966,7 +966,7 @@ export default function PieceworkSummary() {
 											<TableCell
 												className={cn(STICKY_FIRST, "bg-card font-medium")}
 											>
-												{row.name}
+												{evaluatorDisplayName(row.name)}
 											</TableCell>
 											<TableCell className="border-l text-center tabular-nums">
 												<CheckinCountLink

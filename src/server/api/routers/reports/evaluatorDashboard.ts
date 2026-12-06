@@ -8,6 +8,7 @@ import { z } from "zod";
 import { extractTextFromTipTap } from "~/lib/diff-utils";
 import {
 	dateOnlyToLocalDate,
+	evaluatorFirstName,
 	formatInBusinessTime,
 	hasPermission,
 } from "~/lib/utils";
@@ -61,7 +62,9 @@ async function getDashboardConfig(ctx: { db: Context["db"] }) {
 			columns: { providerName: true },
 		}),
 	]);
-	const firstName = evaluator?.providerName?.split(" ")[0] ?? null;
+	const firstName = evaluator
+		? evaluatorFirstName(evaluator.providerName)
+		: null;
 	return {
 		dueDateWeeks: config?.evaluatorDashboardDueDateWeeks ?? 4,
 		showMarkComplete: config?.evaluatorDashboardShowMarkComplete ?? true,

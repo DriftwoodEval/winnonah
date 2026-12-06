@@ -1901,7 +1901,12 @@ function SchedulingHelperGrid({
 									<Sparkles className="h-4 w-4 text-success" />
 									<span>
 										Next available:{" "}
-										<strong>{nextAvailable.evaluator.providerName}</strong>,{" "}
+										<strong>
+											{evaluatorDisplayName(
+												nextAvailable.evaluator.providerName,
+											)}
+										</strong>
+										,{" "}
 										{formatInBusinessTime(
 											new Date(nextAvailable.start),
 											"EEE M/d 'at' h:mm a",
@@ -2173,7 +2178,10 @@ function SchedulingHelperGrid({
 						>
 							<div className="flex items-center justify-between">
 								<h3 className="font-semibold">
-									{selectedEvaluator?.providerName ?? "Evaluator"} on{" "}
+									{selectedEvaluator
+										? evaluatorDisplayName(selectedEvaluator.providerName)
+										: "Evaluator"}{" "}
+									on{" "}
 									{dayStringToLocalDate(selectedCell.date).toLocaleDateString()}
 								</h3>
 								<Button
@@ -2204,7 +2212,9 @@ function SchedulingHelperGrid({
 									<AlertTriangle />
 									<AlertTitle>Already has an appointment this day</AlertTitle>
 									<AlertDescription>
-										{selectedEvaluator?.providerName} already has
+										{selectedEvaluator &&
+											evaluatorDisplayName(selectedEvaluator.providerName)}{" "}
+										already has
 										{officeConflict.placeholder
 											? " a placeholder"
 											: " an appointment"}{" "}
@@ -2399,7 +2409,10 @@ function SchedulingHelperGrid({
 						{view !== "calendar" && (
 							<Card className="flex flex-col gap-2 p-3">
 								<h3 className="font-semibold">
-									{selectedEvaluator?.providerName ?? "Evaluator"}'s schedule on{" "}
+									{selectedEvaluator
+										? evaluatorDisplayName(selectedEvaluator.providerName)
+										: "Evaluator"}
+									's schedule on{" "}
 									{dayStringToLocalDate(selectedCell.date).toLocaleDateString()}
 								</h3>
 								<p className="text-xs text-muted-foreground">
@@ -2508,7 +2521,7 @@ function SchedulingHelperGrid({
 									?.filter((e) => e.npi !== shadowAppt?.evaluatorNpi)
 									.map((e) => (
 										<SelectItem key={e.npi} value={String(e.npi)}>
-											{e.providerName}
+											{evaluatorDisplayName(e.providerName)}
 										</SelectItem>
 									))}
 							</SelectContent>
@@ -2774,7 +2787,7 @@ function EvaluatorRow({
 		<div
 			className={`truncate border-t border-l p-2 text-sm ${hasAvailability ? "" : "text-muted-foreground"}`}
 		>
-			{evaluator.providerName}
+			{evaluatorDisplayName(evaluator.providerName)}
 		</div>
 	);
 
@@ -2961,7 +2974,7 @@ function DateFirstView({
 							rows.map(({ evaluator, starts }) => (
 								<div className="flex flex-col gap-1" key={evaluator.npi}>
 									<span className="truncate text-xs font-medium">
-										{evaluator.providerName}
+										{evaluatorDisplayName(evaluator.providerName)}
 									</span>
 									<div className="flex flex-wrap gap-1">
 										{starts.map((start) => (
