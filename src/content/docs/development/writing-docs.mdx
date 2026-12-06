@@ -32,13 +32,15 @@ Each top-level folder under `src/content/docs/` is a sidebar category. Add a `_c
 {
 	"title": "Development",
 	"position": 99,
-	"standalone": false
+	"standalone": false,
+	"permission": "pages:docs-development"
 }
 ```
 
 - `title` — the sidebar heading for the category. Without a `_category.json`, the folder name is title-cased automatically.
 - `position` — lower numbers sort higher in the sidebar. Categories without one sort last.
 - `standalone` (optional boolean) — the category's pages render as a flat list with no heading, and consecutive standalone categories merge into one block. Also hides the category from the "new doc page" folder picker.
+- `permission` (optional permission id) — only users with this permission see the category, and everything under it, in the sidebar and in docs search. The pages are not locked: anyone logged in can still open one by its link. Add the permission in `PERMISSIONS` in `src/lib/constants.ts` first (the Development category uses `pages:docs-development`, shown as "Show Development Docs in Sidebar" under Pages in the permissions editor). Set it on top-level categories; subfolders are hidden along with their parent.
 
 ### Subfolders
 

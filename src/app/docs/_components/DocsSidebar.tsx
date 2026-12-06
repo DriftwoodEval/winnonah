@@ -5,7 +5,9 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useCheckPermission } from "~/hooks/use-check-permission";
 import type { DocNavCategory, DocNavItem } from "~/lib/docs/docs";
+import type { PermissionId } from "~/lib/types";
 import { cn } from "~/lib/utils";
 import { CreateDocPageDialog } from "./CreateDocPageDialog";
 
@@ -136,6 +138,19 @@ function flattenFolders(
 	});
 }
 
+/** Drops folders (and everything under them) the user lacks the permission for. */
+function filterByPermission(
+	categories: DocNavCategory[],
+	can: (id: PermissionId) => boolean,
+): DocNavCategory[] {
+	return categories
+		.filter((category) => !category.permission || can(category.permission))
+		.map((category) => ({
+			...category,
+			subcategories: filterByPermission(category.subcategories, can),
+		}));
+}
+
 function groupNav(nav: DocNavCategory[]): DocNavCategory[][] {
 	const groups: DocNavCategory[][] = [];
 
@@ -151,8 +166,10 @@ function groupNav(nav: DocNavCategory[]): DocNavCategory[][] {
 	return groups;
 }
 
-export function DocsSidebar({ nav }: { nav: DocNavCategory[] }) {
+export function DocsSidebar({ nav: fullNav }: { nav: DocNavCategory[] }) {
 	const pathname = usePathname();
+	const can = useCheckPermission();
+	const nav = filterByPermission(fullNav, can);
 	const [open, setOpen] = useState(false);
 	const onNavigate = () => setOpen(false);
 

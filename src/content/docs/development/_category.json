@@ -1,4 +1,5 @@
 {
 	"title": "Development",
-	"position": 99
+	"position": 99,
+	"permission": "pages:docs-development"
 }

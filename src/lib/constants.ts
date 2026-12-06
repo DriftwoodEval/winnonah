@@ -451,6 +451,10 @@ export const PERMISSIONS = {
 						title: "Scheduling Helper (Beta)",
 					},
 					{ id: "pages:work-summary", title: "Work Summary" },
+					{
+						id: "pages:docs-development",
+						title: "Show Development Docs in Sidebar",
+					},
 					{ id: "reports:beta", title: "Access New Reports Page (Beta)" },
 				],
 			},

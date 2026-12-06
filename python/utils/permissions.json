@@ -435,6 +435,10 @@
 		"heading": "pages:access:all",
 		"legacy": null
 	},
+	"pages:docs-development": {
+		"heading": "pages:access:all",
+		"legacy": null
+	},
 	"reports:beta": {
 		"heading": "pages:access:all",
 		"legacy": "clients:admin:all"

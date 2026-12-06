@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import "server-only";
 import { unified } from "unified";
+import type { PermissionId } from "~/lib/types";
 
 export const DOCS_DIR = path.join(process.cwd(), "src/content/docs");
 
@@ -41,6 +42,8 @@ export interface DocNavCategory {
 	title: string;
 	position: number;
 	standalone?: boolean;
+	/** Permission needed to see this folder in the sidebar. Pages stay reachable by URL. */
+	permission?: PermissionId;
 	/** Pages directly in this folder. */
 	items: DocNavItem[];
 	/** Nested folders, sorted by position then title. */
@@ -51,6 +54,7 @@ interface CategoryMeta {
 	title?: string;
 	position?: number;
 	standalone?: boolean;
+	permission?: PermissionId;
 }
 
 function walkDocsDir(dir: string, baseSlug: string[] = []): string[][] {
@@ -232,6 +236,7 @@ function buildCategory(
 		title: meta.title ?? titleCase(slugSegments.at(-1) ?? ""),
 		position: meta.position ?? Number.MAX_SAFE_INTEGER,
 		standalone: meta.standalone,
+		permission: meta.permission,
 		items,
 		subcategories: sortByPosition(subcategories),
 	};
