@@ -144,6 +144,7 @@ function blank(id: number, firstName: string, lastName: string): FakeClient {
 		babyNetERNeeded: false,
 		babyNetERDownloaded: false,
 		evaluationInProcess: false,
+		evaluationInProcessAt: null,
 		referralSource: "Pediatrician",
 		referralData: null,
 		assessmentData: null,

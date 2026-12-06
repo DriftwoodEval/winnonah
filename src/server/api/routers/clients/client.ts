@@ -2721,6 +2721,7 @@ export const clientRouter = createTRPCRouter({
 				babyNetERNeeded?: boolean;
 				babyNetERDownloaded?: boolean;
 				evaluationInProcess?: boolean;
+				evaluationInProcessAt?: Date | null;
 				asdAdhd?: (typeof ALLOWED_ASD_ADHD_VALUES)[number] | null;
 				language?: string | null;
 				referralData?: z.infer<typeof referralDataSchema>;
@@ -2806,6 +2807,12 @@ export const clientRouter = createTRPCRouter({
 			}
 			if (input.evaluationInProcess !== undefined) {
 				updateData.evaluationInProcess = input.evaluationInProcess;
+				// Stamp when the box was checked; clear it when unchecked.
+				if (input.evaluationInProcess !== currentClient.evaluationInProcess) {
+					updateData.evaluationInProcessAt = input.evaluationInProcess
+						? new Date()
+						: null;
+				}
 			}
 			if (input.asdAdhd !== undefined) {
 				updateData.asdAdhd = input.asdAdhd;

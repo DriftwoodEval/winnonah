@@ -8,10 +8,12 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@ui/tooltip";
+import { formatDistanceToNowStrict } from "date-fns";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { logger } from "~/lib/logger";
+import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 const log = logger.child({ module: "EvaluationCheckbox" });
@@ -88,6 +90,12 @@ export function EvaluationCheckbox({
 					</TooltipContent>
 				</Tooltip>
 			</TooltipProvider>
+			{checked && client?.evaluationInProcessAt && (
+				<span className="text-xs text-muted-foreground">
+					since {formatInBusinessTime(client.evaluationInProcessAt, "M/d/yy")} (
+					{formatDistanceToNowStrict(client.evaluationInProcessAt)})
+				</span>
+			)}
 		</div>
 	);
 

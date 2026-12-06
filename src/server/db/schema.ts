@@ -355,6 +355,7 @@ export const clients = createTable(
 		babyNetERNeeded: d.boolean().notNull().default(false),
 		babyNetERDownloaded: d.boolean().notNull().default(false),
 		evaluationInProcess: d.boolean().notNull().default(false),
+		evaluationInProcessAt: d.timestamp(),
 		referralSource: d.varchar({ length: 255 }),
 		referralData: d
 			.json("referralData")
