@@ -34,6 +34,7 @@ from utils.constants import (
     REPORT_QUEUE_FOLDER_ID,
     REPORT_TRACKING_START_DATE,
     TABLE_ADMIN_REVIEW,
+    TABLE_ADMIN_REVIEW_CLAIM_HISTORY,
     TABLE_ADMIN_REVIEW_HISTORY,
     TABLE_APPOINTMENT,
     TABLE_ASSESSMENT_TYPE,
@@ -1143,6 +1144,99 @@ def _medicaid_company_sql() -> str:
 
 
 DEFAULT_EMAIL = "barbara@driftwoodeval.com"
+
+
+@provide_connection
+def enable_due_admin_review_reminders(connection: Connection[DictCursor]) -> int:
+    """Turns admin reviews back on once their remindOn date (business time) arrives.
+
+    Mirrors the web app's setEnabled: the review reappears as not submitted and
+    the reminder date is cleared. It goes to remindUserEmail when one was chosen
+    (recorded in the claim history), otherwise the existing assignee is kept.
+    """
+    today = now_business().date().isoformat()
+    due = "enabled = 0 AND remindOn IS NOT NULL AND remindOn <= %s"
+    with connection.cursor() as cursor:
+        # Collected before the update clears the reminder fields.
+        cursor.execute(
+            "SELECT COALESCE(ar.remindUserEmail, ar.claimedUserEmail) AS email, "
+            "c.fullName, c.hash, u.permissions, r.permissions AS role_permissions, "
+            "ar.remindSetBy, s.name AS setByName "
+            f"FROM `{TABLE_ADMIN_REVIEW}` ar "
+            f"LEFT JOIN `{TABLE_USER}` s ON s.email = ar.remindSetBy "
+            f"JOIN `{TABLE_CLIENT}` c ON c.id = ar.clientId "
+            f"LEFT JOIN `{TABLE_USER}` u ON u.email = "
+            "COALESCE(ar.remindUserEmail, ar.claimedUserEmail) AND u.archived = 0 "
+            f"LEFT JOIN `{TABLE_ROLE}` r ON u.roleId = r.id "
+            "WHERE ar.enabled = 0 AND ar.remindOn IS NOT NULL AND ar.remindOn <= %s "
+            # Locks the rows so a web edit mid-run cannot change them before the UPDATE.
+            "FOR UPDATE OF ar",
+            (today,),
+        )
+        to_notify = cursor.fetchall()
+        cursor.execute(
+            f"INSERT INTO `{TABLE_ADMIN_REVIEW_CLAIM_HISTORY}` "
+            "(reviewId, userEmail, setBy) "
+            f"SELECT clientId, remindUserEmail, 'Reminder' FROM `{TABLE_ADMIN_REVIEW}` "
+            f"WHERE {due} AND remindUserEmail IS NOT NULL "
+            "AND (claimedUserEmail IS NULL OR claimedUserEmail <> remindUserEmail)",
+            (today,),
+        )
+        # MySQL applies SET assignments left to right, so claimedUserEmail must
+        # be set before remindUserEmail is cleared.
+        count = cursor.execute(
+            f"UPDATE `{TABLE_ADMIN_REVIEW}` "
+            "SET claimedUserEmail = COALESCE(remindUserEmail, claimedUserEmail), "
+            "enabled = 1, remindOn = NULL, remindUserEmail = NULL, "
+            f"remindSetBy = NULL, submittedToNotesAt = NULL WHERE {due}",
+            (today,),
+        )
+    # Emails go out before the commit: if the process dies in between, the
+    # update rolls back and the next run re-sends, so no reminder is lost.
+    _send_admin_review_reminder_emails(to_notify)
+    connection.commit()
+    if count:
+        logger.info(f"Re-enabled {count} admin review(s) from reminder dates")
+    return count
+
+
+def _send_admin_review_reminder_emails(rows: Iterable[dict]):
+    """Emails each reminded reviewer who opted in to admin review notifications."""
+    app_url = os.getenv("EMR_APP_URL", "https://emr.driftwoodeval.com")
+    for row in rows:
+        email = row["email"]
+        if not email or (not row["permissions"] and not row["role_permissions"]):
+            continue
+        permissions = effective_permissions(row["permissions"], row["role_permissions"])
+        if not has_permission(permissions, "clients:admin:review:email-notifications"):
+            continue
+        name = row["fullName"]
+        link = f"{app_url}/clients/{row['hash']}?tab=admin-review"
+        # Name the setter only when someone other than the recipient set it.
+        setter = (
+            row["setByName"] or row["remindSetBy"]
+            if row["remindSetBy"] and row["remindSetBy"] != email
+            else None
+        )
+        intro = f"{setter} set a reminder" if setter else "Your reminder"
+        body = (
+            f"{intro} for {name}'s admin review, and it is due. "
+            "It is back on and assigned to you."
+        )
+        try:
+            utils.google.send_gmail(
+                message_text=f"{body}\n\nView client: {link}",
+                subject=f"Admin review reminder: {name}",
+                to_addr=email,
+                from_addr="tech@driftwoodeval.com",
+                html=(
+                    f"<p>{body}</p>"
+                    f'<p><a href="{link}">View {name}\'s admin review tab</a></p>'
+                ),
+            )
+        except Exception:
+            # One failed email must not stop the rest; the review is already on.
+            logger.exception(f"Failed to send admin review reminder to {email}")
 
 
 @provide_connection

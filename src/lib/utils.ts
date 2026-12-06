@@ -828,3 +828,15 @@ export function evaluatorDisplayName(providerName: string): string {
 export function evaluatorFirstName(providerName: string): string {
 	return evaluatorDisplayName(providerName).split(" ")[0] ?? "";
 }
+
+/**
+ * Earliest allowed admin review reminder date as a "YYYY-MM-DD" string:
+ * tomorrow in business time. Today and earlier are rejected.
+ */
+export function earliestReminderDate(): string {
+	const [y, m, d] = formatInBusinessTime(new Date(), "yyyy-MM-dd")
+		.split("-")
+		.map(Number) as [number, number, number];
+	// Date.UTC rolls the day over month/year ends.
+	return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}

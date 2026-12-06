@@ -5,6 +5,7 @@ import { ResponsiveDialog } from "@components/shared/ResponsiveDialog";
 import { RichTextEditor } from "@components/shared/RichTextEditor";
 import type { JSONContent } from "@tiptap/core";
 import { Button } from "@ui/button";
+import { DatePicker } from "@ui/date-picker";
 import {
 	Select,
 	SelectContent,
@@ -21,7 +22,13 @@ import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { logger } from "~/lib/logger";
 import type { Client } from "~/lib/models";
-import { hasPermission, isServerUnavailableError } from "~/lib/utils";
+import {
+	dateOnlyToLocalDate,
+	earliestReminderDate,
+	hasPermission,
+	isServerUnavailableError,
+	localDateToDateOnly,
+} from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { AdminReviewClaimHistory } from "./AdminReviewClaimHistory";
 import { AdminReviewSubmitDialog } from "./AdminReviewSubmitDialog";
@@ -84,6 +91,10 @@ export function AdminReviewSection({ client }: AdminReviewSectionProps) {
 
 	const [localContent, setLocalContent] = useState<JSONContent | string>("");
 
+	// Who the reminder goes to. Null follows the current reviewer.
+	const [remindUser, setRemindUser] = useState<string | null>(null);
+	const remindUserEmail = remindUser ?? review?.claimedUserEmail ?? null;
+
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only sync on server data change
 	useEffect(() => {
 		if (review?.content && !isEqual(review.content, localContent)) {
@@ -136,6 +147,19 @@ export function AdminReviewSection({ client }: AdminReviewSectionProps) {
 			toast.error("Failed to update waiting state", {
 				description: error.message,
 			});
+		},
+	});
+
+	// Setting a reminder date turns the review off until that day.
+	const setReminderMutation = api.adminReview.setEnabled.useMutation({
+		onSuccess: () => {
+			toast.success("Admin Review turned off until the reminder date");
+			utils.adminReview.getByClientId.invalidate(client.id);
+			utils.adminReview.getAllEnabled.invalidate();
+			utils.adminReview.getMyClaimedClients.invalidate();
+		},
+		onError: (error) => {
+			toast.error("Failed to set reminder", { description: error.message });
 		},
 	});
 
@@ -192,6 +216,47 @@ export function AdminReviewSection({ client }: AdminReviewSectionProps) {
 				<h4 className="leading-none font-bold">Review</h4>
 
 				<div className="flex items-center gap-2">
+					{canEdit && (
+						<Select
+							disabled={reviewableUsers.length === 0}
+							onValueChange={setRemindUser}
+							value={remindUserEmail ?? ""}
+						>
+							<SelectTrigger aria-label="Send reminder to" className="w-36">
+								<SelectValue placeholder="Remind..." />
+							</SelectTrigger>
+							<SelectContent>
+								{reviewableUsers.map((u) => (
+									<SelectItem key={u.id} value={u.email ?? ""}>
+										{u.name ?? u.email}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					)}
+
+					<DatePicker
+						date={undefined}
+						disabled={
+							!canEdit || !remindUserEmail || setReminderMutation.isPending
+						}
+						flexDirection="flex-row"
+						id="admin-review-remind-on"
+						minDate={dateOnlyToLocalDate(earliestReminderDate())}
+						placeholder="Remind me on"
+						setDate={(date) => {
+							const remindOn = localDateToDateOnly(date);
+							if (!remindOn) return;
+							setReminderMutation.mutate({
+								clientId: client.id,
+								enabled: false,
+								remindOn,
+								remindUserEmail,
+							});
+						}}
+						triggerClassName="max-w-40"
+					/>
+
 					<ResponsiveDialog
 						className="max-h-[calc(100vh-4rem)] max-w-2xl overflow-x-hidden overflow-y-scroll sm:max-w-2xl"
 						title="Review History"

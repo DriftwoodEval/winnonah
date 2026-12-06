@@ -14,9 +14,11 @@ from utils.database import (
     _get_date_cache,
     _humanize_month_gap,
     _reactivation_review_note_text,
+    _send_admin_review_reminder_emails,
     _set_date_cache,
     activate_reactivation_admin_review,
     dedupe_contact_rows,
+    enable_due_admin_review_reminders,
     filter_clients_with_changed_address,
     get_medicaid_clients_with_ids,
     get_open_balances,
@@ -1394,3 +1396,77 @@ def test_dedupe_contact_rows_keeps_different_people_and_clients():
     bob = _contact(first="Bob")
     other_client = _contact(client_id=2)
     assert len(dedupe_contact_rows([ann, bob, other_client])) == 3
+
+
+class TestEnableDueAdminReviewReminders:
+    def test_updates_only_disabled_rows_due_today_or_earlier(self):
+        cursor = MagicMock()
+        cursor.__enter__.return_value = cursor
+        cursor.execute.return_value = 2
+        conn = MagicMock()
+        conn.cursor.return_value = cursor
+
+        with patch("utils.database.now_business") as now:
+            now.return_value.date.return_value.isoformat.return_value = "2026-12-05"
+            assert enable_due_admin_review_reminders(connection=conn) == 2
+
+        history_sql, history_params = cursor.execute.call_args_list[1].args
+        assert "emr_admin_review_claim_history" in history_sql
+        assert history_params == ("2026-12-05",)
+
+        sql, params = cursor.execute.call_args.args
+        assert "enabled = 0 AND remindOn IS NOT NULL AND remindOn <= %s" in sql
+        assert "COALESCE(remindUserEmail, claimedUserEmail)" in sql
+        assert params == ("2026-12-05",)
+        conn.commit.assert_called_once()
+
+
+class TestSendAdminReviewReminderEmails:
+    def test_emails_only_opted_in_users(self):
+        opted_in = {"clients:admin:review:email-notifications": True}
+        rows = [
+            {
+                "email": "a@x.com",
+                "fullName": "Jane Doe",
+                "hash": "abc",
+                "permissions": json.dumps(opted_in),
+                "role_permissions": None,
+                "remindSetBy": None,
+                "setByName": None,
+            },
+            {
+                "email": "b@x.com",
+                "fullName": "John Roe",
+                "hash": "def",
+                "permissions": "{}",
+                "role_permissions": None,
+                "remindSetBy": None,
+                "setByName": None,
+            },
+        ]
+        with patch("utils.database.utils.google.send_gmail") as send:
+            _send_admin_review_reminder_emails(rows)
+
+        send.assert_called_once()
+        assert send.call_args.kwargs["to_addr"] == "a@x.com"
+        assert "tab=admin-review" in send.call_args.kwargs["message_text"]
+
+    def test_names_the_setter_when_it_is_someone_else(self):
+        row = {
+            "email": "a@x.com",
+            "fullName": "Jane Doe",
+            "hash": "abc",
+            "permissions": json.dumps(
+                {"clients:admin:review:email-notifications": True}
+            ),
+            "role_permissions": None,
+            "remindSetBy": "boss@x.com",
+            "setByName": "Pat Boss",
+        }
+        with patch("utils.database.utils.google.send_gmail") as send:
+            _send_admin_review_reminder_emails([row])
+            _send_admin_review_reminder_emails([{**row, "remindSetBy": "a@x.com"}])
+
+        first, second = (c.kwargs["message_text"] for c in send.call_args_list)
+        assert first.startswith("Pat Boss set a reminder")
+        assert second.startswith("Your reminder")

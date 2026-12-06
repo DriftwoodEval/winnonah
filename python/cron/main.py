@@ -252,6 +252,7 @@ def import_from_ta(
 
         utils.database.sync_client_insurance_from_policies(connection=conn)
         utils.database.sync_scm_admin_reviews(connection=conn)
+        utils.database.enable_due_admin_review_reminders(connection=conn)
 
         sync_outstanding_balances(conn)
 

@@ -24,6 +24,8 @@ interface DatePickerProps {
   flexDirection?: "flex-col" | "flex-row"
   size?: "sm" | "default"
   triggerClassName?: string
+  /** Earlier days are not selectable. */
+  minDate?: Date
 }
 
 export function DatePicker({
@@ -37,6 +39,7 @@ export function DatePicker({
   flexDirection = "flex-col",
   size = "sm",
   triggerClassName,
+  minDate,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false)
 
@@ -73,7 +76,7 @@ export function DatePicker({
               setDate(newDate)
               setOpen(false)
             }}
-            disabled={disabled}
+            disabled={disabled || (minDate ? { before: minDate } : undefined)}
           />
         </PopoverContent>
       </Popover>

@@ -15,6 +15,7 @@ import {
 	CommandItem,
 	CommandList,
 } from "@ui/command";
+import { DatePicker } from "@ui/date-picker";
 import {
 	Form,
 	FormControl,
@@ -25,6 +26,13 @@ import {
 	FormMessage,
 } from "@ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui/popover";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@ui/select";
 import { subYears } from "date-fns";
 import { Check, ChevronsUpDown, Pencil } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -34,21 +42,34 @@ import { z } from "zod";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { logger } from "~/lib/logger";
 import type { Client } from "~/lib/models";
-import { cn, localDateToDateOnly } from "~/lib/utils";
+import {
+	cn,
+	dateOnlyToLocalDate,
+	earliestReminderDate,
+	hasPermission,
+	localDateToDateOnly,
+} from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { EiContactCombobox } from "./referral/EiContactCombobox";
 
-const formSchema = z.object({
-	schoolDistrict: z.string(),
-	highPriority: z.boolean(),
-	autismStop: z.boolean(),
-	alreadyDx: z.boolean(),
-	pause: z.boolean(),
-	babyNet: z.boolean(),
-	eiContactId: z.number().nullable(),
-	eiRemindersEnabled: z.boolean(),
-	adminReviewEnabled: z.boolean(),
-});
+const formSchema = z
+	.object({
+		schoolDistrict: z.string(),
+		highPriority: z.boolean(),
+		autismStop: z.boolean(),
+		alreadyDx: z.boolean(),
+		pause: z.boolean(),
+		babyNet: z.boolean(),
+		eiContactId: z.number().nullable(),
+		eiRemindersEnabled: z.boolean(),
+		adminReviewEnabled: z.boolean(),
+		adminReviewRemindOn: z.string().nullable(),
+		adminReviewRemindUser: z.string().nullable(),
+	})
+	.refine((v) => !v.adminReviewRemindOn || v.adminReviewRemindUser, {
+		message: "Choose who the reminder goes to.",
+		path: ["adminReviewRemindUser"],
+	});
 
 type ClientFormValues = z.infer<typeof formSchema>;
 
@@ -60,6 +81,8 @@ interface ClientFormProps {
 	showBabyNetCheckbox?: boolean;
 	showEICheckbox?: boolean;
 	initialAdminReviewEnabled?: boolean;
+	initialAdminReviewRemindOn?: string | null;
+	initialAdminReviewRemindUser?: string | null;
 }
 
 const log = logger.child({ module: "EditClientDialog" });
@@ -72,6 +95,8 @@ function ClientForm({
 	showBabyNetCheckbox = false,
 	showEICheckbox = false,
 	initialAdminReviewEnabled = false,
+	initialAdminReviewRemindOn = null,
+	initialAdminReviewRemindUser = null,
 }: ClientFormProps) {
 	const { data: allSchoolDistricts } =
 		api.evaluators.getAllSchoolDistricts.useQuery();
@@ -86,6 +111,19 @@ function ClientForm({
 	const canPause = can("clients:pause");
 	const canAdminReview = can("clients:admin:review");
 
+	const { data: allUsers } = api.users.getAll.useQuery(
+		{ archived: false },
+		{ enabled: canAdminReview },
+	);
+	const reviewableUsers = useMemo(
+		() =>
+			(allUsers ?? []).filter(
+				(u) =>
+					u.permissions && hasPermission(u.permissions, "clients:admin:review"),
+			),
+		[allUsers],
+	);
+
 	const defaultValues = useMemo(() => {
 		if (initialData) {
 			return {
@@ -98,9 +136,16 @@ function ClientForm({
 				eiContactId: initialData.eiContactId ?? null,
 				eiRemindersEnabled: initialData.eiRemindersEnabled ?? false,
 				adminReviewEnabled: initialAdminReviewEnabled,
+				adminReviewRemindOn: initialAdminReviewRemindOn,
+				adminReviewRemindUser: initialAdminReviewRemindUser,
 			};
 		}
-	}, [initialData, initialAdminReviewEnabled]);
+	}, [
+		initialData,
+		initialAdminReviewEnabled,
+		initialAdminReviewRemindOn,
+		initialAdminReviewRemindUser,
+	]);
 
 	const form = useForm<ClientFormValues>({
 		resolver: zodResolver(formSchema),
@@ -384,7 +429,14 @@ function ClientForm({
 									<FormControl>
 										<Checkbox
 											checked={field.value}
-											onCheckedChange={field.onChange}
+											onCheckedChange={(checked) => {
+												field.onChange(checked);
+												if (checked) {
+													form.setValue("adminReviewRemindOn", null, {
+														shouldDirty: true,
+													});
+												}
+											}}
 										/>
 									</FormControl>
 									<div className="space-y-1 leading-none">
@@ -393,6 +445,71 @@ function ClientForm({
 											Show the Admin Review tab on this client.
 										</FormDescription>
 									</div>
+								</FormItem>
+							)}
+						/>
+					)}
+
+					{canAdminReview && (
+						<FormField
+							control={form.control}
+							name="adminReviewRemindOn"
+							render={({ field }) => (
+								<FormItem>
+									<DatePicker
+										allowClear
+										date={dateOnlyToLocalDate(field.value)}
+										flexDirection="flex-row"
+										id="admin-review-remind-on"
+										label="Remind me on"
+										minDate={dateOnlyToLocalDate(earliestReminderDate())}
+										placeholder="Pick date"
+										setDate={(date) => {
+											field.onChange(localDateToDateOnly(date) ?? null);
+											// A reminder date means the review is off until that day.
+											if (date) {
+												form.setValue("adminReviewEnabled", false, {
+													shouldDirty: true,
+												});
+											}
+										}}
+									/>
+									<FormDescription>
+										{form.watch("adminReviewEnabled")
+											? "Picking a date turns Admin Review off until that day."
+											: "Admin Review turns on that day."}
+									</FormDescription>
+								</FormItem>
+							)}
+						/>
+					)}
+
+					{canAdminReview && form.watch("adminReviewRemindOn") && (
+						<FormField
+							control={form.control}
+							name="adminReviewRemindUser"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Send reminder to</FormLabel>
+									<Select
+										disabled={reviewableUsers.length === 0}
+										onValueChange={field.onChange}
+										value={field.value ?? ""}
+									>
+										<FormControl>
+											<SelectTrigger className="w-[200px]">
+												<SelectValue placeholder="Assign reviewer..." />
+											</SelectTrigger>
+										</FormControl>
+										<SelectContent>
+											{reviewableUsers.map((u) => (
+												<SelectItem key={u.id} value={u.email ?? ""}>
+													{u.name ?? u.email}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+									<FormMessage />
 								</FormItem>
 							)}
 						/>
@@ -501,13 +618,23 @@ export function ClientEditButton({ client }: { client: Client }) {
 			});
 		}
 
+		const remindOn = values.adminReviewEnabled
+			? null
+			: values.adminReviewRemindOn;
+		const remindUserEmail = remindOn ? values.adminReviewRemindUser : null;
+		const savedRemindUser =
+			reviewData?.remindUserEmail ?? reviewData?.claimedUserEmail ?? null;
 		if (
 			canAdminReview &&
-			values.adminReviewEnabled !== (reviewData?.enabled ?? false)
+			(values.adminReviewEnabled !== (reviewData?.enabled ?? false) ||
+				remindOn !== (reviewData?.remindOn ?? null) ||
+				(remindOn && remindUserEmail !== savedRemindUser))
 		) {
 			setAdminReviewEnabled.mutate({
 				clientId: client.id,
 				enabled: values.adminReviewEnabled,
+				remindOn,
+				remindUserEmail,
 			});
 		}
 	}
@@ -523,6 +650,10 @@ export function ClientEditButton({ client }: { client: Client }) {
 		>
 			<ClientForm
 				initialAdminReviewEnabled={reviewData?.enabled ?? false}
+				initialAdminReviewRemindOn={reviewData?.remindOn ?? null}
+				initialAdminReviewRemindUser={
+					reviewData?.remindUserEmail ?? reviewData?.claimedUserEmail ?? null
+				}
 				initialData={client}
 				isLoading={
 					updateClient.isPending ||

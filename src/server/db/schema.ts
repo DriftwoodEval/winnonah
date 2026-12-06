@@ -760,6 +760,12 @@ export const adminReview = createTable("admin_review", (d) => ({
 	content: d.json("content"),
 	enabled: d.boolean().notNull().default(false),
 	waiting: d.boolean().notNull().default(false),
+	// Calendar date when the nightly sync turns a disabled review back on.
+	remindOn: d.date({ mode: "string" }),
+	// Assignee the review goes to when the reminder fires. Null keeps the current one.
+	remindUserEmail: d.varchar({ length: 255 }),
+	// Who set the reminder, named in the email sent when it fires.
+	remindSetBy: d.varchar({ length: 255 }),
 	claimedUserEmail: d.varchar({ length: 255 }),
 	createdAt: d.timestamp().default(sql`CURRENT_TIMESTAMP`).notNull(),
 	updatedAt: d.timestamp().onUpdateNow().default(sql`CURRENT_TIMESTAMP`),

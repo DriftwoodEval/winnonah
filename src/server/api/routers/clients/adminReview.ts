@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import {
 	findDefaultInsertAt,
 	mergeNotesContent,
 } from "~/lib/insurance-notes-merge";
+import { earliestReminderDate, hasPermission } from "~/lib/utils";
 import { setAuditDetail } from "~/server/api/audit";
 import {
 	sameNoteContent,
@@ -25,6 +27,7 @@ import {
 	adminReviewHistory,
 	clients,
 	notes,
+	roles,
 	users,
 } from "~/server/db/schema";
 import { pyFetch } from "~/server/py-api";
@@ -94,22 +97,79 @@ export const adminReviewRouter = createTRPCRouter({
 		}),
 
 	setEnabled: permissionProcedure("clients:admin:review")
-		.input(z.object({ clientId: z.number(), enabled: z.boolean() }))
+		.input(
+			z.object({
+				clientId: z.number(),
+				enabled: z.boolean(),
+				// "YYYY-MM-DD". Only kept while the review is off.
+				remindOn: z.string().date().nullish(),
+				// Who the review is assigned to when the reminder fires.
+				remindUserEmail: z.string().email().nullish(),
+			}),
+		)
 		.mutation(async ({ ctx, input }) => {
 			ctx.logger.info(
 				{ ...input, updatedBy: ctx.session.user.email },
 				"Setting admin review enabled",
 			);
 
+			if (!input.enabled && input.remindOn) {
+				if (input.remindOn < earliestReminderDate()) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "The reminder date must be after today.",
+					});
+				}
+				if (!input.remindUserEmail) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "Choose who the reminder goes to.",
+					});
+				}
+				// The recipient must be an active user who can work admin reviews.
+				const [recipient] = await ctx.db
+					.select({
+						permissions: users.permissions,
+						rolePermissions: roles.permissions,
+					})
+					.from(users)
+					.leftJoin(roles, eq(users.roleId, roles.id))
+					.where(
+						and(
+							eq(users.email, input.remindUserEmail),
+							eq(users.archived, false),
+						),
+					)
+					.limit(1);
+				const canReview =
+					!!recipient &&
+					hasPermission(
+						{ ...recipient.rolePermissions, ...recipient.permissions },
+						"clients:admin:review",
+					);
+				if (!canReview) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "That user can't be assigned admin reviews.",
+					});
+				}
+			}
+
 			const current = await ctx.db.query.adminReview.findFirst({
 				where: eq(adminReview.clientId, input.clientId),
 			});
 
+			const remindOn = input.enabled ? null : (input.remindOn ?? null);
+			const remindUserEmail = remindOn ? (input.remindUserEmail ?? null) : null;
+			const remindSetBy = remindOn ? (ctx.session.user.email ?? null) : null;
 			let claimedBy: string | null = null;
 
 			if (current) {
 				const updates: Partial<typeof adminReview.$inferInsert> = {
 					enabled: input.enabled,
+					remindOn,
+					remindUserEmail,
+					remindSetBy,
 				};
 				if (input.enabled && !current.claimedUserEmail) {
 					claimedBy = ctx.session.user.email ?? null;
@@ -127,6 +187,9 @@ export const adminReviewRouter = createTRPCRouter({
 				await ctx.db.insert(adminReview).values({
 					clientId: input.clientId,
 					enabled: input.enabled,
+					remindOn,
+					remindUserEmail,
+					remindSetBy,
 					claimedUserEmail: claimedBy,
 					updatedBy: ctx.session.user.email,
 				});
