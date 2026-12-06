@@ -369,7 +369,7 @@ export const FIXTURES: Fixtures = {
 		firstReviewLabel: "First review",
 		secondReviewLabel: "Second review",
 	},
-	"sessions.getReportsFilters": { reportsFilters: null },
+	"users.getReportsViews": null,
 	"reports.clientDrivePath": null,
 	"google.getFolders": [
 		{ id: "folder-a", name: "Reyes, Ana [100003]" },

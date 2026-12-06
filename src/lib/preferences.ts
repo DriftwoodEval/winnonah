@@ -24,6 +24,8 @@ export const userPreferencesSchema = z.object({
 	clientCardFields: z.array(z.string()).optional().catch(undefined),
 	// Filters and sorts last used on each Database page table: JSON text keyed by table.
 	databaseViews: z.record(z.string(), z.string()).optional().catch(undefined),
+	// Named filter views saved on the Reports page: JSON text, replaced whole on each save.
+	reportsViews: z.string().optional().catch(undefined),
 });
 
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;

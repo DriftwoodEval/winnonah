@@ -149,23 +149,27 @@ export function ReportsTable({
 
 	// --- Column filters + saved views -------------------------------------
 	const [filters, setFilters] = useState<SavedFilters>(EMPTY_FILTERS);
-	const { data: savedFilters } = api.sessions.getReportsFilters.useQuery();
-	const saveFilters = api.sessions.saveReportsFilters.useMutation();
+	const utils = api.useUtils();
+	const { data: savedViews } = api.users.getReportsViews.useQuery();
+	const saveViews = api.users.setReportsViews.useMutation({
+		onSuccess: () => utils.users.getReportsViews.invalidate(),
+	});
 	const views: SavedView[] = useMemo(() => {
-		if (!savedFilters?.reportsFilters) return [];
+		if (!savedViews) return [];
 		try {
-			const parsed = JSON.parse(savedFilters.reportsFilters) as {
-				views?: SavedView[];
-			};
+			const parsed = JSON.parse(savedViews) as { views?: SavedView[] };
 			return parsed.views ?? [];
 		} catch {
 			return [];
 		}
-	}, [savedFilters]);
+	}, [savedViews]);
 	const [newViewName, setNewViewName] = useState("");
 
 	function persistViews(next: SavedView[]) {
-		saveFilters.mutate({ reportsFilters: JSON.stringify({ views: next }) });
+		const json = JSON.stringify({ views: next });
+		// Show the change right away; the refetch after saving confirms it.
+		utils.users.getReportsViews.setData(undefined, json);
+		saveViews.mutate({ views: json });
 	}
 
 	function saveCurrentView() {

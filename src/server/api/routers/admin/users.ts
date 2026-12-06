@@ -556,6 +556,24 @@ export const userRouter = createTRPCRouter({
 			});
 		}),
 
+	getReportsViews: protectedProcedure.query(async ({ ctx }) => {
+		const prefs = await readPreferences(ctx.db, ctx.session.user.id);
+		return prefs.reportsViews ?? null;
+	}),
+
+	setReportsViews: protectedProcedure
+		.input(z.object({ views: z.string() }))
+		.mutation(async ({ ctx, input }) => {
+			const prefs = await readPreferences(ctx.db, ctx.session.user.id);
+			setAuditDetail(ctx, {
+				previousViews: prefs.reportsViews ?? null,
+				views: input.views,
+			});
+			await patchPreferences(ctx.db, ctx.session.user.id, {
+				reportsViews: input.views,
+			});
+		}),
+
 	getHeaderPreferences: protectedProcedure.query(async ({ ctx }) => {
 		const prefs = await readPreferences(ctx.db, ctx.session.user.id);
 		return {
