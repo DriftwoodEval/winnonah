@@ -15,7 +15,7 @@ import {
 
 // Page that /docs redirects to, e.g. ["procedures", "some-page"].
 // When null, /docs redirects to the first page in the sidebar.
-const DEFAULT_DOC_SLUG: string[] | null = null;
+const DEFAULT_DOC_SLUG: string[] | null = ["documentation", "emr-breakdown"];
 
 interface PageProps {
 	params: Promise<{ slug?: string[] }>;
