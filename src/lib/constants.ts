@@ -569,6 +569,11 @@ export const NOTE_TEMPLATES = [
 		text: "Testing has been done by an outside medical provider and autism was not listed in the records.",
 	},
 	{
+		value: "not-autism-eval-in-process",
+		label: "Not Autism - Evaluation in Process",
+		text: "Not Autism - Evaluation in Process. An evaluation has been recommended for this child. Need to check back in a few weeks.",
+	},
+	{
 		value: "no-response",
 		label: "No Response",
 		text: "We reached out twice and got no response.",
