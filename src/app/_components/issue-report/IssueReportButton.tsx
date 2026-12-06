@@ -184,11 +184,17 @@ export function IssueReportButton() {
 		setOpen(true);
 	};
 
-	// Closes the dialog so it stays out of the shot, captures the page behind it,
-	// then reopens. Navigating first lets the user capture a different page.
+	// With no screenshots yet there is no draft bar to capture from, so the dialog
+	// closes and captures the page behind it right away. Otherwise the dialog just
+	// closes, leaving the draft bar so the user can navigate to another page and
+	// press "Add screenshot" there.
 	const addAnother = () => {
 		setOpen(false);
-		setTimeout(() => void captureScreenshot(), DIALOG_CLOSE_MS);
+		if (images.length === 0) {
+			setTimeout(() => void captureScreenshot(), DIALOG_CLOSE_MS);
+			return;
+		}
+		toast.info("Go to the page you want, then press Add screenshot");
 	};
 
 	// Uploaded files join the draft like captured screenshots, so they can be

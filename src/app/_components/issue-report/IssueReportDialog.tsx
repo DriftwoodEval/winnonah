@@ -60,7 +60,7 @@ interface IssueReportDialogProps {
 	onRemoveImage: (id: string) => void;
 	form: IssueReportForm;
 	onFormChange: (patch: Partial<IssueReportForm>) => void;
-	/** Closes the dialog so the user can navigate and capture another page. */
+	/** Closes the dialog so the user can navigate, then capture another page from the draft bar. */
 	onAddAnother: () => void;
 	/** Throws away the whole draft. */
 	onDiscard: () => void;
