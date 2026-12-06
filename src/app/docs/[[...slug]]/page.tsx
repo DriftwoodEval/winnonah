@@ -13,6 +13,10 @@ import {
 	getDocsNav,
 } from "~/lib/docs/docs";
 
+// Page that /docs redirects to, e.g. ["procedures", "some-page"].
+// When null, /docs redirects to the first page in the sidebar.
+const DEFAULT_DOC_SLUG: string[] | null = null;
+
 interface PageProps {
 	params: Promise<{ slug?: string[] }>;
 }
@@ -33,9 +37,9 @@ export default async function DocsPage({ params }: PageProps) {
 	const { slug = [] } = await params;
 
 	if (slug.length === 0) {
-		const [firstDoc] = getDocsNav();
-		if (!firstDoc) notFound();
-		redirect(`/docs/${firstDoc.slug.join("/")}`);
+		const landing = DEFAULT_DOC_SLUG ?? getDocsNav()[0]?.slug;
+		if (!landing) notFound();
+		redirect(`/docs/${landing.join("/")}`);
 	}
 
 	const doc = getDocBySlug(slug);

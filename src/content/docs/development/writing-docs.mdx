@@ -20,6 +20,10 @@ notDone: false
 
 - `position` (optional number) — lower numbers sort higher in the sidebar, among the pages in the same folder. Pages without one sort last, alphabetically by title.
 
+## Default page
+
+Going to `/docs` redirects to a landing page. By default that's the first page in the sidebar. To pick a specific page, set `DEFAULT_DOC_SLUG` in `src/app/docs/[[...slug]]/page.tsx` to the page's path segments, for example `["procedures", "some-page"]`.
+
 ## Categories
 
 Each top-level folder under `src/content/docs/` is a sidebar category. Add a `_category.json` next to the docs in that folder to control its label and order:
