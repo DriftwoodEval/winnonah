@@ -601,6 +601,8 @@ export function ReportsTable({
 												<Link
 													className="block truncate text-sm hover:underline"
 													href={`/clients/${r.clientHash}`}
+													rel="noopener noreferrer"
+													target="_blank"
 												>
 													<ClientHoverCard clientHash={r.clientHash}>
 														<Redact>{r.clientFullName}</Redact>

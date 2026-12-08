@@ -53,6 +53,8 @@ function ClientHeader({ r }: { r: Report }) {
 			<Link
 				className="flex min-w-0 flex-wrap items-center gap-2 font-medium no-underline! hover:no-underline! hover:underline"
 				href={`/clients/${r.clientHash}`}
+				rel="noopener noreferrer"
+				target="_blank"
 			>
 				<span
 					className="h-3 w-3 shrink-0 rounded-full"
