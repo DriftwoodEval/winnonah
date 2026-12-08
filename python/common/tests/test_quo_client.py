@@ -45,7 +45,7 @@ class TestShouldContinuePolling:
         ("status", "expected"),
         [
             ("queued", True),
-            ("sent", True),
+            ("sent", False),
             ("delivered", False),
             ("undelivered", False),
             ("unknown", False),
@@ -265,3 +265,19 @@ class TestHasSentMessage:
         old = {"text": "Hello", "createdAt": "2000-01-01T00:00:00+00:00"}
         client = self._client([old])
         assert not client.has_sent_message("8435550100", "Hello", now_business().date())
+
+
+class TestCheckTextDelivered:
+    @pytest.mark.parametrize(
+        ("status", "expected"),
+        [
+            ("delivered", True),
+            ("sent", True),
+            ("undelivered", False),
+            ("queued", False),  # still queued after every poll
+        ],
+    )
+    def test_check_text_delivered(self, status, expected):
+        client, _ = make_client()
+        client.get_text_info = MagicMock(return_value={"status": status})
+        assert client.check_text_delivered("m1") is expected

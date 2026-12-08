@@ -66,10 +66,11 @@ def before_sleep_loguru(retry_state: RetryCallState) -> None:
 def should_continue_polling(status: str) -> bool:
     """
     Retry Condition:
-    - Return True (Retry) if status is pending (queued, sent).
-    - Return False (Stop) if status is final (delivered, undelivered).
+    - Return True (Retry) if status is still queued.
+    - Return False (Stop) otherwise. "sent" is final enough: the carrier
+      accepted it, and many never report "delivered".
     """
-    pending_statuses = {"queued", "sent"}
+    pending_statuses = {"queued"}
     return status in pending_statuses
 
 
@@ -166,11 +167,11 @@ class QuoClient:
     def check_text_delivered(self, message_id: str) -> bool:
         """
         Blocks until message is delivered, failed, or times out.
-        Returns True only if strictly 'delivered'.
+        Returns True for "delivered" or "sent" (carrier accepted it).
         """
         try:
             final_status = self._poll_delivery_status(message_id)
-            if final_status == "delivered":
+            if final_status in ("delivered", "sent"):
                 return True
 
             logger.warning(f"Message {message_id} ended with status: {final_status}")
