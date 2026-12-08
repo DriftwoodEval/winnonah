@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, getTableName, sql } from "drizzle-orm";
 import z from "zod";
 import { createTRPCRouter, permissionProcedure } from "~/server/api/trpc";
 import { clients, scriptRunLogs, scriptRuns } from "~/server/db/schema";
@@ -10,6 +10,10 @@ const listRunsSchema = z.object({
 	limit: z.number().min(1).max(100).default(25),
 	offset: z.number().min(0).default(0),
 });
+
+// Drizzle drops table qualifiers in single-table selects, so a bare `script_run.id`
+// inside a subquery resolves to the inner table. Qualify it by hand.
+const outerRunId = sql`${sql.identifier(getTableName(scriptRuns))}.${sql.identifier("id")}`;
 
 const LEVEL_ORDER = [
 	"TRACE",
@@ -60,9 +64,9 @@ export const runLogsRouter = createTRPCRouter({
 						app: scriptRuns.app,
 						startedAt: scriptRuns.startedAt,
 						lastLogAt: scriptRuns.lastLogAt,
-						errorCount: sql<number>`(select count(*) from ${scriptRunLogs} where ${scriptRunLogs.runId} = ${scriptRuns.id} and ${scriptRunLogs.level} in ('ERROR', 'CRITICAL'))`,
-						warningCount: sql<number>`(select count(*) from ${scriptRunLogs} where ${scriptRunLogs.runId} = ${scriptRuns.id} and ${scriptRunLogs.level} = 'WARNING')`,
-						clientCount: sql<number>`(select count(distinct ${scriptRunLogs.clientId}) from ${scriptRunLogs} where ${scriptRunLogs.runId} = ${scriptRuns.id})`,
+						errorCount: sql<number>`(select count(*) from ${scriptRunLogs} where ${scriptRunLogs.runId} = ${outerRunId} and ${scriptRunLogs.level} in ('ERROR', 'CRITICAL'))`,
+						warningCount: sql<number>`(select count(*) from ${scriptRunLogs} where ${scriptRunLogs.runId} = ${outerRunId} and ${scriptRunLogs.level} = 'WARNING')`,
+						clientCount: sql<number>`(select count(distinct ${scriptRunLogs.clientId}) from ${scriptRunLogs} where ${scriptRunLogs.runId} = ${outerRunId})`,
 					})
 					.from(scriptRuns)
 					.where(where)
