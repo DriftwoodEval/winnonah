@@ -2012,8 +2012,11 @@ def put_client_insurance_policies_in_db(
         logger.info("No insurance policies to insert.")
         return 0
 
-    # Collapse to one row per policyId, keeping the last, so superseded duplicate
-    # rows in the export aren't diffed against the final DB state.
+    # Collapse to one row per policyId. A policy can appear on several export
+    # rows (one per precert), so keep the row with the latest precert expiration,
+    # then latest auth date. The sort is stable, so ties keep the last CSV row.
+    # Tuple positions from the end: precertExpireDate is -7, precertAuthDate is -4.
+    values_to_insert.sort(key=lambda v: (v[-7] or "", v[-4] or ""))
     values_to_insert = list({values[0]: values for values in values_to_insert}.values())
 
     cols = (
