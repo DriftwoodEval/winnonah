@@ -15,6 +15,8 @@ import type { DraftImage, Shape } from "./ScreenshotEditor";
 const MAX_SCREENSHOT_WIDTH = 1600;
 // Time for the dialog's close animation to finish before capturing the page.
 const DIALOG_CLOSE_MS = 300;
+// Window events that make an open Radix Select close itself.
+const SWALLOWED_EVENTS = ["blur", "resize"] as const;
 
 /**
  * Takes a real screenshot of the current tab with the browser's screen capture,
@@ -27,10 +29,12 @@ async function capturePage(): Promise<string | null> {
 	const hidden = Array.from(
 		document.querySelectorAll<HTMLElement>("[data-issue-report-ignore]"),
 	);
-	// The share prompt blurs the window, and Radix Select closes itself on window
-	// blur. Swallowing blur in the capture phase keeps an open Select in the shot.
-	const swallowBlur = (event: Event) => event.stopImmediatePropagation();
-	window.addEventListener("blur", swallowBlur, true);
+	// Radix Select closes itself on window blur and resize. The share prompt blurs
+	// the window, and Chrome's "sharing this tab" bar resizes the viewport.
+	// Swallowing both in the capture phase keeps an open Select in the shot.
+	const swallow = (event: Event) => event.stopImmediatePropagation();
+	for (const type of SWALLOWED_EVENTS)
+		window.addEventListener(type, swallow, true);
 	try {
 		stream = await navigator.mediaDevices.getDisplayMedia({
 			video: true,
@@ -66,7 +70,8 @@ async function capturePage(): Promise<string | null> {
 		}
 		return null;
 	} finally {
-		window.removeEventListener("blur", swallowBlur, true);
+		for (const type of SWALLOWED_EVENTS)
+			window.removeEventListener(type, swallow, true);
 		for (const el of hidden) el.style.visibility = "";
 		for (const track of stream?.getTracks() ?? []) track.stop();
 	}
