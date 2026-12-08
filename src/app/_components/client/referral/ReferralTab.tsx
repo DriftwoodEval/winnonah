@@ -51,10 +51,10 @@ import { ALLOWED_ASD_ADHD_VALUES } from "~/lib/constants";
 import type { Client } from "~/lib/models";
 import { REFERRAL_FIELD_LABELS } from "~/lib/referral-history";
 import {
-	calculateAgeYearsMonths,
-	isBabyNetInsurance,
-	isNotesOnlyClientId,
-} from "~/lib/utils";
+	getReferralAgeFlags,
+	isReferralFieldVisible,
+} from "~/lib/referral-visibility";
+import { isBabyNetInsurance, isNotesOnlyClientId } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { ReferralHistoryButton } from "./ReferralHistory";
 
@@ -393,16 +393,13 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 	const isAdhd = client.asdAdhd === "ADHD";
 	const isSpanish = client.language === "Spanish";
 
-	// An unparseable DOB gives NaN, so every age check below comes out false.
-	const age = calculateAgeYearsMonths(client.dob) ?? {
-		years: Number.NaN,
-		months: Number.NaN,
+	const ageFlags = getReferralAgeFlags(client.dob);
+	const { isUnder3, isBetween2And3, showSchoolQuestion } = ageFlags;
+	const referralAnswers = {
+		...client.referralData,
+		charterSchool,
+		evaluatedByAgency,
 	};
-	const ageInYears = age.years;
-	const ageInMonths = age.years * 12 + age.months;
-	const showSchoolQuestion = ageInMonths >= 33 && ageInYears <= 19;
-	const isUnder3 = ageInYears < 3;
-	const isBetween2And3 = ageInYears >= 2 && ageInYears < 3;
 	const displayName = client.preferredName ?? client.firstName;
 
 	const isNeedsReachOut = client.referralData?.needsReachOut === "reach_out";
@@ -894,7 +891,11 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 													</Label>
 												</div>
 											</RadioGroup>
-											{charterSchool === "yes" && (
+											{isReferralFieldVisible(
+												"schoolExplanation",
+												referralAnswers,
+												ageFlags,
+											) && (
 												<div className="space-y-2">
 													<Label
 														className="font-semibold"
@@ -987,7 +988,11 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 													</Label>
 												</div>
 											</RadioGroup>
-											{evaluatedByAgency === "yes" && (
+											{isReferralFieldVisible(
+												"evaluatedByAgencyNotes",
+												referralAnswers,
+												ageFlags,
+											) && (
 												<div className="space-y-2">
 													<Label
 														className="font-normal"

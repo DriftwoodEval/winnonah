@@ -1,3 +1,10 @@
+import {
+	ALL_AGE_SECTIONS,
+	getReferralAgeFlags,
+	isReferralFieldVisible,
+} from "~/lib/referral-visibility";
+import { calculateAgeYearsMonths } from "~/lib/utils";
+
 /** `emr_audit_log.action` values that can carry a change to the referral tab's fields. `clients.update` also covers unrelated fields (color, schoolDistrict, pause, ...), so `formatReferralHistoryEntry` only looks at the referral-relevant keys of its diff. */
 export const REFERRAL_HISTORY_ACTIONS = [
 	"clients.update",
@@ -5,22 +12,22 @@ export const REFERRAL_HISTORY_ACTIONS = [
 	"clients.logOutreachAttempt",
 ] as const;
 
-/** Human-readable labels for referral fields, shared between the referral tab's post-push edit badges and the referral history view. */
+/** Human-readable labels for referral fields, shared between the referral tab's post-push edit badges, the referral history view and the notes copy. Keep the keys in the tab's top-to-bottom order: the notes copy follows it. */
 export const REFERRAL_FIELD_LABELS: Record<string, string> = {
 	notes: "Notes",
 	asdAdhd: "This is for",
 	language: "Language",
-	schoolExplanation: "Which school?",
+	followedByBabyNet: "BabyNet",
+	walking: "Walking",
 	charterSchool: "Charter School?",
+	schoolExplanation: "Which school?",
 	charterSchoolConfirmed: "Charter School Confirmed",
 	evaluatedByAgency: "Evaluated by School District/MUSC/Prisma/OIDD?",
 	evaluatedByAgencyNotes: "Evaluation Notes",
-	otherNotes: "Other Notes",
 	locationPreference: "Preference",
+	otherNotes: "Other Notes",
 	needsReachOut: "Outreach Status",
 	reachOutCompleted: "Outreach Completed",
-	followedByBabyNet: "BabyNet",
-	walking: "Walking",
 };
 
 /** `referralData` keys that are bookkeeping for other features (post-push edit log, outreach attempts/claim) rather than a field a user fills out, so a raw diff of them is either redundant with another history entry or not displayable. */
@@ -43,6 +50,43 @@ function formatFieldValue(field: string, value: unknown): string {
 	}
 	if (typeof value === "boolean") return value ? "yes" : "no";
 	return String(value);
+}
+
+/** Outreach workflow state and the charter confirmation, which are not referral content to copy into a client's notes. */
+const NOTE_EXCLUDED_REFERRAL_KEYS = new Set([
+	"needsReachOut",
+	"reachOutCompleted",
+	"charterSchoolConfirmed",
+]);
+
+/** Labels the notes use where they differ from the tab-wide `REFERRAL_FIELD_LABELS`. */
+const NOTE_LABEL_OVERRIDES: Record<string, string> = {
+	schoolExplanation: "School Notes",
+	locationPreference: "Location Preference",
+	charterSchool: "Charter School",
+	evaluatedByAgency: "Evaluated Elsewhere",
+};
+
+/** The filled-in referral fields the tab currently shows, as `[label, value]` pairs, for copying into a client's notes. Follows the key order of `REFERRAL_FIELD_LABELS` (the tab's top-to-bottom order), so a newly labeled field is included automatically. */
+export function referralDataNoteFields(
+	referralData: Record<string, unknown>,
+	dob: string | null | undefined,
+): [label: string, value: string][] {
+	// With no usable DOB the tab hides every age-based field, but the notes are the permanent record, so copy whatever was saved.
+	const age = calculateAgeYearsMonths(dob)
+		? getReferralAgeFlags(dob)
+		: ALL_AGE_SECTIONS;
+	return Object.keys(REFERRAL_FIELD_LABELS)
+		.filter((field) => {
+			const value = referralData[field];
+			if (NOTE_EXCLUDED_REFERRAL_KEYS.has(field)) return false;
+			if (value === null || value === undefined || value === "") return false;
+			return isReferralFieldVisible(field, referralData, age);
+		})
+		.map((field) => [
+			NOTE_LABEL_OVERRIDES[field] ?? REFERRAL_FIELD_LABELS[field] ?? field,
+			formatFieldValue(field, referralData[field]),
+		]);
 }
 
 function isDiffPair(value: unknown): value is { from: unknown; to: unknown } {

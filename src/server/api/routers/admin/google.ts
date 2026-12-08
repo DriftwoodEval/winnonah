@@ -32,6 +32,7 @@ import {
 	updateAvailabilityEvent,
 	updatePunchData,
 } from "~/lib/integrations/google";
+import { referralDataNoteFields } from "~/lib/referral-history";
 import type { DuplicateGroup } from "~/lib/types";
 import {
 	getAppointmentsRequired,
@@ -1177,68 +1178,15 @@ export const googleRouter = createTRPCRouter({
 						],
 					});
 
-					if (referralData.notes) {
+					for (const [label, value] of referralDataNoteFields(
+						referralData,
+						client.dob,
+					)) {
 						referralContent.push({
 							type: "paragraph",
 							content: [
-								{ type: "text", text: "Notes: ", marks: [{ type: "bold" }] },
-								{ type: "text", text: referralData.notes },
-							],
-						});
-					}
-
-					if (referralData.schoolExplanation) {
-						referralContent.push({
-							type: "paragraph",
-							content: [
-								{
-									type: "text",
-									text: "School Notes: ",
-									marks: [{ type: "bold" }],
-								},
-								{ type: "text", text: referralData.schoolExplanation },
-							],
-						});
-					}
-
-					if (referralData.locationPreference) {
-						referralContent.push({
-							type: "paragraph",
-							content: [
-								{
-									type: "text",
-									text: "Location Preference: ",
-									marks: [{ type: "bold" }],
-								},
-								{ type: "text", text: referralData.locationPreference },
-							],
-						});
-					}
-
-					if (referralData.followedByBabyNet) {
-						referralContent.push({
-							type: "paragraph",
-							content: [
-								{
-									type: "text",
-									text: "BabyNet: ",
-									marks: [{ type: "bold" }],
-								},
-								{ type: "text", text: referralData.followedByBabyNet },
-							],
-						});
-					}
-
-					if (referralData.otherNotes) {
-						referralContent.push({
-							type: "paragraph",
-							content: [
-								{
-									type: "text",
-									text: "Other Notes: ",
-									marks: [{ type: "bold" }],
-								},
-								{ type: "text", text: referralData.otherNotes },
+								{ type: "text", text: `${label}: `, marks: [{ type: "bold" }] },
+								{ type: "text", text: value },
 							],
 						});
 					}
