@@ -23,8 +23,20 @@ from utils.constants import (
     TABLE_DDS_FAX_REQUEST,
     TABLE_FAX_CATEGORIZATION,
 )
-from utils.google import get_file_as_bytes, get_file_by_id, send_gmail
+from utils.google import (
+    find_latest_pdf_containing,
+    get_file_as_bytes,
+    get_file_by_id,
+    send_gmail,
+)
 from utils.task_tracker import track_task
+
+# Heading phrases that identify the psychological evaluation PDF in a client's
+# Drive folder, which DDS faxes ask for.
+PSYCH_EVAL_PHRASES = [
+    "Psychological Evaluation",
+    "Release Only with Parent/Client Permission",
+]
 
 SIGNATURE_PATH = Path("forms/dds_signature.png")
 FROM_ADDR = "me"
@@ -73,6 +85,14 @@ OCR_ZOOM = 3
 # A page normally OCRs in a few seconds. The limit kills a stuck tesseract
 # so it can't hold an API worker thread indefinitely.
 OCR_TIMEOUT_SECONDS = 60
+
+
+def find_psych_eval(drive_id: str | None) -> dict | None:
+    """The newest psychological evaluation PDF ({"id", "name"}) in the client's
+    Drive folder, or None. driveId is NULL or "N/A" when the client has no folder."""
+    if not drive_id or drive_id == "N/A":
+        return None
+    return find_latest_pdf_containing(drive_id, PSYCH_EVAL_PHRASES)
 
 
 def ocr_lines(page: pymupdf.Page) -> list[list[tuple[str, pymupdf.Rect]]]:

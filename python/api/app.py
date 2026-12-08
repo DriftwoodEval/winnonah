@@ -65,7 +65,7 @@ from utils.database import (
     rematch_evaluator,
     set_appointment_calendar_title,
 )
-from utils.dds_fax import build_request_fax_pdf, get_dds_request
+from utils.dds_fax import build_request_fax_pdf, find_psych_eval, get_dds_request
 from utils.forms import fill_select_health_form
 from utils.google import (
     clear_calendar_events_cache,
@@ -961,6 +961,16 @@ def preview_dds_request(
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return Response(content=pdf_bytes, media_type="application/pdf")
+
+
+@app.get("/dds-requests/evaluation")
+def get_dds_evaluation(
+    folder_id: str, current_user: dict = Depends(get_current_user)
+) -> dict | None:
+    """The newest psychological evaluation PDF in a client's Drive folder, or null."""
+    if not has_permission(current_user["permissions"], "issues:dds-requests"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    return find_psych_eval(folder_id)
 
 
 VERIFICATION_EMAIL_QUERIES = {

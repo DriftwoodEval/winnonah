@@ -254,15 +254,13 @@ class TestQueueDdsRequests:
     def test_preselects_latest_evaluation_for_client_with_folder(self):
         cursor = self._cursor([{"id": 1, "driveId": "folder1"}])
         with patch(
-            "cron.fax_categorization.find_latest_pdf_containing",
+            "cron.fax_categorization.find_psych_eval",
             return_value={"id": "f1", "name": "Eval.pdf"},
         ):
             _queue_dds_requests(cursor, 9, [1])
         assert cursor.execute.call_args.args[1] == (9, 1, "f1", "Eval.pdf")
 
-    def test_leaves_selection_empty_when_client_has_no_folder(self):
+    def test_leaves_selection_empty_when_no_evaluation_found(self):
         cursor = self._cursor([{"id": 1, "driveId": "N/A"}])
-        with patch("cron.fax_categorization.find_latest_pdf_containing") as find:
-            _queue_dds_requests(cursor, 9, [1])
-        find.assert_not_called()
+        _queue_dds_requests(cursor, 9, [1])
         assert cursor.execute.call_args.args[1] == (9, 1, None, None)

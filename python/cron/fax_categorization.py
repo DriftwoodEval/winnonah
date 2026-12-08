@@ -29,6 +29,7 @@ from utils.constants import (
     TABLE_FAX_CATEGORIZATION_CLIENT_LINK,
 )
 from utils.database import SYSTEM_ACTOR, db_session, get_all_clients, record_audit_log
+from utils.dds_fax import find_psych_eval
 from utils.document_categorizer import (
     categorize_document,
     extract_text,
@@ -39,7 +40,6 @@ from utils.document_categorizer import (
 from utils.google import (
     build_client_lookup,
     client_match_confidence,
-    find_latest_pdf_containing,
     get_file_as_bytes,
     get_file_by_id,
     list_files_in_folder,
@@ -54,13 +54,6 @@ logger.add(
     rotation="50 MB",
 )
 load_dotenv()
-
-# Heading phrases that identify the psychological evaluation PDF in a client's
-# Drive folder, which DDS faxes ask for.
-PSYCH_EVAL_PHRASES = [
-    "Psychological Evaluation",
-    "Release Only with Parent/Client Permission",
-]
 
 
 def _match_clients(
@@ -102,13 +95,7 @@ def _queue_dds_requests(cursor, fax_id: int, client_ids: list[int]) -> None:
         client_ids,
     )
     for client in cursor.fetchall():
-        # driveId is NULL or "N/A" when the client has no Drive folder.
-        has_folder = client["driveId"] and client["driveId"] != "N/A"
-        evaluation = (
-            find_latest_pdf_containing(client["driveId"], PSYCH_EVAL_PHRASES)
-            if has_folder
-            else None
-        )
+        evaluation = find_psych_eval(client["driveId"])
         cursor.execute(
             f"""
             INSERT INTO {TABLE_DDS_FAX_REQUEST}

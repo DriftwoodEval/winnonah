@@ -1,5 +1,6 @@
 "use client";
 
+import { ClientSearchAndAdd } from "@components/clients/ClientSearchAndAdd";
 import { ResponsiveDialog } from "@components/shared/ResponsiveDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui/button";
@@ -36,7 +37,7 @@ const ddsPreviewQuery = (
 });
 
 export const DDS_REQUESTS_DESCRIPTION =
-	"Disability Determination Services faxes asking for a psychological evaluation. Each row shows the PDF found in the client's Drive folder. Use Modify to pick a different file or send just the cover page with a note, then approve or deny.";
+	"Disability Determination Services faxes asking for a psychological evaluation. Each row shows the PDF found in the client's Drive folder. Use Modify to change the client, pick a different file or send just the cover page with a note, then approve or deny.";
 
 /**
  * Replaces what gets faxed after the cover page: either another PDF from the
@@ -67,7 +68,16 @@ function ModifyDialog({
 	};
 	const setFile = api.ddsQueue.setFile.useMutation(saved);
 	const setCoverNote = api.ddsQueue.setCoverNote.useMutation(saved);
-	const isPending = setFile.isPending || setCoverNote.isPending;
+	// Stays open after a swap so staff can check the auto-picked file or choose another.
+	const setClient = api.ddsQueue.setClient.useMutation({
+		onSuccess: async () => {
+			setNote("");
+			await utils.clients.getDdsRequests.invalidate();
+		},
+		onError: (error) => toast.error(error.message),
+	});
+	const isPending =
+		setFile.isPending || setCoverNote.isPending || setClient.isPending;
 
 	return (
 		<ResponsiveDialog
@@ -76,6 +86,19 @@ function ModifyDialog({
 			title="Modify the fax"
 		>
 			<div className="flex flex-col gap-4">
+				<div className="flex flex-col gap-2">
+					<p className="text-sm font-medium">
+						Wrong client? Pick the right one
+					</p>
+					<ClientSearchAndAdd
+						addButtonLabel="Use"
+						excludeIds={[client.id]}
+						isAdding={setClient.isPending}
+						onAdd={(picked) =>
+							setClient.mutate({ id: requestId, clientId: picked.id })
+						}
+					/>
+				</div>
 				{pdfs.isLoading ? (
 					<p className="text-sm text-muted-foreground">Loading PDFs...</p>
 				) : pdfs.data?.length ? (

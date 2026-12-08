@@ -10,6 +10,7 @@ from utils.dds_fax import (
     PAYEE_LINES,
     build_dds_fax_pdf,
     find_label,
+    find_psych_eval,
     mark_dds_request_sent,
 )
 
@@ -131,3 +132,18 @@ def test_marking_a_request_sent_audits_the_pdf_that_went_out():
     assert args.args[1:3] == ("python.dds_fax.sent", 9)
     assert args.kwargs["detail"]["selectedFileName"] == "eval.pdf"
     assert args.kwargs["detail"]["hasCoverNote"] is False
+
+
+@pytest.mark.parametrize("drive_id", [None, "", "N/A"])
+def test_find_psych_eval_skips_drive_without_a_folder(drive_id):
+    with patch("utils.dds_fax.find_latest_pdf_containing") as find:
+        assert find_psych_eval(drive_id) is None
+    find.assert_not_called()
+
+
+def test_find_psych_eval_searches_the_folder():
+    with patch(
+        "utils.dds_fax.find_latest_pdf_containing", return_value={"id": "f1"}
+    ) as find:
+        assert find_psych_eval("folder1") == {"id": "f1"}
+    assert find.call_args.args[0] == "folder1"
