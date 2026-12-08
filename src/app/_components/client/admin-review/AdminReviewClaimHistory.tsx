@@ -4,7 +4,8 @@ import { ListSkeleton } from "@components/shared/ListSkeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@ui/avatar";
 import { Card, CardContent } from "@ui/card";
 import { ScrollArea } from "@ui/scroll-area";
-import { format, formatDistanceToNowStrict } from "date-fns";
+import { formatDistanceToNowStrict } from "date-fns";
+import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 export function AdminReviewClaimHistory({ clientId }: { clientId: number }) {
@@ -47,7 +48,11 @@ export function AdminReviewClaimHistory({ clientId }: { clientId: number }) {
 										)}
 									</span>
 									<span className="text-xs text-muted-foreground">
-										{format(new Date(entry.createdAt), "MMM d, yyyy h:mm a")} (
+										{formatInBusinessTime(
+											entry.createdAt,
+											"MMM d, yyyy h:mm a",
+										)}{" "}
+										(
 										{formatDistanceToNowStrict(new Date(entry.createdAt), {
 											addSuffix: true,
 										})}

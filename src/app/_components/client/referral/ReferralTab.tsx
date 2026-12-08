@@ -25,7 +25,6 @@ import {
 	SelectValue,
 } from "@ui/select";
 import { Textarea } from "@ui/textarea";
-import { format } from "date-fns";
 import {
 	AlertCircle,
 	Armchair,
@@ -54,7 +53,11 @@ import {
 	getReferralAgeFlags,
 	isReferralFieldVisible,
 } from "~/lib/referral-visibility";
-import { isBabyNetInsurance, isNotesOnlyClientId } from "~/lib/utils";
+import {
+	formatInBusinessTime,
+	isBabyNetInsurance,
+	isNotesOnlyClientId,
+} from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { ReferralHistoryButton } from "./ReferralHistory";
 
@@ -79,7 +82,7 @@ function PostPunchBadge({ edit }: { edit?: PostPunchEdit }) {
 	if (!edit) {
 		return null;
 	}
-	const when = format(new Date(edit.editedAt), "MMM d, yyyy h:mm a");
+	const when = formatInBusinessTime(edit.editedAt, "MMM d, yyyy h:mm a");
 	const who = edit.editedBy ?? "unknown";
 	return (
 		<Badge
@@ -523,8 +526,8 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 											className="text-muted-foreground"
 											key={attempt.attemptedAt}
 										>
-											{format(
-												new Date(attempt.attemptedAt),
+											{formatInBusinessTime(
+												attempt.attemptedAt,
 												"MMM d, yyyy h:mm a",
 											)}
 											{attempt.attemptedBy ? ` – ${attempt.attemptedBy}` : ""}

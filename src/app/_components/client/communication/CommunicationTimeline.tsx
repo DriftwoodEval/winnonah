@@ -13,13 +13,23 @@ import {
 import { ScrollArea } from "@ui/scroll-area";
 import { Skeleton } from "@ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/tooltip";
-import { format } from "date-fns";
 import { Bot, Clock, PhoneIncoming, PhoneOutgoing } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import type { TimelineEvent } from "~/lib/integrations/quo";
-import { cn } from "~/lib/utils";
+import { cn, formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
+
+// Shows the year only when the event is outside the current business-time year.
+function formatTimelineTime(createdAt: Date | string) {
+	const sameYear =
+		formatInBusinessTime(createdAt, "yyyy") ===
+		formatInBusinessTime(new Date(), "yyyy");
+	return formatInBusinessTime(
+		createdAt,
+		sameYear ? "M/d, h:mm a" : "M/d/yy, h:mm a",
+	);
+}
 
 export function CommunicationTimeline({
 	phoneNumber,
@@ -167,13 +177,7 @@ export function CommunicationTimeline({
 															event.userId &&
 															senderFirstNameById.get(event.userId) &&
 															`${senderFirstNameById.get(event.userId)} · `} */}
-														{format(
-															new Date(event.createdAt),
-															new Date(event.createdAt).getFullYear() ===
-																new Date().getFullYear()
-																? "M/d, h:mm a"
-																: "M/d/yy, h:mm a",
-														)}
+														{formatTimelineTime(event.createdAt)}
 													</span>
 												</div>
 											</div>
@@ -216,13 +220,7 @@ export function CommunicationTimeline({
 													)}
 												</div>
 												<span className="text-[9px] leading-none text-muted-foreground">
-													{format(
-														new Date(event.createdAt),
-														new Date(event.createdAt).getFullYear() ===
-															new Date().getFullYear()
-															? "M/d, h:mm a"
-															: "M/d/yy, h:mm a",
-													)}
+													{formatTimelineTime(event.createdAt)}
 												</span>
 											</div>
 										</div>

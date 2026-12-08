@@ -19,7 +19,7 @@ import { Label } from "@ui/label";
 import { ScrollArea } from "@ui/scroll-area";
 import { Separator } from "@ui/separator";
 import { Textarea } from "@ui/textarea";
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import {
 	ClipboardList,
 	Loader2,
@@ -265,8 +265,8 @@ export const IssueList = ({
 													<div className="text-xs text-muted-foreground">
 														{attempts.length} attempt
 														{attempts.length === 1 ? "" : "s"} logged, last{" "}
-														{format(
-															new Date(lastAttempt.attemptedAt),
+														{formatInBusinessTime(
+															lastAttempt.attemptedAt,
 															"MM/dd/yy",
 														)}
 														{lastAttempt.attemptedBy
@@ -433,7 +433,10 @@ function LogOutreachAttemptButton({ client }: { client: ClientWithIssueInfo }) {
 						<ul className="space-y-1">
 							{attempts.map((attempt) => (
 								<li className="text-muted-foreground" key={attempt.attemptedAt}>
-									{format(new Date(attempt.attemptedAt), "MMM d, yyyy h:mm a")}
+									{formatInBusinessTime(
+										attempt.attemptedAt,
+										"MMM d, yyyy h:mm a",
+									)}
 									{attempt.attemptedBy ? ` – ${attempt.attemptedBy}` : ""}
 									{attempt.notes ? (
 										<>

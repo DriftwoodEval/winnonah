@@ -2,8 +2,8 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@ui/card";
 import { Skeleton } from "@ui/skeleton";
-import { format, formatDistanceToNowStrict } from "date-fns";
-import { cn, sanitizeFailureReason } from "~/lib/utils";
+import { formatDistanceToNowStrict } from "date-fns";
+import { cn, formatInBusinessTime, sanitizeFailureReason } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 const FAILURE_PREFIX = "Failure: ";
@@ -57,7 +57,7 @@ export function DashboardSectionTimeline({ clientId }: { clientId: number }) {
 									}
 								/>
 								<p className="text-sm leading-tight font-medium">
-									{format(entry.createdAt, "PPp")}{" "}
+									{formatInBusinessTime(entry.createdAt, "PPp")}{" "}
 									<span className="font-normal text-muted-foreground">
 										(
 										{formatDistanceToNowStrict(entry.createdAt, {

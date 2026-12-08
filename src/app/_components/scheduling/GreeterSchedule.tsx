@@ -1,5 +1,6 @@
 "use client";
 
+import { todayStr } from "@components/home/DayAheadWidgets";
 import { Redact } from "@components/redaction/Redact";
 import { EmptyState } from "@components/shared/EmptyState";
 import { ErrorState } from "@components/shared/ErrorState";
@@ -21,15 +22,13 @@ import { formatPhoneNumber } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 export default function GreeterSchedule() {
-	const [selectedDate, setSelectedDate] = useState(() =>
-		format(new Date(), "yyyy-MM-dd"),
-	);
+	const [selectedDate, setSelectedDate] = useState(() => todayStr());
 	const { data, isLoading, isError, refetch } =
 		api.greeterProxy.getSchedule.useQuery({
 			date: selectedDate,
 		});
 
-	const isToday = selectedDate === format(new Date(), "yyyy-MM-dd");
+	const isToday = selectedDate === todayStr();
 
 	function navigate(dir: -1 | 1) {
 		const anchor = new Date(`${selectedDate}T12:00:00`);

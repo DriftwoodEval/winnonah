@@ -2,11 +2,11 @@
 
 import { Button } from "@ui/button";
 import { Card, CardContent } from "@ui/card";
-import { format } from "date-fns";
 import { DownloadIcon, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import RunSummaryList from "~/app/_components/shared/RunSummaryList";
+import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 type CsvKey =
@@ -114,7 +114,10 @@ export default function BillingDownload() {
 										{fileInfoLoading
 											? null
 											: mtime
-												? format(new Date(mtime * 1000), "MM/dd/yy h:mm a")
+												? formatInBusinessTime(
+														new Date(mtime * 1000),
+														"MM/dd/yy h:mm a",
+													)
 												: "Missing"}
 									</span>
 								</div>
@@ -137,7 +140,10 @@ export default function BillingDownload() {
 										{scriptInfoLoading
 											? null
 											: mtime
-												? format(new Date(mtime * 1000), "MM/dd/yy h:mm a")
+												? formatInBusinessTime(
+														new Date(mtime * 1000),
+														"MM/dd/yy h:mm a",
+													)
 												: "Missing"}
 									</span>
 								</div>

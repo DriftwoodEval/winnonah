@@ -1,7 +1,7 @@
 "use client";
 
 import { Skeleton } from "@ui/skeleton";
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
@@ -91,7 +91,7 @@ export function AppointmentReminderTimeline({
 					<span className="absolute top-1 -left-[17px] h-2 w-2 rounded-full bg-primary" />
 					<p
 						className="text-[10px] leading-tight font-medium"
-						title={format(item.sentAt, "PPpp")}
+						title={formatInBusinessTime(item.sentAt, "PPpp")}
 					>
 						Sent {formatDistanceToNow(item.sentAt, { addSuffix: true })}
 					</p>

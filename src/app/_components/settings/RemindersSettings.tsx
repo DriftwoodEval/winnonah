@@ -24,7 +24,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@ui/table";
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -248,7 +248,7 @@ export default function ReminderSettings() {
 										<TableRow key={log.id}>
 											<TableCell
 												className="text-xs whitespace-nowrap text-muted-foreground"
-												title={format(log.sentAt, "PPpp")}
+												title={formatInBusinessTime(log.sentAt, "PPpp")}
 											>
 												{formatDistanceToNow(log.sentAt, { addSuffix: true })}
 											</TableCell>
@@ -310,7 +310,7 @@ export default function ReminderSettings() {
 										<TableRow key={reply.id}>
 											<TableCell
 												className="text-xs whitespace-nowrap text-muted-foreground"
-												title={format(reply.receivedAt, "PPpp")}
+												title={formatInBusinessTime(reply.receivedAt, "PPpp")}
 											>
 												{formatDistanceToNow(reply.receivedAt, {
 													addSuffix: true,
@@ -376,7 +376,7 @@ export default function ReminderSettings() {
 										<TableRow key={reply.id}>
 											<TableCell
 												className="text-xs whitespace-nowrap text-muted-foreground"
-												title={format(reply.receivedAt, "PPpp")}
+												title={formatInBusinessTime(reply.receivedAt, "PPpp")}
 											>
 												{formatDistanceToNow(reply.receivedAt, {
 													addSuffix: true,

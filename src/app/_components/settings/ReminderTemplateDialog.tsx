@@ -29,14 +29,13 @@ import {
 } from "@ui/select";
 import { Switch } from "@ui/switch";
 import { Textarea } from "@ui/textarea";
-import { format } from "date-fns";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { ConfirmDialog } from "~/app/_components/shared/ConfirmDialog";
 import { HighlightedPreview } from "~/app/_components/shared/PlaceholderHighlight";
 import { getSmsSegmentInfo } from "~/lib/integrations/sms";
-import { cn } from "~/lib/utils";
+import { cn, formatInBusinessTime } from "~/lib/utils";
 import {
 	type ReminderTemplateFormValues,
 	reminderTemplateSchema,
@@ -156,8 +155,8 @@ export function ReminderTemplateDialog({
 
 	const previewValues = {
 		$CLIENT_FNAME: "Alex (Alexander)",
-		$START_TIME: format(previewApptTime, "h:mm a"),
-		$DATE: format(previewApptTime, "EEEE, MMMM d"),
+		$START_TIME: formatInBusinessTime(previewApptTime, "h:mm a"),
+		$DATE: formatInBusinessTime(previewApptTime, "EEEE, MMMM d"),
 		$OFFICE_NAME: previewOffice?.prettyName ?? "",
 		$LOCATION: previewOffice?.locationPhrase ?? "",
 	};

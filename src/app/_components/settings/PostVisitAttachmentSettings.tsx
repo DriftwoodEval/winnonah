@@ -9,6 +9,7 @@ import { Textarea } from "@ui/textarea";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { MAX_POST_VISIT_ATTACHMENT_BYTES } from "~/lib/constants";
+import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 function toBase64(file: File): Promise<string> {
@@ -66,7 +67,7 @@ export default function PostVisitAttachmentSettings() {
 					) : (
 						<p className="text-sm">
 							{data?.updatedAt
-								? `Last updated ${new Date(data.updatedAt * 1000).toLocaleString()}`
+								? `Last updated ${formatInBusinessTime(new Date(data.updatedAt * 1000), "PPpp")}`
 								: "No attachment uploaded yet"}
 						</p>
 					)}
