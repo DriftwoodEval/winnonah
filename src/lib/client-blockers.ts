@@ -191,9 +191,14 @@ export function getRecordsBlockers(input: {
 	const sentence = (text: string) =>
 		`${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 
-	const blockers = input.failures
-		.filter((failure) => failure.daEval === "Records")
-		.map((failure) => sentence(sanitizeFailureReason(failure.reason)));
+	// Distinct raw failures can sanitize to the same sentence, so dedupe.
+	const blockers = [
+		...new Set(
+			input.failures
+				.filter((failure) => failure.daEval === "Records")
+				.map((failure) => sentence(sanitizeFailureReason(failure.reason))),
+		),
+	];
 
 	if (client.recordsNeeded === null) {
 		blockers.push("Missing records-needed status.");

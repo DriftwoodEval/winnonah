@@ -162,27 +162,26 @@ export function formatError(message: string): string {
 }
 
 // Selenium renders every WebDriverException as "Message: <msg>\nStacktrace:\n...",
-// which lands in the DB verbatim on some failures. Detect that shape rather
-// than stripping it there, so the raw text is preserved in the database and
-// only the display is cleaned up.
-const SELENIUM_MESSAGE_PREFIX = /^\s*message:/i;
+// which lands in the DB verbatim on some failures, sometimes after a prefix
+// such as "Could not assign charter-school consent forms: ". Detect that shape
+// rather than stripping it there, so the raw text is preserved in the database
+// and only the display is cleaned up.
+const SELENIUM_TRACE = /message:[\s\S]*stacktrace:/i;
 
 /**
  * Failure reasons are normally short, human-written strings ("docs not
  * signed", "too young"), but a raw Selenium stack trace can also land in the
- * reason column. Replace that with a generic, user-facing message instead of
- * rendering the trace.
+ * reason column. Replace the trace with a generic, user-facing message instead
+ * of rendering it, keeping any readable prefix. The trace's addresses differ
+ * per run, so dropping it also lets identical failures dedupe.
  */
-const SELENIUM_STACKTRACE = /stacktrace:/i;
-
 export function sanitizeFailureReason(reason: string): string {
-	if (
-		SELENIUM_MESSAGE_PREFIX.test(reason) &&
-		SELENIUM_STACKTRACE.test(reason)
-	) {
-		return "automation error, remaining questionnaires must be sent manually";
-	}
-	return reason;
+	const match = SELENIUM_TRACE.exec(reason);
+	if (!match) return reason;
+	const prefix = reason.slice(0, match.index).trim().replace(/:$/, "");
+	return prefix
+		? `${prefix} (automation error)`
+		: "automation error, remaining questionnaires must be sent manually";
 }
 
 export const getInsuranceShortName = (

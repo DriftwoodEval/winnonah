@@ -177,6 +177,14 @@ describe("sanitizeFailureReason", () => {
 		).toBe("automation error, remaining questionnaires must be sent manually");
 	});
 
+	it("keeps a readable prefix before the trace", () => {
+		expect(
+			sanitizeFailureReason(
+				"Could not assign charter-school consent forms: Message: Stacktrace: (No symbol) [0x1] .",
+			),
+		).toBe("Could not assign charter-school consent forms (automation error)");
+	});
+
 	it("leaves a reason with only 'Message:' unchanged", () => {
 		expect(sanitizeFailureReason("Message: docs not signed")).toBe(
 			"Message: docs not signed",
