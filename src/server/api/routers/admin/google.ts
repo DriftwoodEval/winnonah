@@ -98,7 +98,7 @@ const availabilitySchema = z.object({
 	recurringEventId: z.string().optional(),
 });
 
-const getPreviewData = async (ctx: Context, clientId: number) => {
+const getPunchPushData = async (ctx: Context, clientId: number) => {
 	const client = await ctx.db.query.clients.findFirst({
 		where: eq(clients.id, clientId),
 	});
@@ -129,13 +129,16 @@ const getPreviewData = async (ctx: Context, clientId: number) => {
 				.join(", ")
 		: null;
 
-	const daQsNeeded = true;
+	// Questionnaires are English only, so non-English clients get no Qs boxes.
+	// A blank language counts as English (the referral form's default).
+	const isEnglish = !client.language || client.language === "English";
+	const daQsNeeded = isEnglish;
 
 	// If either insurance requires 2 appointments, the DA and eval visits are
 	// separate, so only DA questionnaires are needed now.
 	const appointmentsRequired = getAppointmentsRequired(client, allInsurances);
 
-	const evalQsNeeded = appointmentsRequired === 1;
+	const evalQsNeeded = isEnglish && appointmentsRequired === 1;
 
 	const recordsNeeded = recordsNeededForDob(client.dob);
 
@@ -1119,7 +1122,7 @@ export const googleRouter = createTRPCRouter({
 				"clients:referral:pushtopunch",
 				client ?? {},
 			);
-			return getPreviewData(ctx, input);
+			return getPunchPushData(ctx, input);
 		}),
 
 	pushToPunch: protectedProcedure
@@ -1146,12 +1149,12 @@ export const googleRouter = createTRPCRouter({
 				client,
 			);
 
-			const previewData = await getPreviewData(ctx, input);
+			const pushData = await getPunchPushData(ctx, input);
 
 			setAuditDetail(ctx, {
 				clientId: input,
 				pushedBy: ctx.session.user.email,
-				pushedData: previewData,
+				pushedData: pushData,
 				appendedReferralToNotes: Boolean(client.referralData),
 			});
 
@@ -1223,7 +1226,7 @@ export const googleRouter = createTRPCRouter({
 					}
 				}
 
-				await pushToPunch(ctx.session, previewData);
+				await pushToPunch(ctx.session, pushData);
 
 				await invalidateCache(ctx, "google:sheets:punchlist");
 
