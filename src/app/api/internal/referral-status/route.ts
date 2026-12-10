@@ -5,7 +5,7 @@ import {
 	type NextRealAppointment,
 } from "~/lib/dashboard";
 import { getFullDashboardData } from "~/lib/dashboard-data";
-import { getServiceSession } from "~/lib/dashboard-history";
+import { getServiceSession } from "~/lib/integrations/google";
 import { redis } from "~/lib/integrations/redis";
 import { db } from "~/server/db";
 import { appointments } from "~/server/db/schema";

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { calendar, type calendar_v3 } from "@googleapis/calendar";
 import { drive } from "@googleapis/drive";
 import { sheets, type sheets_v4 } from "@googleapis/sheets";
@@ -146,6 +148,51 @@ export const getDriveFolder = async (session: Session, folderId: string) => {
 		parentId: folder.data.parents?.[0],
 	};
 };
+
+/**
+ * Builds a session-shaped credential from the shared Google OAuth token used
+ * by the Python sidecar and one-off scripts (see scripts/oneoff/migrate-punchlist-records.ts),
+ * so this background job can call the same session-scoped data fetchers
+ * (getPunchData, getMissingFromPunchlistData) used by the live dashboard.
+ *
+ * The refresh token in token.json was issued to Python's own OAuth client
+ * (auth_cache/credentials.json), not this app's AUTH_GOOGLE_ID/SECRET. If we
+ * hand a stale access token to getSheetsClient, its auto-refresh uses the
+ * wrong client and Google rejects it with "unauthorized_client". So we
+ * proactively refresh here, with the matching client, before building the
+ * session.
+ */
+export async function getServiceSession(): Promise<Session> {
+	const tokenPath = path.resolve("python/auth_cache/token.json");
+	const credentialsPath = path.resolve("python/auth_cache/credentials.json");
+
+	const token = JSON.parse(fs.readFileSync(tokenPath, "utf-8")) as {
+		refresh_token: string;
+	};
+	const credentials = JSON.parse(fs.readFileSync(credentialsPath, "utf-8")) as {
+		installed: { client_id: string; client_secret: string };
+	};
+
+	const oauth2Client = new OAuth2Client({
+		clientId: credentials.installed.client_id,
+		clientSecret: credentials.installed.client_secret,
+	});
+	oauth2Client.setCredentials({ refresh_token: token.refresh_token });
+
+	const { credentials: refreshed } = await oauth2Client.refreshAccessToken();
+	if (!refreshed.access_token) {
+		throw new Error(
+			"Failed to refresh Google access token for background syncs",
+		);
+	}
+
+	return {
+		user: {
+			accessToken: refreshed.access_token,
+			refreshToken: token.refresh_token,
+		},
+	} as Session;
+}
 
 // Google Sheets
 export function getSheetsClient(session: Session) {
@@ -1006,7 +1053,15 @@ export const syncPunchDataThrottled = async (
 };
 
 /** Returns the number of database updates the sync issued. */
-export const syncPunchData = async (ctx: Context & { session: Session }) => {
+/**
+ * Background sync to the punchlist. Sheet access runs as the server user
+ * (getServiceSession), not whoever's request triggered it; the signed-in user's
+ * session is only used for edits they make themselves.
+ */
+export const syncPunchData = async (
+	requestCtx: Context & { session: Session },
+) => {
+	const ctx = { ...requestCtx, session: await getServiceSession() };
 	// The three reads are independent, so fetch them together.
 	const [allPunchData, secondReviewColors, openReports] = await Promise.all([
 		fetchWithCache(
