@@ -65,14 +65,24 @@ export function useListDismissals(
 		[data, listKey],
 	);
 
-	const idSet = useMemo(() => new Set(clientIds), [clientIds]);
+	// Punchlist rows with no matching database client have no id; the prune
+	// endpoint only accepts numbers.
+	const idSet = useMemo(
+		() => new Set(clientIds.filter((id) => Number.isInteger(id))),
+		[clientIds],
+	);
 	const hasStale = [...notes.keys()].some((id) => !idSet.has(id));
-	const { mutate: pruneMutate, isPending: pruning } = prune;
+	const {
+		mutate: pruneMutate,
+		isPending: pruning,
+		isError: pruneFailed,
+	} = prune;
 	useEffect(() => {
-		if (ready && hasStale && !pruning) {
+		// Stop after a failure so a rejected prune isn't retried on every render.
+		if (ready && hasStale && !pruning && !pruneFailed) {
 			pruneMutate({ listKey, currentClientIds: [...idSet] });
 		}
-	}, [ready, hasStale, pruning, listKey, idSet, pruneMutate]);
+	}, [ready, hasStale, pruning, pruneFailed, listKey, idSet, pruneMutate]);
 
 	const count = clientIds.filter((id) => notes.has(id)).length;
 
