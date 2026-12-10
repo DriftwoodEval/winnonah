@@ -45,6 +45,7 @@ import { QUESTIONNAIRE_STATUSES } from "~/lib/constants";
 import { statusLabel } from "~/lib/questionnaires/questionnaire-history";
 import {
 	cn,
+	dateOnlyToLocalDate,
 	formatShortDate,
 	formatShortInstantDate,
 	formatTaMessage,
@@ -82,7 +83,7 @@ export function QuestionnairesTable({
 	const sessionStart = sessionStartedAt ? new Date(sessionStartedAt) : null;
 	const isPreSession = (q: { sent: string | null; updatedAt: Date | null }) => {
 		if (!sessionStart) return false;
-		const date = q.sent ? new Date(q.sent) : q.updatedAt;
+		const date = q.sent ? dateOnlyToLocalDate(q.sent) : q.updatedAt;
 		return date ? date < sessionStart : false;
 	};
 	const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());

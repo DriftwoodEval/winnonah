@@ -87,6 +87,11 @@ function ClientNameCell({ name, hash }: { name: string; hash: string }) {
 	);
 }
 
+// A date-only due date is overdue from the start of its day, in the viewer's local time.
+function isDue(dueDate: string, now: Date) {
+	return (dateOnlyToLocalDate(dueDate) as Date) <= now;
+}
+
 export function EvaluatorDashboardTable({
 	appointments,
 	isAdmin,
@@ -126,13 +131,13 @@ export function EvaluatorDashboardTable({
 		(a) =>
 			!a.reportCompletedAt &&
 			new Date(a.startTime) <= now &&
-			a.effectiveDueDate <= now,
+			isDue(a.effectiveDueDate, now),
 	).length;
 	const current = appointments.filter(
 		(a) =>
 			!a.reportCompletedAt &&
 			new Date(a.startTime) <= now &&
-			a.effectiveDueDate > now,
+			!isDue(a.effectiveDueDate, now),
 	).length;
 	const future = appointments.filter((a) => new Date(a.startTime) > now).length;
 
@@ -157,7 +162,7 @@ export function EvaluatorDashboardTable({
 				{count}
 				<div className="flex flex-col gap-3">
 					{appointments.map((appt) => {
-						const isOverdue = appt.effectiveDueDate <= new Date();
+						const isOverdue = isDue(appt.effectiveDueDate, new Date());
 						const isCompleted = !!appt.reportCompletedAt;
 						const redCard = isAdmin && (isCompleted || isOverdue);
 
@@ -313,7 +318,7 @@ export function EvaluatorDashboardTable({
 					</TableHeader>
 					<TableBody>
 						{appointments.map((appt) => {
-							const isOverdue = appt.effectiveDueDate <= new Date();
+							const isOverdue = isDue(appt.effectiveDueDate, new Date());
 							const isCompleted = !!appt.reportCompletedAt;
 							const redRow = isAdmin && (isCompleted || isOverdue);
 

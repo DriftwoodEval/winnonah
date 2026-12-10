@@ -34,7 +34,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { QUESTIONNAIRE_STATUSES } from "~/lib/constants";
-import { cn } from "~/lib/utils";
+import { cn, dateOnlyToLocalDate } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
 
 const formSchema = z
@@ -129,7 +129,7 @@ export function QuestionnaireTableForm({
 		defaultValues: {
 			questionnaireType: initialData?.questionnaireType ?? "",
 			link: initialData?.link ?? undefined,
-			sent: initialData?.sent ? new Date(initialData.sent) : undefined,
+			sent: dateOnlyToLocalDate(initialData?.sent),
 			status: externalOnly ? "EXTERNAL" : (initialData?.status ?? "PENDING"),
 		},
 	});

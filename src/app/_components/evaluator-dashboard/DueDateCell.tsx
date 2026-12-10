@@ -3,12 +3,12 @@
 import { DatePicker } from "@ui/date-picker";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { cn } from "~/lib/utils";
+import { cn, dateOnlyToLocalDate } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 interface DueDateCellProps {
 	appointmentId: string;
-	effectiveDueDate: Date;
+	effectiveDueDate: string;
 	dueDateOverride: Date | null;
 	isAdmin: boolean;
 }
@@ -20,7 +20,7 @@ export function DueDateCell({
 	isAdmin,
 }: DueDateCellProps) {
 	const utils = api.useUtils();
-	const localDueDate = effectiveDueDate;
+	const localDueDate = dateOnlyToLocalDate(effectiveDueDate) as Date;
 	const isOverdue = localDueDate <= new Date();
 
 	const setOverride = api.evaluatorDashboard.setDueDateOverride.useMutation({

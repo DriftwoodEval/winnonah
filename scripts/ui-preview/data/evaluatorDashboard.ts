@@ -61,7 +61,7 @@ function row(c: (typeof CASES)[number], i: number) {
 		evaluatorDashboardArchivedAt:
 			"archived" in c ? new Date(NOW - 10 * DAY) : null,
 		noteContent: NOTES[i % NOTES.length] ?? null,
-		effectiveDueDate: new Date(`${due}T05:00:00.000Z`),
+		effectiveDueDate: due,
 		isAdmin: true,
 	};
 }
@@ -79,7 +79,8 @@ export function getAppointments(raw: unknown) {
 			(r) =>
 				!r.evaluatorDashboardArchivedAt &&
 				!r.reportCompletedAt &&
-				(r.showAnyway || r.effectiveDueDate.getTime() > NOW),
+				(r.showAnyway ||
+					new Date(`${r.effectiveDueDate}T00:00:00`).getTime() > NOW),
 		).map((r) => ({ ...r, isAdmin: false }));
 	}
 	return ROWS.filter((r) =>

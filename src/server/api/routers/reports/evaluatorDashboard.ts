@@ -11,6 +11,7 @@ import {
 	evaluatorFirstName,
 	formatInBusinessTime,
 	hasPermission,
+	localDateToDateOnly,
 } from "~/lib/utils";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
 import {
@@ -265,7 +266,7 @@ export const evaluatorDashboardRouter = createTRPCRouter({
 				.where(and(...baseConditions))
 				.orderBy(appointments.startTime);
 
-			const now = new Date();
+			const today = formatInBusinessTime(new Date(), "yyyy-MM-dd");
 			return rows
 				.map((row) => {
 					// lastTaskCompletedDate/dueDateOverride are date-only columns
@@ -276,10 +277,13 @@ export const evaluatorDashboardRouter = createTRPCRouter({
 						row.lastTaskCompletedDate ??
 						formatInBusinessTime(row.startTime, "yyyy-MM-dd");
 					const base = dateOnlyToLocalDate(baseDateOnly) as Date;
-					const calculated = addWeeks(base, config.dueDateWeeks);
-					const effectiveDueDate = row.dueDateOverride
-						? (dateOnlyToLocalDate(row.dueDateOverride) as Date)
-						: calculated;
+					// Sent as a date-only string so the browser doesn't shift the
+					// day by the server/browser timezone difference.
+					const effectiveDueDate =
+						row.dueDateOverride ??
+						(localDateToDateOnly(
+							addWeeks(base, config.dueDateWeeks),
+						) as string);
 
 					const raw = row.noteContent;
 					const noteContent =
@@ -300,7 +304,7 @@ export const evaluatorDashboardRouter = createTRPCRouter({
 					(row) =>
 						viewMode === "admin" ||
 						row.showAnyway ||
-						row.effectiveDueDate > now,
+						row.effectiveDueDate > today,
 				);
 		}),
 
