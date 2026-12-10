@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sync Google auth token from primary to standby so the token stays fresh.
 # Run via cron on PRIMARY, e.g.:
-#   0 * * * * /bin/bash [DIR]/failover/sync-auth-cache.sh >> /var/log/sync-auth-cache.log 2>&1
+#   0 * * * * /bin/bash [DIR]/failover/sync-auth-cache.sh >> ~/sync-auth-cache.log 2>&1
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

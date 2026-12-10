@@ -2,7 +2,7 @@
 # Sync kimai's data and plugins dirs from primary to standby, so standby has
 # current attachments/uploads ready if it has to take over.
 # Run via cron on PRIMARY, e.g.:
-#   */15 * * * * /bin/bash [DIR]/failover/sync-kimai-data.sh >> /var/log/sync-kimai-data.log 2>&1
+#   */15 * * * * /bin/bash [DIR]/failover/sync-kimai-data.sh >> ~/sync-kimai-data.log 2>&1
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -17,11 +17,14 @@ source "${SCRIPT_DIR}/../.env"
 
 SSH_OPTS="ssh -i ${STANDBY_SSH_KEY_PATH} -o StrictHostKeyChecking=no"
 
-rsync -az --delete -e "${SSH_OPTS}" \
+# -rlt, not -a: a non-root receiver can't set owner/perms. The standby's
+# kimai/data and kimai/plugins must be owned by this user (or group-writable
+# for it) with group www-data, so both rsync and the kimai container can write.
+rsync -rltz --delete -e "${SSH_OPTS}" \
   "${SCRIPT_DIR}/../kimai/data/" \
   "${STANDBY_SSH_USER}@${STANDBY_TAILSCALE_IP}:~/winnonah/kimai/data/"
 
-rsync -az --delete -e "${SSH_OPTS}" \
+rsync -rltz --delete -e "${SSH_OPTS}" \
   "${SCRIPT_DIR}/../kimai/plugins/" \
   "${STANDBY_SSH_USER}@${STANDBY_TAILSCALE_IP}:~/winnonah/kimai/plugins/"
 
