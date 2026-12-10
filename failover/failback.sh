@@ -162,9 +162,13 @@ slack "Standby web app, tunnel, python jobs and kimai stopped. The site is down 
 # The regular cron sync (sync-kimai-data.sh) only runs primary -> standby, so
 # without this pull primary would come back up serving stale attachments.
 log "Pulling kimai data/plugins from standby..."
-rsync -az --omit-dir-times -e "ssh -i ${STANDBY_SSH_KEY_PATH} -o LogLevel=quiet" \
+# -rlt, not -a: a non-root receiver can't set owner/group/perms on these dirs
+# (see sync-kimai-data.sh for the required ownership). -u keeps any file that
+# is newer on primary, so a standby that never received primary's files can't
+# overwrite them with older copies.
+rsync -rltuz --omit-dir-times -e "ssh -i ${STANDBY_SSH_KEY_PATH} -o LogLevel=quiet" \
   "${STANDBY_SSH_USER}@${STANDBY_TAILSCALE_IP}:~/winnonah/kimai/data/" "$ROOT/kimai/data/"
-rsync -az --omit-dir-times -e "ssh -i ${STANDBY_SSH_KEY_PATH} -o LogLevel=quiet" \
+rsync -rltuz --omit-dir-times -e "ssh -i ${STANDBY_SSH_KEY_PATH} -o LogLevel=quiet" \
   "${STANDBY_SSH_USER}@${STANDBY_TAILSCALE_IP}:~/winnonah/kimai/plugins/" "$ROOT/kimai/plugins/"
 slack "Kimai files copied from standby. Starting primary web app and tunnel..."
 
