@@ -37,9 +37,6 @@ export function DueDateCell({
 				className={cn("text-sm", isOverdue && "font-medium text-destructive")}
 			>
 				{format(localDueDate, "MMM d, yyyy")}
-				{dueDateOverride && (
-					<span className="ml-1 text-xs text-muted-foreground">(override)</span>
-				)}
 			</span>
 		);
 	}

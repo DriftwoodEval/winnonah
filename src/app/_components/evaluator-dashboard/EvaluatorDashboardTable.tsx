@@ -20,7 +20,7 @@ import {
 	TooltipTrigger,
 } from "@ui/tooltip";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useJumpSearch } from "~/hooks/use-jump-search";
 import {
@@ -87,6 +87,21 @@ function ClientNameCell({ name, hash }: { name: string; hash: string }) {
 			</Tooltip>
 		</TooltipProvider>
 	);
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Appointment age buckets for the active tab. Named by date, not by report
+// status, so they don't clash with the past due / current / future counts.
+const GROUP_LABELS = {
+	older: "More than a week ago",
+	recent: "Past 7 days",
+	upcoming: "Upcoming",
+} as const;
+
+function groupOf(startTime: Date, now: Date): keyof typeof GROUP_LABELS {
+	if (startTime > now) return "upcoming";
+	return now.getTime() - startTime.getTime() <= WEEK_MS ? "recent" : "older";
 }
 
 // A date-only due date is overdue from the start of its day, in the viewer's local time.
@@ -164,6 +179,21 @@ export function EvaluatorDashboardTable({
 		future > 0 ? `${future} future` : null,
 	].filter(Boolean);
 
+	// The list is sorted by start time, so each group is one contiguous run.
+	// Only the active tab is grouped, archived rows are all old.
+	const groupHeader = (index: number) => {
+		const appt = appointments[index];
+		if (tab !== "active" || !appt) return null;
+		const group = groupOf(appt.startTime, now);
+		const prev = appointments[index - 1];
+		if (prev && groupOf(prev.startTime, now) === group) return null;
+		return {
+			label: GROUP_LABELS[group],
+			count: appointments.filter((a) => groupOf(a.startTime, now) === group)
+				.length,
+		};
+	};
+
 	const count = (
 		<p className="mb-2 text-sm text-muted-foreground">
 			{countParts.length > 0
@@ -181,132 +211,143 @@ export function EvaluatorDashboardTable({
 			<div className="sm:hidden">
 				{count}
 				<div className="flex flex-col gap-3">
-					{appointments.map((appt) => {
+					{appointments.map((appt, i) => {
 						const isOverdue = isDue(appt.effectiveDueDate, new Date());
+						const header = groupHeader(i);
 						const isCompleted = !!appt.reportCompletedAt;
 						const redCard = isAdmin && (isCompleted || isOverdue);
 
 						return (
-							<div
-								className={cn(
-									"rounded-lg border bg-card p-4 shadow-xs",
-									redCard && "border-destructive/40 bg-destructive/10",
-									isCompleted && "opacity-60",
-									matchClass(appt.id),
+							<Fragment key={appt.id}>
+								{header && (
+									<p className="text-xs font-medium text-muted-foreground">
+										{header.label} ({header.count})
+									</p>
 								)}
-								data-appt-id={appt.id}
-								key={appt.id}
-							>
-								<div className="mb-3 flex items-start justify-between gap-2">
-									<div>
-										<Link
-											className={cn(
-												"text-sm font-medium hover:underline",
-												isCompleted && "line-through",
-											)}
-											href={`/clients/${appt.clientHash}`}
-										>
-											<ClientHoverCard clientHash={appt.clientHash}>
-												<Redact>{appt.clientFullName}</Redact>
-											</ClientHoverCard>
-										</Link>
-										<p
-											className={cn(
-												"text-xs text-muted-foreground",
-												isCompleted && "line-through",
-											)}
-										>
-											{formatInBusinessTime(appt.startTime, "MMM d, yyyy")}
-										</p>
+								<div
+									className={cn(
+										"rounded-lg border bg-card p-4 shadow-xs",
+										redCard && "border-destructive/40 bg-destructive/10",
+										isCompleted && "opacity-60",
+										matchClass(appt.id),
+									)}
+									data-appt-id={appt.id}
+								>
+									<div className="mb-3 flex items-start justify-between gap-2">
+										<div>
+											<Link
+												className={cn(
+													"text-sm font-medium hover:underline",
+													isCompleted && "line-through",
+												)}
+												href={`/clients/${appt.clientHash}`}
+											>
+												<ClientHoverCard clientHash={appt.clientHash}>
+													<Redact>{appt.clientFullName}</Redact>
+												</ClientHoverCard>
+											</Link>
+											<p
+												className={cn(
+													"text-xs text-muted-foreground",
+													isCompleted && "line-through",
+												)}
+											>
+												{formatInBusinessTime(appt.startTime, "MMM d, yyyy")}
+											</p>
+										</div>
+										<TypeBadge asdAdhd={appt.asdAdhd} daEval={appt.daEval} />
 									</div>
-									<TypeBadge asdAdhd={appt.asdAdhd} daEval={appt.daEval} />
-								</div>
 
-								<div className="mb-3">
-									<AppointmentNoteCell
-										appointmentId={appt.id}
-										initialContent={
-											typeof appt.noteContent === "string"
-												? appt.noteContent
-												: null
-										}
-										isAdmin={isAdmin}
-									/>
-								</div>
-
-								<div className="mb-3 grid grid-cols-2 gap-3 text-sm">
-									<div>
-										<p className="mb-1 text-xs text-muted-foreground">
-											Last Task
-										</p>
-										<LastTaskDateCell
+									<div className="mb-3">
+										<AppointmentNoteCell
 											appointmentId={appt.id}
-											date={
-												appt.lastTaskCompletedDate
-													? (dateOnlyToLocalDate(appt.lastTaskCompletedDate) ??
-														null)
+											initialContent={
+												typeof appt.noteContent === "string"
+													? appt.noteContent
 													: null
 											}
-											fallbackDate={toBusinessZonedTime(appt.startTime) ?? null}
 											isAdmin={isAdmin}
 										/>
 									</div>
-									<div>
-										<p className="mb-1 text-xs text-muted-foreground">
-											Due Date
-										</p>
-										<DueDateCell
+
+									<div className="mb-3 grid grid-cols-2 gap-3 text-sm">
+										<div>
+											<p className="mb-1 text-xs text-muted-foreground">
+												Last Task
+											</p>
+											<LastTaskDateCell
+												appointmentId={appt.id}
+												date={
+													appt.lastTaskCompletedDate
+														? (dateOnlyToLocalDate(
+																appt.lastTaskCompletedDate,
+															) ?? null)
+														: null
+												}
+												fallbackDate={
+													toBusinessZonedTime(appt.startTime) ?? null
+												}
+												isAdmin={isAdmin}
+											/>
+										</div>
+										<div>
+											<p className="mb-1 text-xs text-muted-foreground">
+												Due Date
+											</p>
+											<DueDateCell
+												appointmentId={appt.id}
+												dueDateOverride={
+													appt.dueDateOverride
+														? (dateOnlyToLocalDate(appt.dueDateOverride) ??
+															null)
+														: null
+												}
+												effectiveDueDate={appt.effectiveDueDate}
+												isAdmin={isAdmin}
+											/>
+											{isAdmin && isOverdue && (
+												<div className="mt-1 flex items-center gap-1">
+													<ShowAnywayCheckbox
+														appointmentId={appt.id}
+														showAnyway={appt.showAnyway}
+													/>
+													<span className="text-xs text-muted-foreground">
+														Show anyway
+													</span>
+												</div>
+											)}
+										</div>
+									</div>
+
+									<div className="flex items-center justify-between gap-2">
+										<ReportCompleteButton
 											appointmentId={appt.id}
-											dueDateOverride={
-												appt.dueDateOverride
-													? (dateOnlyToLocalDate(appt.dueDateOverride) ?? null)
-													: null
-											}
-											effectiveDueDate={appt.effectiveDueDate}
+											completedAt={appt.reportCompletedAt}
+											completedByName={appt.reportCompletedByName}
 											isAdmin={isAdmin}
+											showMarkComplete={config.data?.showMarkComplete ?? true}
 										/>
-										{isAdmin && isOverdue && (
-											<div className="mt-1 flex items-center gap-1">
-												<ShowAnywayCheckbox
-													appointmentId={appt.id}
-													showAnyway={appt.showAnyway}
-												/>
-												<span className="text-xs text-muted-foreground">
-													Show anyway
-												</span>
-											</div>
+										{isAdmin && (
+											<Button
+												disabled={
+													tab === "archived"
+														? unarchiveRow.isPending
+														: archiveRow.isPending
+												}
+												onClick={() =>
+													tab === "archived"
+														? unarchiveRow.mutate({ appointmentId: appt.id })
+														: archiveRow.mutate({ appointmentId: appt.id })
+												}
+												size="sm"
+												variant="ghost"
+											>
+												{tab === "archived" ? "Restore" : "Archive"}
+											</Button>
 										)}
 									</div>
 								</div>
-
-								<div className="flex items-center justify-between gap-2">
-									<ReportCompleteButton
-										appointmentId={appt.id}
-										completedAt={appt.reportCompletedAt}
-										completedByName={appt.reportCompletedByName}
-										isAdmin={isAdmin}
-										showMarkComplete={config.data?.showMarkComplete ?? true}
-									/>
-									{isAdmin && (
-										<Button
-											disabled={
-												tab === "archived"
-													? unarchiveRow.isPending
-													: archiveRow.isPending
-											}
-											onClick={() =>
-												tab === "archived"
-													? unarchiveRow.mutate({ appointmentId: appt.id })
-													: archiveRow.mutate({ appointmentId: appt.id })
-											}
-											size="sm"
-											variant="ghost"
-										>
-											{tab === "archived" ? "Restore" : "Archive"}
-										</Button>
-									)}
-								</div>
-							</div>
+							</Fragment>
 						);
 					})}
 				</div>
@@ -339,120 +380,135 @@ export function EvaluatorDashboardTable({
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{appointments.map((appt) => {
+						{appointments.map((appt, i) => {
 							const isOverdue = isDue(appt.effectiveDueDate, new Date());
+							const header = groupHeader(i);
 							const isCompleted = !!appt.reportCompletedAt;
 							const redRow = isAdmin && (isCompleted || isOverdue);
 
 							return (
-								<TableRow
-									className={cn(
-										redRow && "bg-destructive/10 hover:bg-destructive/15",
-										isCompleted && "line-through opacity-60",
-										matchClass(appt.id),
+								<Fragment key={appt.id}>
+									{header && (
+										<TableRow className="bg-muted/40 hover:bg-muted/40">
+											<TableCell
+												className="py-1.5 text-xs font-medium text-muted-foreground"
+												colSpan={isAdmin ? 8 : 7}
+											>
+												{header.label} ({header.count})
+											</TableCell>
+										</TableRow>
 									)}
-									data-appt-id={appt.id}
-									key={appt.id}
-								>
-									<TableCell className="whitespace-nowrap">
-										{formatInBusinessTime(appt.startTime, "MMM d, yyyy")}
-									</TableCell>
-									<TableCell>
-										<ClientNameCell
-											hash={appt.clientHash}
-											name={appt.clientFullName}
-										/>
-									</TableCell>
-									<TableCell className="whitespace-nowrap">
-										<TypeBadge asdAdhd={appt.asdAdhd} daEval={appt.daEval} />
-									</TableCell>
-									<TableCell className="w-[240px]">
-										<AppointmentNoteCell
-											appointmentId={appt.id}
-											initialContent={
-												typeof appt.noteContent === "string"
-													? appt.noteContent
-													: null
-											}
-											isAdmin={isAdmin}
-										/>
-									</TableCell>
-									<TableCell>
-										<LastTaskDateCell
-											appointmentId={appt.id}
-											date={
-												appt.lastTaskCompletedDate
-													? (dateOnlyToLocalDate(appt.lastTaskCompletedDate) ??
-														null)
-													: null
-											}
-											fallbackDate={toBusinessZonedTime(appt.startTime) ?? null}
-											isAdmin={isAdmin}
-										/>
-									</TableCell>
-									<TableCell>
-										<div className="flex items-center gap-2">
-											<DueDateCell
+									<TableRow
+										className={cn(
+											redRow && "bg-destructive/10 hover:bg-destructive/15",
+											isCompleted && "line-through opacity-60",
+											matchClass(appt.id),
+										)}
+										data-appt-id={appt.id}
+									>
+										<TableCell className="whitespace-nowrap">
+											{formatInBusinessTime(appt.startTime, "MMM d, yyyy")}
+										</TableCell>
+										<TableCell>
+											<ClientNameCell
+												hash={appt.clientHash}
+												name={appt.clientFullName}
+											/>
+										</TableCell>
+										<TableCell className="whitespace-nowrap">
+											<TypeBadge asdAdhd={appt.asdAdhd} daEval={appt.daEval} />
+										</TableCell>
+										<TableCell className="w-[240px]">
+											<AppointmentNoteCell
 												appointmentId={appt.id}
-												dueDateOverride={
-													appt.dueDateOverride
-														? (dateOnlyToLocalDate(appt.dueDateOverride) ??
-															null)
+												initialContent={
+													typeof appt.noteContent === "string"
+														? appt.noteContent
 														: null
 												}
-												effectiveDueDate={appt.effectiveDueDate}
 												isAdmin={isAdmin}
 											/>
-											{isAdmin && isOverdue && (
-												<div className="flex items-center gap-1">
-													<ShowAnywayCheckbox
-														appointmentId={appt.id}
-														showAnyway={appt.showAnyway}
-													/>
-													<span className="text-xs text-muted-foreground">
-														Show anyway
-													</span>
-												</div>
-											)}
-										</div>
-									</TableCell>
-									<TableCell>
-										<ReportCompleteButton
-											appointmentId={appt.id}
-											completedAt={appt.reportCompletedAt}
-											completedByName={appt.reportCompletedByName}
-											isAdmin={isAdmin}
-											showMarkComplete={config.data?.showMarkComplete ?? true}
-										/>
-									</TableCell>
-									{isAdmin && (
-										<TableCell>
-											{tab === "archived" ? (
-												<Button
-													disabled={unarchiveRow.isPending}
-													onClick={() =>
-														unarchiveRow.mutate({ appointmentId: appt.id })
-													}
-													size="sm"
-													variant="ghost"
-												>
-													Restore
-												</Button>
-											) : (
-												<Button
-													disabled={archiveRow.isPending}
-													onClick={() =>
-														archiveRow.mutate({ appointmentId: appt.id })
-													}
-													size="sm"
-													variant="ghost"
-												>
-													Archive
-												</Button>
-											)}
 										</TableCell>
-									)}
-								</TableRow>
+										<TableCell>
+											<LastTaskDateCell
+												appointmentId={appt.id}
+												date={
+													appt.lastTaskCompletedDate
+														? (dateOnlyToLocalDate(
+																appt.lastTaskCompletedDate,
+															) ?? null)
+														: null
+												}
+												fallbackDate={
+													toBusinessZonedTime(appt.startTime) ?? null
+												}
+												isAdmin={isAdmin}
+											/>
+										</TableCell>
+										<TableCell>
+											<div className="flex items-center gap-2">
+												<DueDateCell
+													appointmentId={appt.id}
+													dueDateOverride={
+														appt.dueDateOverride
+															? (dateOnlyToLocalDate(appt.dueDateOverride) ??
+																null)
+															: null
+													}
+													effectiveDueDate={appt.effectiveDueDate}
+													isAdmin={isAdmin}
+												/>
+												{isAdmin && isOverdue && (
+													<div className="flex items-center gap-1">
+														<ShowAnywayCheckbox
+															appointmentId={appt.id}
+															showAnyway={appt.showAnyway}
+														/>
+														<span className="text-xs text-muted-foreground">
+															Show anyway
+														</span>
+													</div>
+												)}
+											</div>
+										</TableCell>
+										<TableCell>
+											<ReportCompleteButton
+												appointmentId={appt.id}
+												completedAt={appt.reportCompletedAt}
+												completedByName={appt.reportCompletedByName}
+												isAdmin={isAdmin}
+												showMarkComplete={config.data?.showMarkComplete ?? true}
+											/>
+										</TableCell>
+										{isAdmin && (
+											<TableCell>
+												{tab === "archived" ? (
+													<Button
+														disabled={unarchiveRow.isPending}
+														onClick={() =>
+															unarchiveRow.mutate({ appointmentId: appt.id })
+														}
+														size="sm"
+														variant="ghost"
+													>
+														Restore
+													</Button>
+												) : (
+													<Button
+														disabled={archiveRow.isPending}
+														onClick={() =>
+															archiveRow.mutate({ appointmentId: appt.id })
+														}
+														size="sm"
+														variant="ghost"
+													>
+														Archive
+													</Button>
+												)}
+											</TableCell>
+										)}
+									</TableRow>
+								</Fragment>
 							);
 						})}
 					</TableBody>
