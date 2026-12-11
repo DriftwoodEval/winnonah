@@ -608,9 +608,10 @@ class TestPutClientInsurancePoliciesInDb:
             if "SET medicaidRecheck = TRUE" not in query:
                 continue
             assert "COALESCE(p.insuranceCompanyName, p.policyCompanyName) IN" in query
-            names = len(MEDICAID_SHORT_NAMES) * 2
-            assert params[-names:] == MEDICAID_SHORT_NAMES * 2
-            flagged.append(list(params[:-names]))
+            assert "NOT (`emr_client`.babyNet = 1" in query
+            names = MEDICAID_SHORT_NAMES * 2 + ["BabyNet"] * 2
+            assert params[-len(names) :] == names
+            flagged.append(list(params[: -len(names)]))
         return flagged
 
     def _existing(self, **overrides):
@@ -1052,6 +1053,15 @@ class TestGetMedicaidClientsWithIds:
         assert "COALESCE(p.insuranceCompanyName, p.policyCompanyName) IN" in query
         assert "p.policyType IN ('PRIMARY', 'SECONDARY')" in query
         assert "REGEXP '^[0-9A-Za-z]+$'" in query
+
+    def test_query_skips_babynet_clients_and_binds_babynet_name(self):
+        cursor = FakeCursor()
+
+        get_medicaid_clients_with_ids(only_due=False, connection=FakeConnection(cursor))
+
+        query, params = cursor.executed[0]
+        assert "NOT (c.babyNet = 1 OR EXISTS" in query
+        assert params == MEDICAID_SHORT_NAMES * 2 + ["BabyNet"] * 2
 
     def test_not_found_only_filters_on_not_found_flag(self):
         cursor = FakeCursor()

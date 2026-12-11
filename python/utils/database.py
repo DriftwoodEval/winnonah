@@ -1101,7 +1101,6 @@ SCM_ALIAS = "SCM"
 # Insurances whose members are looked up on the SC Medicaid portal.
 MEDICAID_SHORT_NAMES = [
     "SCM",
-    "BabyNet",
     "SH",
     "HB",
     "ATC",
@@ -1141,6 +1140,27 @@ def _medicaid_company_sql() -> str:
                     JOIN `{TABLE_INSURANCE}` i ON i.id = a.insuranceId
                     WHERE i.shortName IN ({placeholders})
                 )"""
+
+
+def _babynet_client_sql(client_ref: str) -> str:
+    """SQL condition matching clients with BabyNet at all: the BabyNet flag, or
+    any BabyNet policy, current or past. `client_ref` is the client table or its
+    alias. Medicaid portal lookups skip these clients.
+
+    Contains two placeholders, so bind [BABYNET_SHORT_NAME] * 2.
+    """
+    return f"""({client_ref}.babyNet = 1 OR EXISTS (
+                    SELECT 1 FROM `{TABLE_CLIENT_INSURANCE_POLICY}` bp
+                    WHERE bp.clientId = {client_ref}.id
+                      AND COALESCE(bp.insuranceCompanyName, bp.policyCompanyName) IN (
+                        SELECT i.shortName FROM `{TABLE_INSURANCE}` i
+                        WHERE i.shortName = %s
+                        UNION
+                        SELECT a.name FROM `{TABLE_INSURANCE_ALIAS}` a
+                        JOIN `{TABLE_INSURANCE}` i ON i.id = a.insuranceId
+                        WHERE i.shortName = %s
+                      )
+                ))"""
 
 
 DEFAULT_EMAIL = "barbara@driftwoodeval.com"
@@ -1461,7 +1481,8 @@ def get_medicaid_clients_with_ids(
 ) -> list[dict]:
     """Returns active clients with a Medicaid-portal insurance as primary or secondary.
 
-    Only policy numbers made of letters and digits are considered.
+    Only policy numbers made of letters and digits are considered. Clients with
+    BabyNet at all (the flag or any BabyNet policy) are skipped.
     Each client appears once with the policy number to search, preferring the
     primary policy. With only_due, restricts to clients never checked, plus a
     batch of MEDICAID_RECHECK_BATCH_SIZE (oldest first) last checked before the
@@ -1493,6 +1514,7 @@ def get_medicaid_clients_with_ids(
             FROM `{TABLE_CLIENT}` c
             JOIN `{TABLE_CLIENT_INSURANCE_POLICY}` p ON p.clientId = c.id
             WHERE {_medicaid_company_sql()}
+              AND NOT {_babynet_client_sql("c")}
               AND c.status = 1
               AND p.policyType IN ('PRIMARY', 'SECONDARY')
               AND (p.policyEndDate IS NULL OR p.policyEndDate >= CURDATE())
@@ -1505,7 +1527,9 @@ def get_medicaid_clients_with_ids(
             }
             ORDER BY c.lastName, c.firstName, c.id, p.policyType = 'PRIMARY' DESC
             """,
-            MEDICAID_SHORT_NAMES * 2 + ([checked_before] if only_due else []),
+            MEDICAID_SHORT_NAMES * 2
+            + [BABYNET_SHORT_NAME] * 2
+            + ([checked_before] if only_due else []),
         )
         rows = cursor.fetchall()
 
@@ -2152,7 +2176,8 @@ def put_client_insurance_policies_in_db(
     recheck_client_ids.update(policy["clientId"] for policy in stale_policies)
     if recheck_client_ids:
         # Only clients who currently hold a Medicaid portal policy are flagged.
-        # A policy that was removed or switched away from Medicaid needs no recheck.
+        # A policy that was removed or switched away from Medicaid needs no recheck,
+        # and BabyNet clients are never looked up.
         recheck_placeholders = ", ".join(["%s"] * len(recheck_client_ids))
         with connection.cursor() as cursor:
             cursor.execute(
@@ -2164,8 +2189,13 @@ def put_client_insurance_policies_in_db(
                     WHERE p.clientId = `{TABLE_CLIENT}`.id
                       AND {_medicaid_company_sql()}
                   )
+                  AND NOT {_babynet_client_sql(f"`{TABLE_CLIENT}`")}
                 """,
-                [*recheck_client_ids, *MEDICAID_SHORT_NAMES * 2],
+                [
+                    *recheck_client_ids,
+                    *MEDICAID_SHORT_NAMES * 2,
+                    *[BABYNET_SHORT_NAME] * 2,
+                ],
             )
     connection.commit()
 
