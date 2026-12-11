@@ -3,6 +3,7 @@
 import { ClientHoverCard } from "@components/client/ClientHoverCard";
 import { Redact } from "@components/redaction/Redact";
 import { ColumnFilter, toFilterOptions } from "@components/shared/ColumnFilter";
+import { JumpSearchBox } from "@components/shared/JumpSearchBox";
 import { Button } from "@components/ui/button";
 import {
 	DropdownMenu,
@@ -65,13 +66,10 @@ import { debounce } from "es-toolkit/function";
 import {
 	ArchiveRestore,
 	CalendarPlus,
-	ChevronDown,
-	ChevronUp,
 	Circle,
 	Filter,
 	GripVertical,
 	Loader2,
-	Search,
 	X,
 } from "lucide-react";
 import Link from "next/link";
@@ -88,12 +86,9 @@ import {
 } from "react";
 import { ListSkeleton } from "~/app/_components/shared/ListSkeleton";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { useJumpSearch } from "~/hooks/use-jump-search";
 import { useMediaQuery } from "~/hooks/use-media-query";
 import type { ScheduledClient } from "~/lib/api-types";
-import {
-	fuzzyNameRowMatches,
-	nameSearchWords,
-} from "~/lib/clients/name-search";
 import {
 	formatColorName,
 	isSchedulingColor,
@@ -460,112 +455,6 @@ function RowCountDisplay({
 				<>
 					<span className="font-medium text-foreground">{totalCount}</span>
 					<span>{totalCount === 1 ? "row" : "rows"}</span>
-				</>
-			)}
-		</div>
-	);
-}
-
-function SchedulingSearchBox({
-	value,
-	onChange,
-	matchCount,
-	matchIndex,
-	minLength,
-	isPending,
-	onNext,
-	onPrev,
-	inputRef,
-	compact,
-}: {
-	value: string;
-	onChange: (value: string) => void;
-	matchCount: number;
-	matchIndex: number;
-	minLength: number;
-	isPending: boolean;
-	onNext: () => void;
-	onPrev: () => void;
-	inputRef: React.RefObject<HTMLInputElement | null>;
-	// Drops the padding, ctrl+f hint, and fixed width, so this fits in a
-	// single-row mobile header alongside the row count and filters button.
-	compact?: boolean;
-}) {
-	const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-		if (e.key === "Escape") {
-			e.currentTarget.blur();
-			return;
-		}
-		if (e.key !== "Enter") return;
-		e.preventDefault();
-		if (e.shiftKey) {
-			onPrev();
-		} else {
-			onNext();
-		}
-	};
-
-	const isTooShort = value.trim().length > 0 && value.trim().length < minLength;
-
-	const input = (
-		<Input
-			className={compact ? "h-8 min-w-0 flex-1" : "h-7 w-48"}
-			onChange={(e) => onChange(e.target.value)}
-			onKeyDown={handleKeyDown}
-			placeholder={compact ? "Find client..." : "Find client... (ctrl+f)"}
-			ref={inputRef}
-			value={value}
-		/>
-	);
-
-	return (
-		<div
-			className={cn(
-				"flex min-w-0 flex-1 items-center gap-1",
-				!compact && "px-4 py-2",
-			)}
-		>
-			<Search className="size-4 shrink-0 text-muted-foreground" />
-			{compact ? (
-				input
-			) : (
-				<Tooltip>
-					<TooltipTrigger asChild>{input}</TooltipTrigger>
-					<TooltipContent>
-						Enter for next match, Shift+Enter for previous
-					</TooltipContent>
-				</Tooltip>
-			)}
-			{value && (
-				<>
-					<span className="text-sm whitespace-nowrap text-muted-foreground">
-						{isTooShort
-							? `${minLength}+ chars`
-							: isPending
-								? "Searching…"
-								: matchCount > 0
-									? `${matchIndex + 1} of ${matchCount}`
-									: "No matches"}
-					</span>
-					<Button
-						disabled={matchCount === 0 || isPending}
-						onClick={onPrev}
-						size="icon-sm"
-						variant="ghost"
-					>
-						<ChevronUp className="size-4" />
-					</Button>
-					<Button
-						disabled={matchCount === 0 || isPending}
-						onClick={onNext}
-						size="icon-sm"
-						variant="ghost"
-					>
-						<ChevronDown className="size-4" />
-					</Button>
-					<Button onClick={() => onChange("")} size="icon-sm" variant="ghost">
-						<X className="size-4" />
-					</Button>
 				</>
 			)}
 		</div>
@@ -1702,55 +1591,9 @@ function InternalSchedulingTable({
 	// so browser ctrl-f can't find someone who isn't in the DOM. This search
 	// box scrolls matches into view instead, letting the virtualizer mount
 	// them.
-	const MIN_SEARCH_LENGTH = 3;
-
-	const [searchTerm, setSearchTerm] = useState("");
-	const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
-	const [matchIndex, setMatchIndex] = useState(0);
-	const searchInputRef = useRef<HTMLInputElement>(null);
-
-	// Debounced so a match isn't jumped to (and the row highlighted) after
-	// every keystroke - only once the user pauses, which also keeps
-	// intermediate substrings like "sm" from scrolling somewhere unrelated to
-	// where "smith" ends up.
-	const debouncedSetSearchTerm = useCallback(
-		debounce((term: string) => setDebouncedSearchTerm(term), 300),
-		[],
-	);
-
-	const handleSearchChange = (value: string) => {
-		setSearchTerm(value);
-		if (value.trim().length < MIN_SEARCH_LENGTH) {
-			debouncedSetSearchTerm.cancel();
-			setDebouncedSearchTerm("");
-		} else {
-			debouncedSetSearchTerm(value);
-		}
-	};
-
-	const isSearchPending =
-		searchTerm.trim().length >= MIN_SEARCH_LENGTH &&
-		searchTerm.trim().toLowerCase() !==
-			debouncedSearchTerm.trim().toLowerCase();
-
-	const searchMatches = useMemo(() => {
-		const term = debouncedSearchTerm.trim();
-		if (term.length < MIN_SEARCH_LENGTH) return [];
-		const words = nameSearchWords(term);
-		if (words.length === 0) return [];
-		const indices: number[] = [];
-		filteredClients.forEach((c, index) => {
-			if (fuzzyNameRowMatches(words, c.client.fullName)) indices.push(index);
-		});
-		return indices;
-	}, [filteredClients, debouncedSearchTerm]);
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: resetting to the first match whenever the search term (or result set) changes, not on every render
-	useEffect(() => {
-		setMatchIndex(0);
-	}, [debouncedSearchTerm, searchMatches]);
-
-	const currentMatchClientIndex = searchMatches[matchIndex];
+	const search = useJumpSearch(filteredClients, (c) => c.client.fullName);
+	const searchInputRef = search.inputRef;
+	const currentMatchClientIndex = search.currentIndex;
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: activeVirtualizer is not a stable reference across renders and would refire this every render
 	useEffect(() => {
@@ -1764,21 +1607,12 @@ function InternalSchedulingTable({
 	const highlightedClientId =
 		filteredClients[currentMatchClientIndex ?? -1]?.clientId;
 
-	const handleSearchNext = () => {
-		if (searchMatches.length === 0) return;
-		setMatchIndex((i) => (i + 1) % searchMatches.length);
-	};
-
-	const handleSearchPrev = () => {
-		if (searchMatches.length === 0) return;
-		setMatchIndex((i) => (i - 1 + searchMatches.length) % searchMatches.length);
-	};
-
 	// Browser ctrl-f can't find offscreen, virtualized-out rows, so this
 	// search box stands in for it: ctrl/cmd-f focuses it instead of opening
 	// the native find bar. Guarded by the active scroll container's
 	// visibility since both the active and archived tab tables stay mounted
 	// (just hidden) at once.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the input ref from useJumpSearch is stable
 	useEffect(() => {
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.key.toLowerCase() !== "f" || !(e.ctrlKey || e.metaKey)) return;
@@ -1995,18 +1829,7 @@ function InternalSchedulingTable({
 					<span className="shrink-0 text-xs text-muted-foreground">
 						{filteredClients.length}/{clients.length}
 					</span>
-					<SchedulingSearchBox
-						compact
-						inputRef={searchInputRef}
-						isPending={isSearchPending}
-						matchCount={searchMatches.length}
-						matchIndex={matchIndex}
-						minLength={MIN_SEARCH_LENGTH}
-						onChange={handleSearchChange}
-						onNext={handleSearchNext}
-						onPrev={handleSearchPrev}
-						value={searchTerm}
-					/>
+					<JumpSearchBox {...search.boxProps} compact />
 					<Drawer>
 						<DrawerTrigger asChild>
 							<Button
@@ -2085,17 +1908,7 @@ function InternalSchedulingTable({
 					filteredCount={filteredClients.length}
 					totalCount={clients.length}
 				/>
-				<SchedulingSearchBox
-					inputRef={searchInputRef}
-					isPending={isSearchPending}
-					matchCount={searchMatches.length}
-					matchIndex={matchIndex}
-					minLength={MIN_SEARCH_LENGTH}
-					onChange={handleSearchChange}
-					onNext={handleSearchNext}
-					onPrev={handleSearchPrev}
-					value={searchTerm}
-				/>
+				<JumpSearchBox {...search.boxProps} />
 			</div>
 			<DndContext
 				// A Chrome performance trace during the autoscroll crash

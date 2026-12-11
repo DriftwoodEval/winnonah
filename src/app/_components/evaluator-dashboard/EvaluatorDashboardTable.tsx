@@ -2,6 +2,7 @@
 
 import { ClientHoverCard } from "@components/client/ClientHoverCard";
 import { Redact } from "@components/redaction/Redact";
+import { JumpSearchBox } from "@components/shared/JumpSearchBox";
 import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
 import {
@@ -21,6 +22,7 @@ import {
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useJumpSearch } from "~/hooks/use-jump-search";
 import {
 	cn,
 	dateOnlyToLocalDate,
@@ -97,6 +99,8 @@ export function EvaluatorDashboardTable({
 	isAdmin,
 	tab,
 }: EvaluatorDashboardTableProps) {
+	const search = useJumpSearch(appointments, (a) => a.clientFullName);
+	const currentMatchId = appointments[search.currentIndex ?? -1]?.id;
 	const utils = api.useUtils();
 	const config = api.evaluatorDashboard.getConfig.useQuery();
 
@@ -118,6 +122,16 @@ export function EvaluatorDashboardTable({
 			toast.error("Failed to restore", { description: err.message }),
 	});
 
+	// The mobile cards and the desktop table both render, so scroll the one that is visible.
+	useEffect(() => {
+		if (currentMatchId === undefined) return;
+		const rows = document.querySelectorAll<HTMLElement>(
+			`[data-appt-id="${currentMatchId}"]`,
+		);
+		const visible = [...rows].find((el) => el.offsetParent !== null);
+		visible?.scrollIntoView({ block: "center", behavior: "smooth" });
+	}, [currentMatchId]);
+
 	if (appointments.length === 0) {
 		return (
 			<p className="py-8 text-center text-sm text-muted-foreground">
@@ -125,6 +139,9 @@ export function EvaluatorDashboardTable({
 			</p>
 		);
 	}
+
+	const matchClass = (id: string) =>
+		id === currentMatchId && "outline-2 -outline-offset-2 outline-primary";
 
 	const now = new Date();
 	const pastDue = appointments.filter(
@@ -157,6 +174,9 @@ export function EvaluatorDashboardTable({
 
 	return (
 		<>
+			<div className="mb-3 flex sm:max-w-sm">
+				<JumpSearchBox {...search.boxProps} compact />
+			</div>
 			{/* Mobile card layout */}
 			<div className="sm:hidden">
 				{count}
@@ -172,7 +192,9 @@ export function EvaluatorDashboardTable({
 									"rounded-lg border bg-card p-4 shadow-xs",
 									redCard && "border-destructive/40 bg-destructive/10",
 									isCompleted && "opacity-60",
+									matchClass(appt.id),
 								)}
+								data-appt-id={appt.id}
 								key={appt.id}
 							>
 								<div className="mb-3 flex items-start justify-between gap-2">
@@ -327,7 +349,9 @@ export function EvaluatorDashboardTable({
 									className={cn(
 										redRow && "bg-destructive/10 hover:bg-destructive/15",
 										isCompleted && "line-through opacity-60",
+										matchClass(appt.id),
 									)}
+									data-appt-id={appt.id}
 									key={appt.id}
 								>
 									<TableCell className="whitespace-nowrap">
