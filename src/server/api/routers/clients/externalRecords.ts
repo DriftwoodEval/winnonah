@@ -1,10 +1,12 @@
 import EventEmitter from "node:events";
+import type { JSONContent } from "@tiptap/core";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getRecordsBlockers } from "~/lib/client-blockers";
+import { NOTE_TEMPLATES } from "~/lib/constants";
 import { FAILURE_RESOLVED_AT } from "~/lib/failures";
-import { extractTextFromContent } from "~/lib/notes-merge";
+import { extractTextFromContent, insertLineIntoNotes } from "~/lib/notes-merge";
 import { summarizeRecords } from "~/lib/records/records-status";
 import { formatInBusinessTime } from "~/lib/utils";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
@@ -27,11 +29,48 @@ import {
 	externalRecordRequests,
 	externalRecords,
 	failures,
+	notes,
 	users,
 } from "~/server/db/schema";
+import { saveNoteInternal } from "./notes";
 
 const externalRecordsEmitter = new EventEmitter();
 externalRecordsEmitter.setMaxListeners(100);
+
+/**
+ * Copies a records note template line into the client's main notes, stamped with
+ * the date and who chose it. Only templates present in `newContent` and absent from
+ * `oldContent` are copied, so later edits to the records note don't repeat it.
+ */
+async function copyNewTemplatesToMainNotes(
+	ctx: Pick<Context, "db" | "logger"> & {
+		session: { user: { name?: string | null; email?: string | null } };
+	},
+	clientId: number,
+	oldContent: unknown,
+	newContent: unknown,
+) {
+	const oldText = oldContent ? extractTextFromContent(oldContent) : "";
+	const newText = newContent ? extractTextFromContent(newContent) : "";
+	const added = NOTE_TEMPLATES.filter(
+		(t) => newText.includes(t.text) && !oldText.includes(t.text),
+	);
+	if (added.length === 0) return;
+
+	const stamp = `(${formatInBusinessTime(new Date(), "M/d/yy")} by ${ctx.session.user.name ?? "unknown"})`;
+	const existingNote = await ctx.db.query.notes.findFirst({
+		where: eq(notes.clientId, clientId),
+	});
+	let content = (existingNote?.content as JSONContent | null) ?? {
+		type: "doc",
+		content: [],
+	};
+	for (const template of added) {
+		content =
+			insertLineIntoNotes(content, `${template.text} ${stamp}`) ?? content;
+	}
+	await saveNoteInternal(ctx, { clientId, contentJson: content });
+}
 
 /**
  * Whenever recordsNeeded is set to "Needed", this must be called so
@@ -609,6 +648,8 @@ export const externalRecordRouter = createTRPCRouter({
 				);
 
 				let recordsReceived = false;
+				let previousContent: unknown = null;
+				let savedContent: unknown = null;
 				const changed = await ctx.db.transaction(async (tx) => {
 					const currentRecordNote = await tx.query.externalRecords.findFirst({
 						where: eq(externalRecords.clientId, input.clientId),
@@ -622,6 +663,7 @@ export const externalRecordRouter = createTRPCRouter({
 							updatedBy: ctx.session.user.email,
 						});
 						recordsReceived = true;
+						savedContent = input.contentJson;
 						return true;
 					}
 
@@ -631,6 +673,8 @@ export const externalRecordRouter = createTRPCRouter({
 							: currentRecordNote.content;
 
 					if (!sameNoteContent(currentRecordNote.content, newContent)) {
+						previousContent = currentRecordNote.content;
+						savedContent = newContent;
 						if (currentRecordNote.content === null) {
 							recordsReceived = true;
 						}
@@ -685,6 +729,12 @@ export const externalRecordRouter = createTRPCRouter({
 				}
 
 				if (changed) {
+					await copyNewTemplatesToMainNotes(
+						ctx,
+						input.clientId,
+						previousContent,
+						savedContent,
+					);
 					const updatedNote = await ctx.db.query.externalRecords.findFirst({
 						where: eq(externalRecords.clientId, input.clientId),
 					});
@@ -744,6 +794,12 @@ export const externalRecordRouter = createTRPCRouter({
 			}
 
 			await activateAdminReviewForShClient(ctx, input.clientId);
+			await copyNewTemplatesToMainNotes(
+				ctx,
+				input.clientId,
+				null,
+				input.contentJson,
+			);
 
 			const newRecordNote = await ctx.db.query.externalRecords.findFirst({
 				where: eq(externalRecords.clientId, input.clientId),
