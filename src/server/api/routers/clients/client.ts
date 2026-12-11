@@ -1336,37 +1336,58 @@ export const clientRouter = createTRPCRouter({
 					)
 					.limit(1);
 
-			const [pending, nextAppointment, lastAppointment, assigned] =
-				await Promise.all([
-					ctx.db
-						.select({ value: count() })
-						.from(questionnaires)
-						.where(
-							and(
-								eq(questionnaires.clientId, client.id),
-								eq(questionnaires.status, "PENDING"),
-							),
+			const [
+				pending,
+				nextAppointment,
+				lastAppointment,
+				assigned,
+				allInsurances,
+			] = await Promise.all([
+				ctx.db
+					.select({ value: count() })
+					.from(questionnaires)
+					.where(
+						and(
+							eq(questionnaires.clientId, client.id),
+							eq(questionnaires.status, "PENDING"),
 						),
-					findAppointment("next"),
-					findAppointment("last"),
-					ctx.db
-						.select({ name: evaluators.providerName })
-						.from(clientsEvaluators)
-						.innerJoin(
-							evaluators,
-							eq(clientsEvaluators.evaluatorNpi, evaluators.npi),
-						)
-						.where(
-							and(
-								eq(clientsEvaluators.clientId, client.id),
-								eq(evaluators.archived, false),
-							),
-						)
-						.orderBy(asc(evaluators.providerName)),
-				]);
+					),
+				findAppointment("next"),
+				findAppointment("last"),
+				ctx.db
+					.select({ name: evaluators.providerName })
+					.from(clientsEvaluators)
+					.innerJoin(
+						evaluators,
+						eq(clientsEvaluators.evaluatorNpi, evaluators.npi),
+					)
+					.where(
+						and(
+							eq(clientsEvaluators.clientId, client.id),
+							eq(evaluators.archived, false),
+						),
+					)
+					.orderBy(asc(evaluators.providerName)),
+				ctx.db.query.insurances.findMany({ with: { aliases: true } }),
+			]);
+
+			// Same insurance match as the Insurance Codes panel on the client page.
+			const insurance = isBabyNetInsurance(client)
+				? allInsurances.find(
+						(i) =>
+							i.shortName.toLowerCase() === "babynet" ||
+							i.aliases.some((a) => a.name.toLowerCase().includes("babynet")),
+					)
+				: allInsurances.find(
+						(i) =>
+							i.shortName === client.primaryInsurance ||
+							i.aliases.some((a) => a.name === client.primaryInsurance),
+					);
 
 			return {
 				...client,
+				using90000BillingCode:
+					insurance?.additionalAppts.using90000BillingCode ?? false,
 				pendingQuestionnaires: pending[0]?.value ?? 0,
 				nextAppointment: nextAppointment[0] ?? null,
 				lastAppointment: lastAppointment[0] ?? null,

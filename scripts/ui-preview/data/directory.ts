@@ -179,6 +179,7 @@ export function getCardSummary(input: ClientLookup | undefined) {
 		alreadyDx: c.alreadyDx,
 		status: c.status,
 		pendingQuestionnaires: 2,
+		using90000BillingCode: true,
 		assignedEvaluators: ["Dr. Alex Rivera"],
 		dashboardSections: [] as string[],
 		nextAppointment: null,

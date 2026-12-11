@@ -20,6 +20,7 @@ export const CLIENT_CARD_FIELDS = [
 	{ id: "babyNet", label: "BabyNet indicator", group: "Badges" },
 	{ id: "autismStop", label: "Autism stop indicator", group: "Badges" },
 	{ id: "alreadyDx", label: "Already diagnosed indicator", group: "Badges" },
+	{ id: "using90000", label: "90000 billing code indicator", group: "Badges" },
 	{ id: "balance", label: "Outstanding balance", group: "Badges" },
 	{ id: "dashboardStatus", label: "Dashboard status", group: "Badges" },
 	{ id: "age", label: "Age", group: "Quick facts" },
@@ -116,6 +117,8 @@ export interface ClientCardSummary {
 	nextAppointment: ClientCardAppointment | null;
 	lastAppointment: ClientCardAppointment | null;
 	assignedEvaluators: string[];
+	/** True when the primary insurance bills with the 90000 code (set on the insurance). */
+	using90000BillingCode: boolean;
 	/** Dashboard sections the client is in; filled in on the client from the dashboard query. */
 	dashboardSections: string[];
 }

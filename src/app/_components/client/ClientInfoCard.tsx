@@ -127,6 +127,7 @@ function renderField(id: ClientCardFieldId, client: ClientCardSummary) {
 		case "babyNet":
 		case "autismStop":
 		case "alreadyDx":
+		case "using90000":
 			return null;
 		case "nextAppointment":
 			return (
@@ -282,6 +283,12 @@ const INDICATORS: Indicator[] = [
 		label: "Already diagnosed",
 		variant: "secondary",
 		isSet: (client) => client.alreadyDx,
+	},
+	{
+		id: "using90000",
+		label: "90000 billing code",
+		variant: "destructive",
+		isSet: (client) => client.using90000BillingCode,
 	},
 ];
 

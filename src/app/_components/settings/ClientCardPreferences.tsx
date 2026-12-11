@@ -46,6 +46,7 @@ const SAMPLE_CLIENT: ClientCardSummary = {
 	autismStop: false,
 	alreadyDx: true,
 	pendingQuestionnaires: 2,
+	using90000BillingCode: true,
 	nextAppointment: {
 		startTime: new Date("2026-11-12T15:00:00Z"),
 		evaluatorName: "Sample Evaluator",
