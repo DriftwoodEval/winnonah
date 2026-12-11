@@ -1,12 +1,17 @@
 import { and, asc, count, eq, gte, isNotNull, lt, lte, sql } from "drizzle-orm";
 import type { MySqlColumn } from "drizzle-orm/mysql-core";
 import { z } from "zod";
-import { formatInBusinessTime, localDateToDateOnly } from "~/lib/utils";
+import {
+	formatInBusinessTime,
+	getInsuranceShortName,
+	localDateToDateOnly,
+} from "~/lib/utils";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
 import { createTRPCRouter, permissionProcedure } from "~/server/api/trpc";
 import {
 	appointmentCheckins,
 	appointments,
+	clientInsurancePolicies,
 	clients,
 	evaluatorCheckins,
 	evaluators,
@@ -557,7 +562,11 @@ export const workSummaryRouter = createTRPCRouter({
 					cancelled: appointments.cancelled,
 					clientName: clients.fullName,
 					clientHash: clients.hash,
+					clientId: clients.id,
+					clientDob: clients.dob,
+					taHash: clients.taHash,
 					clientActive: clients.status,
+					sessionStartedAt: clients.sessionStartedAt,
 					evaluatorNpi: evaluators.npi,
 					evaluatorName: evaluators.providerName,
 					evaluatorDurations: evaluators.appointmentDurations,
@@ -568,6 +577,7 @@ export const workSummaryRouter = createTRPCRouter({
 					arrivedBy: appointmentCheckins.arrivedBy,
 					startedBy: appointmentCheckins.startedBy,
 					leftBy: appointmentCheckins.leftBy,
+					insuranceVerifiedDate: appointmentCheckins.insuranceVerifiedDate,
 				})
 				.from(appointments)
 				.innerJoin(clients, eq(appointments.clientId, clients.id))
@@ -598,6 +608,48 @@ export const workSummaryRouter = createTRPCRouter({
 			const staffName = (email: string | null) =>
 				email ? (staffNameByEmail.get(email) ?? email) : null;
 
+			const knownInsurances = await ctx.db.query.insurances.findMany({
+				with: { aliases: true },
+			});
+			// Insurance on file at each appointment's date, primary first.
+			const policyRows = await ctx.db
+				.select({
+					clientId: clientInsurancePolicies.clientId,
+					type: clientInsurancePolicies.policyType,
+					start: clientInsurancePolicies.policyStartDate,
+					end: clientInsurancePolicies.policyEndDate,
+					privatePay: clientInsurancePolicies.privatePay,
+					company: clientInsurancePolicies.insuranceCompanyName,
+					policyCompany: clientInsurancePolicies.policyCompanyName,
+					memberId: clientInsurancePolicies.insuranceNumber,
+				})
+				.from(clientInsurancePolicies);
+			const policiesByClient = new Map<number, typeof policyRows>();
+			for (const policy of policyRows) {
+				const group = policiesByClient.get(policy.clientId);
+				if (group) group.push(policy);
+				else policiesByClient.set(policy.clientId, [policy]);
+			}
+			const typeRank = (type: string | null) =>
+				type?.toUpperCase() === "PRIMARY"
+					? 0
+					: type?.toUpperCase() === "SECONDARY"
+						? 1
+						: 2;
+			const insurancesOn = (clientId: number, day: string) =>
+				(policiesByClient.get(clientId) ?? [])
+					.filter((p) => p.start && p.start <= day && (!p.end || p.end >= day))
+					.sort((a, b) => typeRank(a.type) - typeRank(b.type))
+					.map((p) => ({
+						// The short name when the company is a known insurance or alias.
+						company:
+							getInsuranceShortName(
+								p.company ?? p.policyCompany,
+								knownInsurances,
+							) ?? (p.privatePay ? "Private pay" : "Unknown"),
+						memberId: p.memberId,
+					}));
+
 			return rows.map(
 				({
 					evaluatorDurations,
@@ -605,6 +657,8 @@ export const workSummaryRouter = createTRPCRouter({
 					arrivedBy,
 					startedBy,
 					leftBy,
+					clientId,
+					clientDob,
 					...row
 				}) => {
 					const scheduledStart = row.startTime.getTime();
@@ -616,6 +670,11 @@ export const workSummaryRouter = createTRPCRouter({
 					);
 					return {
 						...row,
+						dob: clientDob,
+						insurances: insurancesOn(
+							clientId,
+							formatInBusinessTime(row.startTime, "yyyy-MM-dd"),
+						),
 						arrivedByName: staffName(arrivedBy),
 						startedByName: staffName(startedBy),
 						leftByName: staffName(leftBy),
@@ -643,4 +702,22 @@ export const workSummaryRouter = createTRPCRouter({
 			);
 		},
 	),
+
+	/** Marks an appointment's insurance as verified today, or clears it. */
+	setInsuranceVerified: permissionProcedure("pages:database")
+		.input(z.object({ appointmentId: z.string(), verified: z.boolean() }))
+		.mutation(async ({ ctx, input }) => {
+			const insuranceVerifiedDate = input.verified
+				? formatInBusinessTime(new Date(), "yyyy-MM-dd")
+				: null;
+			setAuditDetail(ctx, {
+				appointmentId: input.appointmentId,
+				insuranceVerifiedDate,
+			});
+			await ctx.db
+				.insert(appointmentCheckins)
+				.values({ appointmentId: input.appointmentId, insuranceVerifiedDate })
+				.onDuplicateKeyUpdate({ set: { insuranceVerifiedDate } });
+			return { insuranceVerifiedDate };
+		}),
 });

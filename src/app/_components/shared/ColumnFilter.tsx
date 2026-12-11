@@ -13,6 +13,8 @@ import { Input } from "@ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/tooltip";
 import { Check, Filter } from "lucide-react";
 import { useMemo, useState } from "react";
+import { type DateRange, NO_RANGE, rangeActive } from "~/lib/date-range";
+import { DateRangeFields } from "./DateRangeFields";
 
 export interface FilterOption {
 	value: string;
@@ -58,6 +60,11 @@ interface ColumnFilterProps {
 	counts?: Record<string, number>;
 	/** Show options in the order given instead of alphabetically (for ranges). */
 	keepOrder?: boolean;
+	/** Adds a from/to date range (YYYY-MM-DD, either end may be empty) below the options. */
+	dateRange?: {
+		value: DateRange;
+		onChange: (range: DateRange) => void;
+	};
 }
 
 export function ColumnFilter({
@@ -68,6 +75,7 @@ export function ColumnFilter({
 	onFilterChange,
 	counts,
 	keepOrder = false,
+	dateRange,
 }: ColumnFilterProps) {
 	const [search, setSearch] = useState("");
 
@@ -87,9 +95,11 @@ export function ColumnFilter({
 	const swatchOptions = filteredOptions.filter((option) => option.swatch);
 	const listOptions = filteredOptions.filter((option) => !option.swatch);
 
-	const isModified =
+	const selectionModified =
 		selectedValues.length !== defaultValues.length ||
 		!defaultValues.every((v) => selectedValues.includes(v));
+	const rangeModified = !!dateRange && rangeActive(dateRange.value);
+	const isModified = selectionModified || rangeModified;
 
 	const toggleValue = (value: string) => {
 		const newValues = selectedValues.includes(value)
@@ -112,12 +122,15 @@ export function ColumnFilter({
 					</Button>
 					{isModified && (
 						<span className="absolute top-0 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none text-primary-foreground">
-							{selectedValues.length}
+							{selectionModified ? selectedValues.length : ""}
 						</span>
 					)}
 				</div>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="start" className="w-56">
+			<DropdownMenuContent
+				align="start"
+				className={dateRange ? "w-80" : "w-56"}
+			>
 				<div className="p-2">
 					<Input
 						className="mb-2 h-8"
@@ -190,12 +203,26 @@ export function ColumnFilter({
 						);
 					})}
 				</div>
+				{dateRange && (
+					<>
+						<DropdownMenuSeparator />
+						<div className="p-2">
+							<DateRangeFields
+								onChange={dateRange.onChange}
+								range={dateRange.value}
+							/>
+						</div>
+					</>
+				)}
 				{isModified && (
 					<>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem
 							className="justify-center text-destructive"
-							onClick={() => onFilterChange(defaultValues)}
+							onClick={() => {
+								onFilterChange(defaultValues);
+								dateRange?.onChange(NO_RANGE);
+							}}
 						>
 							Clear Filter
 						</DropdownMenuItem>

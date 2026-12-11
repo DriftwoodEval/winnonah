@@ -108,6 +108,16 @@ export function listAppointments() {
 			clientName: client.fullName,
 			clientHash: client.hash,
 			clientActive: client.status,
+			sessionStartedAt: client.sessionStartedAt,
+			dob: client.dob,
+			taHash: client.taHash,
+			insuranceVerifiedDate: n % 4 === 0 ? "2026-11-18" : null,
+			insurances: [
+				{ company: "Sample Health Plan", memberId: `W${100000 + n}` },
+				...(n % 3 === 0
+					? [{ company: "Sample Medicaid", memberId: `M${200000 + n}` }]
+					: []),
+			],
 			evaluatorNpi: evaluator.npi,
 			evaluatorName: evaluator.providerName,
 			arrivedAt,

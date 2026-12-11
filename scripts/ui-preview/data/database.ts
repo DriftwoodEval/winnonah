@@ -34,6 +34,7 @@ export const questionnairesListAll = people.slice(0, 80).flatMap((c, i) =>
 			clientName: c.fullName,
 			clientActive: c.status,
 			clientDriveId: c.driveId,
+			sessionStartedAt: c.sessionStartedAt,
 			questionnaireType: TYPES[n % TYPES.length] as string,
 			status,
 			sent: n % 11 === 0 ? null : dateOnly(n % 60),

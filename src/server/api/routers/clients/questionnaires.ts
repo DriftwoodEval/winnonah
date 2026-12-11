@@ -626,6 +626,7 @@ export const questionnaireRouter = createTRPCRouter({
 					clientName: clients.fullName,
 					clientActive: clients.status,
 					clientDriveId: clients.driveId,
+					sessionStartedAt: clients.sessionStartedAt,
 					questionnaireType: questionnaires.questionnaireType,
 					status: questionnaires.status,
 					sent: questionnaires.sent,

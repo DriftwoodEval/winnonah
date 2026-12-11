@@ -28,6 +28,7 @@ import {
 	ChevronDown,
 	ChevronRight,
 	ClipboardList,
+	MapIcon,
 	RefreshCw,
 	X,
 } from "lucide-react";
@@ -51,20 +52,35 @@ import {
 import type { AppRouter } from "~/server/api/root";
 import { api } from "~/trpc/react";
 import {
+	beforeSession,
 	CLIENT_STATUS_OPTIONS,
 	ClientLink,
+	type ColumnSpec,
+	ColumnsMenu,
+	CurrentSessionToggle,
 	clientStatusFilterChanged,
 	clientStatusValue,
 	countBy,
+	type DateRange,
+	DateRangeFilter,
 	FIXED_TABLE,
 	FixedCols,
+	inDateRange,
+	NO_RANGE,
+	OverflowTitles,
+	PinLineButton,
+	pinnedRowClass,
+	rangeActive,
 	SortableHead,
 	type SortDir,
 	SpacerRow,
+	useColumnLayout,
+	useSavedPlace,
 	useSavedView,
 	useVirtualRows,
 	VIRTUAL_TABLE_HEADER,
 	VIRTUAL_TABLE_HEIGHT,
+	visibleWidths,
 } from "./shared";
 
 type QuestionnaireRow =
@@ -141,6 +157,31 @@ type GroupSortKey = "client" | "progress" | "oldestSent" | "maxReminded";
 
 type ViewMode = "rows" | "clients";
 
+const COLUMNS = [
+	{ id: "client", label: "Client", width: 15, required: true },
+	{ id: "type", label: "Questionnaire", width: 13 },
+	{ id: "status", label: "Status", width: 15 },
+	{ id: "sent", label: "Sent", width: 9 },
+	{ id: "reminded", label: "Reminders", width: 11 },
+	{ id: "lastReminded", label: "Last Reminded", width: 13 },
+	{ id: "pdf", label: "PDF", width: 12 },
+	{ id: "appointment", label: "Appointment", width: 12 },
+] as const satisfies readonly ColumnSpec<string>[];
+
+type ColumnId = (typeof COLUMNS)[number]["id"];
+
+// The filters a list column owns. A hidden column's filters are ignored, like
+// the directory, so nothing is filtered by a column the viewer can't see.
+const COLUMN_FILTERS: Partial<Record<ColumnId, (keyof Filters)[]>> = {
+	type: ["types"],
+	status: ["statuses"],
+	sent: ["sentRange"],
+	reminded: ["reminded"],
+	lastReminded: ["lastRemindedRange"],
+	pdf: ["pdfs"],
+	appointment: ["appointments", "appointmentRange"],
+};
+
 interface Filters {
 	search: string;
 	statuses: string[];
@@ -149,6 +190,11 @@ interface Filters {
 	reminded: string[];
 	pdfs: string[];
 	appointments: string[];
+	sentRange: DateRange;
+	lastRemindedRange: DateRange;
+	appointmentRange: DateRange;
+	// Hides questionnaires sent before the client's current session started.
+	currentSession: boolean;
 }
 
 const EMPTY_FILTERS: Filters = {
@@ -159,6 +205,10 @@ const EMPTY_FILTERS: Filters = {
 	reminded: [],
 	pdfs: [],
 	appointments: [],
+	sentRange: NO_RANGE,
+	lastRemindedRange: NO_RANGE,
+	appointmentRange: NO_RANGE,
+	currentSession: false,
 };
 
 // Only active clients, and only those whose appointment is past or no later
@@ -167,6 +217,7 @@ const DEFAULT_FILTERS: Filters = {
 	...EMPTY_FILTERS,
 	clientStatuses: ["active"],
 	appointments: ["past", "soon"],
+	currentSession: true,
 };
 
 function appointmentFilterChanged(selected: string[]): boolean {
@@ -363,7 +414,18 @@ function matchesFilters(
 		return false;
 	}
 
-	return true;
+	if (filters.currentSession && beforeSession(row.sessionStartedAt, row.sent)) {
+		return false;
+	}
+
+	return (
+		inDateRange(row.sent, filters.sentRange) &&
+		inDateRange(row.lastReminded, filters.lastRemindedRange) &&
+		inDateRange(
+			row.appointment && formatInBusinessTime(row.appointment, "yyyy-MM-dd"),
+			filters.appointmentRange,
+		)
+	);
 }
 
 function compareRows(
@@ -505,10 +567,22 @@ export function QuestionnaireDataView() {
 	const [groupSort, setGroupSort] = useState<GroupSortKey>("progress");
 	const [groupSortDir, setGroupSortDir] = useState<SortDir>("desc");
 	const [expanded, setExpanded] = useState<Set<number>>(new Set());
+	const columns = useColumnLayout(COLUMNS);
+	// The list pins a questionnaire, the by-client view pins a client.
+	const rowPlace = useSavedPlace("database-questionnaires");
+	const clientPlace = useSavedPlace("database-questionnaires-clients");
 
 	useSavedView(
 		"questionnaires",
-		{ filters, viewMode, rowSort, rowSortDir, groupSort, groupSortDir },
+		{
+			filters,
+			viewMode,
+			rowSort,
+			rowSortDir,
+			groupSort,
+			groupSortDir,
+			columns: columns.layout,
+		},
 		(saved) => {
 			if (saved.filters) setFilters({ ...DEFAULT_FILTERS, ...saved.filters });
 			if (saved.viewMode) setViewMode(saved.viewMode);
@@ -516,6 +590,7 @@ export function QuestionnaireDataView() {
 			if (saved.rowSortDir) setRowSortDir(saved.rowSortDir);
 			if (saved.groupSort) setGroupSort(saved.groupSort);
 			if (saved.groupSortDir) setGroupSortDir(saved.groupSortDir);
+			if (saved.columns) columns.restore(saved.columns);
 		},
 	);
 
@@ -524,6 +599,22 @@ export function QuestionnaireDataView() {
 	// The list and counts follow the deferred filters, so typing in the search
 	// box stays responsive while the table catches up.
 	const deferredFilters = useDeferredValue(filters);
+
+	// In the list, filters on hidden columns are cleared before matching. The
+	// by-client view shows every filter, so none are cleared there.
+	const shownIds = columns.visible.map((c) => c.id).join(",");
+	const effectiveFilters = useMemo(() => {
+		if (viewMode !== "rows") return deferredFilters;
+		const shown = new Set(shownIds.split(","));
+		const effective = { ...deferredFilters };
+		for (const [column, keys] of Object.entries(COLUMN_FILTERS)) {
+			if (shown.has(column)) continue;
+			for (const key of keys ?? []) {
+				Object.assign(effective, { [key]: EMPTY_FILTERS[key] });
+			}
+		}
+		return effective;
+	}, [deferredFilters, shownIds, viewMode]);
 
 	const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => {
 		setFilters((prev) => ({ ...prev, [key]: value }));
@@ -563,11 +654,15 @@ export function QuestionnaireDataView() {
 		clientStatusFilterChanged(filters.clientStatuses) ||
 		filters.reminded.length > 0 ||
 		filters.pdfs.length > 0 ||
-		appointmentFilterChanged(filters.appointments);
+		appointmentFilterChanged(filters.appointments) ||
+		!filters.currentSession ||
+		rangeActive(filters.sentRange) ||
+		rangeActive(filters.lastRemindedRange) ||
+		rangeActive(filters.appointmentRange);
 
 	const filteredRows = useMemo(
-		() => rows.filter((row) => matchesFilters(row, deferredFilters)),
-		[rows, deferredFilters],
+		() => rows.filter((row) => matchesFilters(row, effectiveFilters)),
+		[rows, effectiveFilters],
 	);
 
 	const visibleRows = useMemo(() => {
@@ -583,65 +678,77 @@ export function QuestionnaireDataView() {
 	}, [filteredRows, groupSort, groupSortDir]);
 
 	// Only the rows in view are mounted; the rest are spacer rows.
-	const { scrollRef, items, measureElement, paddingTop, paddingBottom } =
-		useVirtualRows(
-			viewMode === "rows" ? visibleRows.length : visibleGroups.length,
-			49,
-		);
+	const {
+		scrollRef,
+		items,
+		measureElement,
+		paddingTop,
+		paddingBottom,
+		scrollToIndex,
+	} = useVirtualRows(
+		viewMode === "rows" ? visibleRows.length : visibleGroups.length,
+		49,
+	);
+
+	const place = viewMode === "rows" ? rowPlace : clientPlace;
+	const savedIndex =
+		viewMode === "rows"
+			? visibleRows.findIndex((row) => String(row.id) === place.savedKey)
+			: visibleGroups.findIndex((group) => group.clientHash === place.savedKey);
 
 	// Facet counts ignore the facet's own selection so the other options in
 	// its dropdown still show how many rows they would add.
 	const statusCounts = useMemo(
 		() =>
 			countBy(
-				rows.filter((row) => matchesFilters(row, deferredFilters, "statuses")),
+				rows.filter((row) => matchesFilters(row, effectiveFilters, "statuses")),
 				rowStatus,
 			),
-		[rows, deferredFilters],
+		[rows, effectiveFilters],
 	);
 	const typeCounts = useMemo(
 		() =>
 			countBy(
-				rows.filter((row) => matchesFilters(row, deferredFilters, "types")),
+				rows.filter((row) => matchesFilters(row, effectiveFilters, "types")),
 				(row) => row.questionnaireType,
 			),
-		[rows, deferredFilters],
+		[rows, effectiveFilters],
 	);
 	const clientStatusCounts = useMemo(
 		() =>
 			countBy(
 				rows.filter((row) =>
-					matchesFilters(row, deferredFilters, "clientStatuses"),
+					matchesFilters(row, effectiveFilters, "clientStatuses"),
 				),
 				clientStatusValue,
 			),
-		[rows, deferredFilters],
+		[rows, effectiveFilters],
 	);
 	const remindedCounts = useMemo(
 		() =>
 			countBy(
-				rows.filter((row) => matchesFilters(row, deferredFilters, "reminded")),
+				rows.filter((row) => matchesFilters(row, effectiveFilters, "reminded")),
 				remindedBucket,
 			),
-		[rows, deferredFilters],
+		[rows, effectiveFilters],
 	);
 	const pdfCounts = useMemo(
 		() =>
 			countBy(
-				rows.filter((row) => matchesFilters(row, deferredFilters, "pdfs")),
+				rows.filter((row) => matchesFilters(row, effectiveFilters, "pdfs")),
 				pdfState,
 			),
-		[rows, deferredFilters],
+		[rows, effectiveFilters],
 	);
 	const appointmentCounts = useMemo(
 		() =>
 			countBy(
 				rows.filter((row) =>
-					matchesFilters(row, deferredFilters, "appointments"),
+					matchesFilters(row, effectiveFilters, "appointments"),
 				),
 				appointmentState,
 			),
-		[rows, deferredFilters],
+		[rows, effectiveFilters],
 	);
 
 	const statusOptions = useMemo(
@@ -717,6 +824,10 @@ export function QuestionnaireDataView() {
 		<ColumnFilter
 			columnName="Appointment"
 			counts={appointmentCounts}
+			dateRange={{
+				value: filters.appointmentRange,
+				onChange: (range) => setFilter("appointmentRange", range),
+			}}
 			onFilterChange={(values) => setFilter("appointments", values)}
 			options={APPOINTMENT_OPTIONS}
 			selectedValues={filters.appointments}
@@ -741,9 +852,170 @@ export function QuestionnaireDataView() {
 		);
 	}
 
+	const rowSortProps = {
+		onSort: handleRowSort,
+		sort: rowSort,
+		sortDir: rowSortDir,
+	};
+	const rangeFilter = (
+		key: "sentRange" | "lastRemindedRange" | "appointmentRange",
+		columnName: string,
+	) => (
+		<DateRangeFilter
+			columnName={columnName}
+			onChange={(range) => setFilter(key, range)}
+			range={filters[key]}
+		/>
+	);
+
+	const heads: Record<ColumnId, React.ReactNode> = {
+		client: (
+			<SortableHead
+				{...rowSortProps}
+				filter={clientFilter}
+				key="client"
+				label="Client"
+				sortKey="client"
+			/>
+		),
+		type: (
+			<SortableHead
+				{...rowSortProps}
+				filter={typeFilter}
+				key="type"
+				label="Questionnaire"
+				sortKey="type"
+			/>
+		),
+		status: (
+			<SortableHead
+				{...rowSortProps}
+				filter={statusFilter}
+				key="status"
+				label="Status"
+				sortKey="status"
+			/>
+		),
+		sent: (
+			<SortableHead
+				{...rowSortProps}
+				filter={rangeFilter("sentRange", "Sent")}
+				key="sent"
+				label="Sent"
+				sortKey="sent"
+			/>
+		),
+		reminded: (
+			<SortableHead
+				{...rowSortProps}
+				filter={remindedFilter}
+				key="reminded"
+				label="Reminders"
+				sortKey="reminded"
+			/>
+		),
+		lastReminded: (
+			<SortableHead
+				{...rowSortProps}
+				filter={rangeFilter("lastRemindedRange", "Last Reminded")}
+				key="lastReminded"
+				label="Last Reminded"
+				sortKey="lastReminded"
+			/>
+		),
+		pdf: (
+			<SortableHead
+				{...rowSortProps}
+				filter={pdfFilter}
+				key="pdf"
+				label="PDF"
+				sortKey="pdf"
+			/>
+		),
+		appointment: (
+			<SortableHead
+				{...rowSortProps}
+				filter={appointmentFilter}
+				key="appointment"
+				label="Appointment"
+				sortKey="appointment"
+			/>
+		),
+	};
+
+	const cells: Record<ColumnId, (row: QuestionnaireRow) => React.ReactNode> = {
+		client: (row) => (
+			<TableCell key="client">
+				<div className="flex items-center gap-1">
+					<PinLineButton
+						name={row.clientName}
+						onClear={rowPlace.clear}
+						onSet={() => rowPlace.set(String(row.id))}
+						saved={String(row.id) === rowPlace.savedKey}
+					/>
+					<div className="min-w-0">
+						<ClientLink
+							active={row.clientActive}
+							hash={row.clientHash}
+							name={row.clientName}
+						/>
+					</div>
+				</div>
+			</TableCell>
+		),
+		type: (row) => <TableCell key="type">{row.questionnaireType}</TableCell>,
+		status: (row) => (
+			<TableCell className={getStatusColorClass(row.status)} key="status">
+				{statusLabel(rowStatus(row))}
+				<ResponseText row={row} />
+			</TableCell>
+		),
+		sent: (row) => (
+			<TableCell className="text-muted-foreground" key="sent">
+				{formatShortDate(row.sent, "—")}
+			</TableCell>
+		),
+		reminded: (row) => (
+			<TableCell className={getReminderColorClass(row.reminded)} key="reminded">
+				{row.reminded ?? 0}
+			</TableCell>
+		),
+		lastReminded: (row) => (
+			<TableCell className="text-muted-foreground" key="lastReminded">
+				{formatShortDate(row.lastReminded, "—")}
+			</TableCell>
+		),
+		pdf: (row) => (
+			<TableCell key="pdf">
+				<PdfCell
+					checking={
+						pendingChecks.has(`q${row.id}`) ||
+						pendingChecks.has(`c${row.clientId}`)
+					}
+					onCheck={() => runCheck({ questionnaireId: row.id })}
+					row={row}
+				/>
+			</TableCell>
+		),
+		appointment: (row) => (
+			<TableCell className="text-muted-foreground" key="appointment">
+				{row.appointment ? (
+					<>
+						{formatShortInstantDate(row.appointment)}
+						{row.appointmentIsPast && " (past)"}
+					</>
+				) : (
+					"—"
+				)}
+			</TableCell>
+		),
+	};
+
+	const colCount = columns.visible.length;
+
 	const emptyState = (
 		<TableRow>
-			<TableCell colSpan={6}>
+			<TableCell colSpan={viewMode === "rows" ? colCount : 6}>
 				<EmptyState
 					description={hasActiveFilters ? "Try removing a filter." : undefined}
 					icon={ClipboardList}
@@ -773,6 +1045,13 @@ export function QuestionnaireDataView() {
 					<ToggleGroupItem value="rows">List</ToggleGroupItem>
 					<ToggleGroupItem value="clients">By client</ToggleGroupItem>
 				</ToggleGroup>
+				{viewMode === "rows" && (
+					<ColumnsMenu columns={columns} specs={COLUMNS} />
+				)}
+				<CurrentSessionToggle
+					checked={filters.currentSession}
+					onChange={(checked) => setFilter("currentSession", checked)}
+				/>
 				{hasActiveFilters && (
 					<Button
 						onClick={() => setFilters(DEFAULT_FILTERS)}
@@ -783,150 +1062,55 @@ export function QuestionnaireDataView() {
 						Clear filters
 					</Button>
 				)}
+				{savedIndex !== -1 && (
+					<Button
+						onClick={() => scrollToIndex(savedIndex)}
+						size="sm"
+						variant="ghost"
+					>
+						<MapIcon className="h-3.5 w-3.5" />
+						Go to saved
+					</Button>
+				)}
 				<p className="ml-auto text-sm text-muted-foreground">
 					{filteredRows.length} questionnaires across {clientCount} clients
 				</p>
 			</div>
 
-			<div className="rounded-lg border">
+			<OverflowTitles className="rounded-lg border">
 				{viewMode === "rows" ? (
 					<Table
 						className={FIXED_TABLE}
 						classNameWrapper={VIRTUAL_TABLE_HEIGHT}
 						ref={scrollRef}
 					>
-						<FixedCols widths={[18, 14, 14, 8, 8, 10, 16, 12]} />
+						<FixedCols widths={visibleWidths(columns.visible)} />
 						<TableHeader className={VIRTUAL_TABLE_HEADER}>
-							<TableRow>
-								<SortableHead
-									filter={clientFilter}
-									label="Client"
-									onSort={handleRowSort}
-									sort={rowSort}
-									sortDir={rowSortDir}
-									sortKey="client"
-								/>
-								<SortableHead
-									filter={typeFilter}
-									label="Questionnaire"
-									onSort={handleRowSort}
-									sort={rowSort}
-									sortDir={rowSortDir}
-									sortKey="type"
-								/>
-								<SortableHead
-									filter={statusFilter}
-									label="Status"
-									onSort={handleRowSort}
-									sort={rowSort}
-									sortDir={rowSortDir}
-									sortKey="status"
-								/>
-								<SortableHead
-									label="Sent"
-									onSort={handleRowSort}
-									sort={rowSort}
-									sortDir={rowSortDir}
-									sortKey="sent"
-								/>
-								<SortableHead
-									filter={remindedFilter}
-									label="Reminders"
-									onSort={handleRowSort}
-									sort={rowSort}
-									sortDir={rowSortDir}
-									sortKey="reminded"
-								/>
-								<SortableHead
-									label="Last Reminded"
-									onSort={handleRowSort}
-									sort={rowSort}
-									sortDir={rowSortDir}
-									sortKey="lastReminded"
-								/>
-								<SortableHead
-									filter={pdfFilter}
-									label="PDF"
-									onSort={handleRowSort}
-									sort={rowSort}
-									sortDir={rowSortDir}
-									sortKey="pdf"
-								/>
-								<SortableHead
-									filter={appointmentFilter}
-									label="Appointment"
-									onSort={handleRowSort}
-									sort={rowSort}
-									sortDir={rowSortDir}
-									sortKey="appointment"
-								/>
-							</TableRow>
+							<TableRow>{columns.visible.map((c) => heads[c.id])}</TableRow>
 						</TableHeader>
 						<TableBody>
 							{visibleRows.length === 0 ? (
 								emptyState
 							) : (
 								<>
-									<SpacerRow colSpan={8} height={paddingTop} />
+									<SpacerRow colSpan={colCount} height={paddingTop} />
 									{items.map((item) => {
 										const row = visibleRows[item.index];
 										if (!row) return null;
 										return (
 											<TableRow
+												className={pinnedRowClass(
+													String(row.id) === rowPlace.savedKey,
+												)}
 												data-index={item.index}
 												key={row.id}
 												ref={measureElement}
 											>
-												<TableCell>
-													<ClientLink
-														active={row.clientActive}
-														hash={row.clientHash}
-														name={row.clientName}
-													/>
-												</TableCell>
-												<TableCell>{row.questionnaireType}</TableCell>
-												<TableCell className={getStatusColorClass(row.status)}>
-													{statusLabel(rowStatus(row))}
-													<ResponseText row={row} />
-												</TableCell>
-												<TableCell className="text-muted-foreground">
-													{formatShortDate(row.sent, "—")}
-												</TableCell>
-												<TableCell
-													className={getReminderColorClass(row.reminded)}
-												>
-													{row.reminded ?? 0}
-												</TableCell>
-												<TableCell className="text-muted-foreground">
-													{formatShortDate(row.lastReminded, "—")}
-												</TableCell>
-												<TableCell>
-													<PdfCell
-														checking={
-															pendingChecks.has(`q${row.id}`) ||
-															pendingChecks.has(`c${row.clientId}`)
-														}
-														onCheck={() =>
-															runCheck({ questionnaireId: row.id })
-														}
-														row={row}
-													/>
-												</TableCell>
-												<TableCell className="text-muted-foreground">
-													{row.appointment ? (
-														<>
-															{" "}
-															{formatShortInstantDate(row.appointment)}{" "}
-															{row.appointmentIsPast && " (past)"}{" "}
-														</>
-													) : (
-														"—"
-													)}
-												</TableCell>
+												{columns.visible.map((c) => cells[c.id](row))}
 											</TableRow>
 										);
 									})}
-									<SpacerRow colSpan={8} height={paddingBottom} />
+									<SpacerRow colSpan={colCount} height={paddingBottom} />
 								</>
 							)}
 						</TableBody>
@@ -991,6 +1175,7 @@ export function QuestionnaireDataView() {
 									if (!group) return null;
 									const isOpen = expanded.has(group.clientId);
 									const Chevron = isOpen ? ChevronDown : ChevronRight;
+									const groupSaved = group.clientHash === clientPlace.savedKey;
 									return (
 										<tbody
 											data-index={item.index}
@@ -998,11 +1183,26 @@ export function QuestionnaireDataView() {
 											ref={measureElement}
 										>
 											<TableRow
-												className="cursor-pointer"
+												className={cn(
+													"cursor-pointer",
+													// An open group draws the line under its last row instead.
+													pinnedRowClass(groupSaved && !isOpen),
+												)}
 												onClick={() => toggleExpanded(group.clientId)}
 											>
 												<TableCell>
 													<div className="flex items-center gap-1">
+														{/* Pinning a client does not toggle the row. */}
+														{/* biome-ignore lint/a11y/noStaticElementInteractions: only stops the click reaching the row */}
+														{/* biome-ignore lint/a11y/useKeyWithClickEvents: only stops the click reaching the row */}
+														<span onClick={(e) => e.stopPropagation()}>
+															<PinLineButton
+																name={group.clientName}
+																onClear={clientPlace.clear}
+																onSet={() => clientPlace.set(group.clientHash)}
+																saved={groupSaved}
+															/>
+														</span>
 														<Button
 															aria-expanded={isOpen}
 															aria-label={`${isOpen ? "Collapse" : "Expand"} ${group.clientName}`}
@@ -1060,7 +1260,12 @@ export function QuestionnaireDataView() {
 												</TableCell>
 											</TableRow>
 											{isOpen && (
-												<TableRow className="bg-muted/40 hover:bg-muted/40">
+												<TableRow
+													className={cn(
+														"bg-muted/40 hover:bg-muted/40",
+														groupSaved && "border-b-4 border-b-secondary",
+													)}
+												>
 													<TableCell className="pl-9" colSpan={6}>
 														<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_5rem_6rem_minmax(10rem,auto)] gap-x-4 gap-y-1 text-sm">
 															<span className="text-xs text-muted-foreground">
@@ -1131,7 +1336,7 @@ export function QuestionnaireDataView() {
 						)}
 					</Table>
 				)}
-			</div>
+			</OverflowTitles>
 		</>
 	);
 }

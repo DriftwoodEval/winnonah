@@ -3,12 +3,40 @@
 import { ClientHoverCard } from "@components/client/ClientHoverCard";
 import { Redact } from "@components/redaction/Redact";
 import type { FilterOption } from "@components/shared/ColumnFilter";
+import { DateRangeFields } from "@components/shared/DateRangeFields";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { Button } from "@ui/button";
+import { Checkbox } from "@ui/checkbox";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuTrigger,
+} from "@ui/dropdown-menu";
+import { Label } from "@ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui/popover";
+import { Switch } from "@ui/switch";
 import { TableHead } from "@ui/table";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import {
+	ArrowDown,
+	ArrowUp,
+	ArrowUpDown,
+	Columns3,
+	Filter,
+	Pin,
+	PinOff,
+} from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { cn } from "~/lib/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type DateRange, NO_RANGE, rangeActive } from "~/lib/date-range";
+import { cn, dateOnlyToLocalDate } from "~/lib/utils";
+
+export {
+	type DateRange,
+	inDateRange,
+	NO_RANGE,
+	rangeActive,
+} from "~/lib/date-range";
+
 import { api } from "~/trpc/react";
 
 export type SortDir = "asc" | "desc";
@@ -78,11 +106,12 @@ export function SortableHead<K extends string>({
 					<SortIcon
 						className={cn(
 							"h-3.5 w-3.5",
-							active ? "text-primary" : "text-muted-foreground/60",
+							active ? "text-primary" : "text-muted-foreground",
 						)}
 					/>
 				</button>
-				{filter}
+				{/* Pulled in so the filter icon reads as part of this header. */}
+				{filter && <div className="-ml-1.5 flex items-center">{filter}</div>}
 			</div>
 		</TableHead>
 	);
@@ -139,6 +168,8 @@ export function useVirtualRows(count: number, estimateSize: number) {
 		scrollRef,
 		items,
 		measureElement: virtualizer.measureElement,
+		scrollToIndex: (index: number) =>
+			virtualizer.scrollToIndex(index, { align: "center" }),
 		paddingTop: first?.start ?? 0,
 		paddingBottom: last ? virtualizer.getTotalSize() - last.end : 0,
 	};
@@ -241,5 +272,327 @@ export function FixedCols({ widths }: { widths: number[] }) {
 				<col key={i} style={{ width: `${w}%` }} />
 			))}
 		</colgroup>
+	);
+}
+
+/** Header filter that limits a date column to a from/to range. */
+export function DateRangeFilter({
+	columnName,
+	range,
+	onChange,
+}: {
+	columnName: string;
+	range: DateRange;
+	onChange: (range: DateRange) => void;
+}) {
+	const active = rangeActive(range);
+	return (
+		<Popover modal={false}>
+			<PopoverTrigger asChild>
+				<div className="relative inline-block pt-1 pr-1">
+					<Button
+						aria-label={`Filter by ${columnName} range`}
+						className={active ? "text-primary" : "text-muted-foreground"}
+						size="icon-sm"
+						variant="ghost"
+					>
+						<Filter className="h-3.5 w-3.5" />
+					</Button>
+					{active && (
+						<span className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full bg-primary" />
+					)}
+				</div>
+			</PopoverTrigger>
+			<PopoverContent align="start" className="w-80">
+				<div className="flex flex-col gap-2">
+					<DateRangeFields onChange={onChange} range={range} />
+					{active && (
+						<Button
+							className="text-destructive"
+							onClick={() => onChange(NO_RANGE)}
+							size="sm"
+							variant="ghost"
+						>
+							Clear range
+						</Button>
+					)}
+				</div>
+			</PopoverContent>
+		</Popover>
+	);
+}
+
+/**
+ * True when a row's date is before the client's current session started, the
+ * same test the client page uses to grey out old rows. Rows with no date, and
+ * clients with no session start, are never old.
+ */
+export function beforeSession(
+	sessionStartedAt: Date | null,
+	when: Date | string | null,
+): boolean {
+	if (!sessionStartedAt || !when) return false;
+	const date = typeof when === "string" ? dateOnlyToLocalDate(when) : when;
+	return date ? date < sessionStartedAt : false;
+}
+
+export function CurrentSessionToggle({
+	checked,
+	onChange,
+}: {
+	checked: boolean;
+	onChange: (checked: boolean) => void;
+}) {
+	return (
+		<Label className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+			<Switch checked={checked} onCheckedChange={onChange} size="sm" />
+			Current session only
+		</Label>
+	);
+}
+
+export interface ColumnSpec<Id extends string> {
+	id: Id;
+	label: string;
+	/** Relative width, scaled so the visible columns fill the table. */
+	width: number;
+	/** Always shown: no checkbox, but it can still be moved. */
+	required?: boolean;
+	hiddenByDefault?: boolean;
+}
+
+export interface ColumnLayout<Id extends string> {
+	order: Id[];
+	hidden: Id[];
+}
+
+/**
+ * Which of a table's columns are shown and in what order, for the Columns menu.
+ * `layout` goes in the saved view and `restore` applies one back, so ids that
+ * were added or removed since it was saved are handled.
+ */
+export function useColumnLayout<Id extends string>(
+	specs: readonly ColumnSpec<Id>[],
+) {
+	const [layout, setLayout] = useState<ColumnLayout<Id>>(() => ({
+		order: specs.map((s) => s.id),
+		hidden: specs.filter((s) => s.hiddenByDefault).map((s) => s.id),
+	}));
+
+	const restore = useCallback(
+		(saved: Partial<ColumnLayout<Id>>) => {
+			const known = specs.map((s) => s.id);
+			const savedOrder = (saved.order ?? []).filter((id) => known.includes(id));
+			// A column the saved view has never seen (added since) keeps its own default.
+			const added = specs.filter((s) => !savedOrder.includes(s.id));
+			setLayout({
+				order: [...savedOrder, ...added.map((s) => s.id)],
+				hidden: [
+					...(saved.hidden ?? []).filter((id) => known.includes(id)),
+					...added.filter((s) => s.hiddenByDefault).map((s) => s.id),
+				],
+			});
+		},
+		[specs],
+	);
+
+	const toggle = (id: Id) =>
+		setLayout((prev) => ({
+			...prev,
+			hidden: prev.hidden.includes(id)
+				? prev.hidden.filter((h) => h !== id)
+				: [...prev.hidden, id],
+		}));
+
+	const move = (id: Id, direction: -1 | 1) =>
+		setLayout((prev) => {
+			const index = prev.order.indexOf(id);
+			const target = prev.order[index + direction];
+			if (index === -1 || target === undefined) return prev;
+			const order = [...prev.order];
+			order[index + direction] = id;
+			order[index] = target;
+			return { ...prev, order };
+		});
+
+	const specById = new Map(specs.map((s) => [s.id, s]));
+	const visible = layout.order.flatMap((id) => {
+		const spec = specById.get(id);
+		return spec && (spec.required || !layout.hidden.includes(id)) ? [spec] : [];
+	});
+
+	return { layout, restore, toggle, move, visible };
+}
+
+/** Column widths as percentages of the visible columns, summing to 100. */
+export function visibleWidths<Id extends string>(
+	visible: readonly ColumnSpec<Id>[],
+): number[] {
+	const total = visible.reduce((sum, c) => sum + c.width, 0);
+	return visible.map((c) => (c.width / total) * 100);
+}
+
+/** Dropdown to show, hide, and reorder a table's columns. */
+export function ColumnsMenu<Id extends string>({
+	specs,
+	columns,
+}: {
+	specs: readonly ColumnSpec<Id>[];
+	columns: ReturnType<typeof useColumnLayout<Id>>;
+}) {
+	const { layout, toggle, move } = columns;
+	const specById = new Map(specs.map((s) => [s.id, s]));
+	return (
+		<DropdownMenu modal={false}>
+			<DropdownMenuTrigger asChild>
+				<Button size="sm" variant="outline">
+					<Columns3 className="h-4 w-4" />
+					Columns
+				</Button>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="start" className="min-w-56">
+				{layout.order.map((id, index) => {
+					const spec = specById.get(id);
+					if (!spec) return null;
+					return (
+						<div
+							className="flex items-center gap-1.5 rounded-md py-1 pr-1 pl-1.5 text-sm"
+							key={id}
+						>
+							<Checkbox
+								checked={spec.required || !layout.hidden.includes(id)}
+								disabled={spec.required}
+								id={`database-column-${id}`}
+								onCheckedChange={() => toggle(id)}
+							/>
+							<label
+								className="flex-1 cursor-pointer select-none"
+								htmlFor={`database-column-${id}`}
+							>
+								{spec.label}
+							</label>
+							<Button
+								disabled={index === 0}
+								onClick={() => move(id, -1)}
+								size="icon-xs"
+								type="button"
+								variant="ghost"
+							>
+								<ArrowUp className="h-3.5 w-3.5" />
+								<span className="sr-only">Move {spec.label} up</span>
+							</Button>
+							<Button
+								disabled={index === layout.order.length - 1}
+								onClick={() => move(id, 1)}
+								size="icon-xs"
+								type="button"
+								variant="ghost"
+							>
+								<ArrowDown className="h-3.5 w-3.5" />
+								<span className="sr-only">Move {spec.label} down</span>
+							</Button>
+						</div>
+					);
+				})}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+/**
+ * The row a user marked with a line under it, saved per user under `key` in
+ * the same saved places the issues list uses. `rowKey` identifies a row (a
+ * client hash or a record id), stored in the place's `hash` field.
+ */
+export function useSavedPlace(key: string) {
+	const utils = api.useUtils();
+	const { data } = api.users.getSavedPlaces.useQuery();
+	const onSuccess = () => utils.users.getSavedPlaces.invalidate();
+	const update = api.users.updateSavedPlaces.useMutation({ onSuccess });
+	const remove = api.users.deleteSavedPlace.useMutation({ onSuccess });
+	return {
+		savedKey: data?.[key]?.hash,
+		set: (rowKey: string) => update.mutate({ key, hash: rowKey }),
+		clear: () => remove.mutate({ key }),
+	};
+}
+
+/** Classes for a table row: shows its pin button on hover, and the line when saved. */
+export function pinnedRowClass(saved: boolean): string {
+	return cn("group/row", saved && "border-b-4 border-b-secondary");
+}
+
+/** Pin or unpin the line under a row. Hidden until the row is hovered or focused. */
+export function PinLineButton({
+	name,
+	saved,
+	onSet,
+	onClear,
+}: {
+	name: string;
+	saved: boolean;
+	onSet: () => void;
+	onClear: () => void;
+}) {
+	return (
+		<Button
+			aria-label={
+				saved ? `Remove the line under ${name}` : `Put a line under ${name}`
+			}
+			className={cn(
+				"shrink-0 text-muted-foreground transition-opacity focus-visible:opacity-100",
+				saved
+					? "opacity-100"
+					: "opacity-0 group-hover/row:opacity-100 [@media(hover:none)]:opacity-40",
+			)}
+			onClick={saved ? onClear : onSet}
+			size="icon-xs"
+			type="button"
+			variant="ghost"
+		>
+			{saved ? (
+				<PinOff className="h-3.5 w-3.5" />
+			) : (
+				<Pin className="h-3.5 w-3.5" />
+			)}
+		</Button>
+	);
+}
+
+/**
+ * Wrap a table so hovering text that is cut off (truncated or line-clamped)
+ * shows its full text as a tooltip. The scroll container itself is skipped by
+ * only looking at elements that clip their own overflow.
+ */
+export function OverflowTitles({
+	children,
+	className,
+}: {
+	children: React.ReactNode;
+	className?: string;
+}) {
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: only sets a hover title
+		// biome-ignore lint/a11y/useKeyWithMouseEvents: the title is a hover-only extra
+		<div
+			className={className}
+			onMouseOver={(e) => {
+				for (
+					let el = e.target as HTMLElement | null;
+					el && el !== e.currentTarget;
+					el = el.parentElement
+				) {
+					const cutOff =
+						el.scrollWidth > el.clientWidth ||
+						el.scrollHeight > el.clientHeight;
+					if (cutOff && getComputedStyle(el).overflowX === "hidden") {
+						el.title = el.textContent ?? "";
+						return;
+					}
+				}
+			}}
+		>
+			{children}
+		</div>
 	);
 }

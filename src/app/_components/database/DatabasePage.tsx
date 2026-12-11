@@ -52,7 +52,7 @@ export function DatabasePage() {
 	const ready = rawTable !== null || lastTableLoaded;
 
 	return (
-		<div className="container mx-auto flex flex-col gap-4 p-4">
+		<div className="flex w-full flex-col gap-4 p-4">
 			<div className="flex flex-wrap items-end justify-between gap-2">
 				<div>
 					<h1 className="text-2xl font-semibold">Database</h1>

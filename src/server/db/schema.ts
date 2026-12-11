@@ -1987,6 +1987,8 @@ export const appointmentCheckins = createTable("appointment_checkin", (d) => ({
 	startedBy: d.varchar({ length: 255 }),
 	leftAt: d.timestamp(),
 	leftBy: d.varchar({ length: 255 }),
+	// The business day staff last confirmed this appointment's insurance, set from the Database page.
+	insuranceVerifiedDate: d.date({ mode: "string" }),
 	updatedAt: d.timestamp().onUpdateNow().default(sql`CURRENT_TIMESTAMP`),
 }));
 
