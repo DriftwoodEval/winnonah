@@ -64,7 +64,7 @@ export const PERMISSIONS = {
 					{ id: "clients:babynet", title: "Edit BabyNet Status" },
 					{
 						id: "clients:ei-reminders",
-						title: "Edit EI Reminder Number & Toggle",
+						title: "Edit EI & Interpreter Reminder Number & Toggle",
 					},
 				],
 			},

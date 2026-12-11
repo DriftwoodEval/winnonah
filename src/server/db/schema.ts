@@ -348,6 +348,10 @@ export const clients = createTable(
 			.int()
 			.references(() => eiContacts.id, { onDelete: "set null" }),
 		eiRemindersEnabled: d.boolean().notNull().default(false),
+		interpreterId: d
+			.int()
+			.references(() => interpreters.id, { onDelete: "set null" }),
+		interpreterRemindersEnabled: d.boolean().notNull().default(false),
 		flag: d.varchar({ length: 255 }),
 		taHash: d.varchar({ length: 255 }),
 		taUser: d.varchar({ length: 255 }),
@@ -388,6 +392,24 @@ export const eiContacts = createTable(
 );
 
 export const eiContactsRelations = relations(eiContacts, ({ many }) => ({
+	clients: many(clients),
+}));
+
+// Directory of interpreters, shared across clients so the same interpreter's
+// number only needs to be entered once. An interpreter can cover several
+// languages.
+export const interpreters = createTable(
+	"interpreter",
+	(d) => ({
+		id: d.int().primaryKey().autoincrement().notNull(),
+		name: d.varchar({ length: 255 }).notNull(),
+		phoneNumber: d.varchar({ length: 255 }).notNull(),
+		languages: d.json().$type<string[]>().notNull(),
+	}),
+	(t) => [index("interpreter_phone_idx").on(t.phoneNumber)],
+);
+
+export const interpretersRelations = relations(interpreters, ({ many }) => ({
 	clients: many(clients),
 }));
 
@@ -1084,6 +1106,10 @@ export const clientRelations = relations(clients, ({ many, one }) => ({
 		fields: [clients.eiContactId],
 		references: [eiContacts.id],
 	}),
+	interpreter: one(interpreters, {
+		fields: [clients.interpreterId],
+		references: [interpreters.id],
+	}),
 }));
 
 export const clientRelatedRelations = relations(clientRelated, ({ one }) => ({
@@ -1496,6 +1522,9 @@ export const reminderTemplates = createTable("reminder_templates", (d) => ({
 	// When true, this template is sent to a client's EI contact's number
 	// instead of their normal phoneNumber, for clients with eiRemindersEnabled.
 	isEiReminder: d.boolean().notNull().default(false),
+	// Same as isEiReminder, but to the client's interpreter's number, for
+	// clients with interpreterRemindersEnabled.
+	isInterpreterReminder: d.boolean().notNull().default(false),
 }));
 
 export const reminderLogs = createTable(

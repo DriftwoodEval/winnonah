@@ -7,6 +7,7 @@ from driftwood_common.timezone import business_to_utc, now_business
 
 from api.appointment_reminders import (
     _audit_event_relink,
+    _channel,
     _compute_age_years,
     _fix_stale_event_id,
     _matches_template,
@@ -66,6 +67,35 @@ class TestReminderDestination:
         }
         template = {"isEiReminder": True}
         assert _reminder_destination(appt, template) == "8435551234"
+
+
+ALL_CHANNELS_APPT = {
+    "phoneNumber": "8435551234",
+    "eiPhoneNumber": "8435559999",
+    "eiRemindersEnabled": True,
+    "interpreterPhoneNumber": "8435557777",
+    "interpreterRemindersEnabled": True,
+}
+
+
+class TestInterpreterReminderDestination:
+    def test_interpreter_template_uses_interpreter_number(self):
+        template = {"isInterpreterReminder": True}
+        assert _reminder_destination(ALL_CHANNELS_APPT, template) == "8435557777"
+
+    def test_interpreter_template_with_reminders_off_uses_client_number(self):
+        appt = {**ALL_CHANNELS_APPT, "interpreterRemindersEnabled": False}
+        template = {"isInterpreterReminder": True}
+        assert _reminder_destination(appt, template) == "8435551234"
+
+    def test_ei_template_ignores_interpreter(self):
+        template = {"isEiReminder": True}
+        assert _reminder_destination(ALL_CHANNELS_APPT, template) == "8435559999"
+
+    def test_channel(self):
+        assert _channel({"isEiReminder": True}) == "ei"
+        assert _channel({"isInterpreterReminder": True}) == "interpreter"
+        assert _channel({}) == "family"
 
 
 class TestFormatMessage:

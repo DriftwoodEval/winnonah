@@ -16,6 +16,7 @@ import { babynetReportRouter } from "./routers/clients/babynetReport";
 import { clientRouter } from "./routers/clients/client";
 import { eiContactsRouter } from "./routers/clients/ei-contacts";
 import { externalRecordRouter } from "./routers/clients/externalRecords";
+import { interpretersRouter } from "./routers/clients/interpreters";
 import { issuesRouter } from "./routers/clients/issues";
 import { noteRouter } from "./routers/clients/notes";
 import { questionnaireRouter } from "./routers/clients/questionnaires";
@@ -49,6 +50,7 @@ export const appRouter = createTRPCRouter({
 	evaluatorDashboard: evaluatorDashboardRouter,
 	clients: clientRouter,
 	eiContacts: eiContactsRouter,
+	interpreters: interpretersRouter,
 	evaluators: evaluatorRouter,
 	externalRecords: externalRecordRouter,
 	ddsQueue: ddsQueueRouter,

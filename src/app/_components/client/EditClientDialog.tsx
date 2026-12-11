@@ -51,6 +51,7 @@ import {
 } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { EiContactCombobox } from "./referral/EiContactCombobox";
+import { InterpreterCombobox } from "./referral/InterpreterCombobox";
 
 const formSchema = z
 	.object({
@@ -62,6 +63,8 @@ const formSchema = z
 		babyNet: z.boolean(),
 		eiContactId: z.number().nullable(),
 		eiRemindersEnabled: z.boolean(),
+		interpreterId: z.number().nullable(),
+		interpreterRemindersEnabled: z.boolean(),
 		adminReviewEnabled: z.boolean(),
 		adminReviewRemindOn: z.string().nullable(),
 		adminReviewRemindUser: z.string().nullable(),
@@ -80,6 +83,7 @@ interface ClientFormProps {
 	onClose: () => void;
 	showBabyNetCheckbox?: boolean;
 	showEICheckbox?: boolean;
+	showInterpreterFields?: boolean;
 	initialAdminReviewEnabled?: boolean;
 	initialAdminReviewRemindOn?: string | null;
 	initialAdminReviewRemindUser?: string | null;
@@ -94,6 +98,7 @@ function ClientForm({
 	onClose,
 	showBabyNetCheckbox = false,
 	showEICheckbox = false,
+	showInterpreterFields = false,
 	initialAdminReviewEnabled = false,
 	initialAdminReviewRemindOn = null,
 	initialAdminReviewRemindUser = null,
@@ -135,6 +140,9 @@ function ClientForm({
 				babyNet: initialData.babyNet ?? false,
 				eiContactId: initialData.eiContactId ?? null,
 				eiRemindersEnabled: initialData.eiRemindersEnabled ?? false,
+				interpreterId: initialData.interpreterId ?? null,
+				interpreterRemindersEnabled:
+					initialData.interpreterRemindersEnabled ?? false,
 				adminReviewEnabled: initialAdminReviewEnabled,
 				adminReviewRemindOn: initialAdminReviewRemindOn,
 				adminReviewRemindUser: initialAdminReviewRemindUser,
@@ -420,6 +428,56 @@ function ClientForm({
 						/>
 					)}
 
+					{showInterpreterFields && (
+						<FormField
+							control={form.control}
+							name="interpreterId"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Interpreter</FormLabel>
+									<InterpreterCombobox
+										clientLanguage={initialData?.language}
+										disabled={!canSetEiReminders}
+										onChange={field.onChange}
+										value={field.value}
+									/>
+									<FormDescription>
+										Reminders enabled below go to this interpreter's number
+										instead of the client's normal phone number.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+					)}
+
+					{showInterpreterFields && (
+						<FormField
+							control={form.control}
+							name="interpreterRemindersEnabled"
+							render={({ field }) => (
+								<FormItem className="flex flex-row">
+									<FormControl>
+										<Checkbox
+											checked={field.value}
+											disabled={
+												!canSetEiReminders || !form.watch("interpreterId")
+											}
+											onCheckedChange={field.onChange}
+										/>
+									</FormControl>
+									<div className="space-y-1 leading-none">
+										<FormLabel>Interpreter Reminders Enabled</FormLabel>
+										<FormDescription>
+											Send templates marked "Interpreter Reminder" (Settings
+											&gt; Reminders) to the interpreter above.
+										</FormDescription>
+									</div>
+								</FormItem>
+							)}
+						/>
+					)}
+
 					{canAdminReview && (
 						<FormField
 							control={form.control}
@@ -548,6 +606,13 @@ export function ClientEditButton({ client }: { client: Client }) {
 	const showEICheckbox =
 		underBNAge || client.eiRemindersEnabled || !!client.eiContactId;
 
+	// Interpreters only matter for clients whose language isn't English, or ones
+	// who already have one selected.
+	const showInterpreterFields =
+		(!!client.language && client.language !== "English") ||
+		client.interpreterRemindersEnabled ||
+		!!client.interpreterId;
+
 	const showBabyNetCheckbox =
 		underBNAge &&
 		!client.primaryInsurance?.toLowerCase().includes("babynet") &&
@@ -607,6 +672,8 @@ export function ClientEditButton({ client }: { client: Client }) {
 			babyNet: values.babyNet,
 			eiContactId: values.eiContactId,
 			eiRemindersEnabled: values.eiRemindersEnabled,
+			interpreterId: values.interpreterId,
+			interpreterRemindersEnabled: values.interpreterRemindersEnabled,
 		};
 
 		updateClient.mutate(updatedValues);
@@ -664,6 +731,7 @@ export function ClientEditButton({ client }: { client: Client }) {
 				onSubmit={onEditSubmit}
 				showBabyNetCheckbox={showBabyNetCheckbox}
 				showEICheckbox={showEICheckbox}
+				showInterpreterFields={showInterpreterFields}
 			/>
 		</ResponsiveDialog>
 	);

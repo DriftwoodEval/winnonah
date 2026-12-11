@@ -154,6 +154,9 @@ export default function ReminderSettings() {
 								<CardTitle className="flex items-center gap-2">
 									{template.name}
 									{template.isEiReminder && <Badge variant="outline">EI</Badge>}
+									{template.isInterpreterReminder && (
+										<Badge variant="outline">Interpreter</Badge>
+									)}
 								</CardTitle>
 								<CardDescription>
 									{template.triggerKeyword && (

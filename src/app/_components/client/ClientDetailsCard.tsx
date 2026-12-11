@@ -203,14 +203,43 @@ export function ClientDetailsCard({
 					<p className="font-bold">
 						EI Contact{client.eiRemindersEnabled ? "" : " (reminders off)"}
 					</p>
-					<Link
-						className="hover:underline"
-						href={`tel:${client.eiContact.phoneNumber}`}
-					>
-						<Redact>
-							{`${client.eiContact.name} — ${formatPhoneNumber(client.eiContact.phoneNumber)}`}
-						</Redact>
-					</Link>
+					<div className="flex items-center gap-1">
+						<Link
+							className="hover:underline"
+							href={`tel:${client.eiContact.phoneNumber}`}
+						>
+							<Redact>
+								{`${client.eiContact.name} — ${formatPhoneNumber(client.eiContact.phoneNumber)}`}
+							</Redact>
+						</Link>
+						<CopyButton
+							label="EI contact phone number"
+							value={formatPhoneNumber(client.eiContact.phoneNumber)}
+						/>
+					</div>
+				</div>
+			)}
+
+			{client.interpreter && (
+				<div>
+					<p className="font-bold">
+						Interpreter
+						{client.interpreterRemindersEnabled ? "" : " (reminders off)"}
+					</p>
+					<div className="flex items-center gap-1">
+						<Link
+							className="hover:underline"
+							href={`tel:${client.interpreter.phoneNumber}`}
+						>
+							<Redact>
+								{`${client.interpreter.name} — ${formatPhoneNumber(client.interpreter.phoneNumber)}`}
+							</Redact>
+						</Link>
+						<CopyButton
+							label="Interpreter phone number"
+							value={formatPhoneNumber(client.interpreter.phoneNumber)}
+						/>
+					</div>
 				</div>
 			)}
 

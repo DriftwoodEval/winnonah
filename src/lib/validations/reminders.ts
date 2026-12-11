@@ -15,6 +15,7 @@ export const reminderTemplateSchema = z
 		isNoReplyFollowUp: z.boolean(),
 		isConfirmedFollowUp: z.boolean(),
 		isEiReminder: z.boolean(),
+		isInterpreterReminder: z.boolean(),
 	})
 	.refine(
 		(data) =>

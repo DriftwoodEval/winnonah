@@ -6,6 +6,7 @@ import AuditLogTable from "@components/settings/AuditLogTable";
 import BabynetReportSettings from "@components/settings/BabynetReportSettings";
 import EiContactsSettings from "@components/settings/EiContactsSettings";
 import InsurancesTable from "@components/settings/InsurancesTable";
+import InterpretersSettings from "@components/settings/InterpretersSettings";
 import InvitesTable from "@components/settings/InvitesTable";
 import IssueReportSettings from "@components/settings/IssueReportSettings";
 import MyPreferencesSettings from "@components/settings/MyPreferencesSettings";
@@ -113,7 +114,7 @@ function SettingsSearch({
 											setOpen(false);
 											onNavigate(page.id);
 										}}
-										value={`${page.label} ${page.description} ${page.keywords} ${group.label}`}
+										value={`${page.label} ${page.description ?? ""} ${page.keywords} ${group.label}`}
 									>
 										<page.icon />
 										{page.label}
@@ -143,6 +144,8 @@ function SettingsPageBody({ id }: { id: SettingsPageId }) {
 			return <RolesTable />;
 		case "ei-contacts":
 			return <EiContactsSettings />;
+		case "interpreters":
+			return <InterpretersSettings />;
 		case "offices":
 			return <OfficesSettings />;
 		case "insurances":
@@ -272,11 +275,18 @@ export function SettingsLayout() {
 				</nav>
 
 				<div className="min-w-0 flex-1 lg:border-l lg:pl-10">
-					<div className="flex flex-col gap-1 pb-6">
+					<div
+						className={cn(
+							"flex flex-col gap-1",
+							current.description ? "pb-6" : "pb-3",
+						)}
+					>
 						<h2 className="text-xl font-semibold">{current.label}</h2>
-						<p className="max-w-prose text-sm text-muted-foreground">
-							{current.description}
-						</p>
+						{current.description && (
+							<p className="max-w-prose text-sm text-muted-foreground">
+								{current.description}
+							</p>
+						)}
 					</div>
 					<SettingsPageBody id={current.id} />
 				</div>

@@ -94,6 +94,7 @@ export function ReminderTemplateDialog({
 			isNoReplyFollowUp: false,
 			isConfirmedFollowUp: false,
 			isEiReminder: false,
+			isInterpreterReminder: false,
 		},
 	});
 
@@ -117,6 +118,7 @@ export function ReminderTemplateDialog({
 					isNoReplyFollowUp: false,
 					isConfirmedFollowUp: false,
 					isEiReminder: false,
+					isInterpreterReminder: false,
 				});
 				setOffsetUnit("days");
 			}
@@ -591,7 +593,36 @@ export function ReminderTemplateDialog({
 										<FormControl>
 											<Switch
 												checked={field.value}
-												onCheckedChange={field.onChange}
+												onCheckedChange={(checked) => {
+													field.onChange(checked);
+													if (checked)
+														form.setValue("isInterpreterReminder", false);
+												}}
+											/>
+										</FormControl>
+									</FormItem>
+								)}
+							/>
+
+							<FormField
+								control={form.control}
+								name="isInterpreterReminder"
+								render={({ field }) => (
+									<FormItem className="flex flex-row items-center justify-between rounded-md border p-3 shadow-sm">
+										<div className="space-y-0.5">
+											<FormLabel>Interpreter Reminder</FormLabel>
+											<FormDescription>
+												For clients with Interpreter Reminders enabled, send
+												this to their interpreter's number instead of their own.
+											</FormDescription>
+										</div>
+										<FormControl>
+											<Switch
+												checked={field.value}
+												onCheckedChange={(checked) => {
+													field.onChange(checked);
+													if (checked) form.setValue("isEiReminder", false);
+												}}
 											/>
 										</FormControl>
 									</FormItem>

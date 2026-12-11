@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { parseUsPhoneDigits } from "~/lib/utils";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
@@ -29,18 +29,25 @@ export const eiContactsRouter = createTRPCRouter({
 			}
 			const data = { name: input.name.trim(), phoneNumber: digits };
 
-			// The column collation is case-insensitive, so this also catches
-			// "jane doe" vs "Jane Doe".
+			// The name column collation is case-insensitive, so this also catches
+			// "jane doe" vs "Jane Doe". A shared phone number is blocked too:
+			// reminder replies are matched to a contact by phone number.
 			const duplicate = await ctx.db.query.eiContacts.findFirst({
 				where: and(
-					eq(eiContacts.name, data.name),
+					or(
+						eq(eiContacts.name, data.name),
+						eq(eiContacts.phoneNumber, data.phoneNumber),
+					),
 					input.id ? ne(eiContacts.id, input.id) : undefined,
 				),
 			});
 			if (duplicate) {
 				throw new TRPCError({
 					code: "CONFLICT",
-					message: `An EI contact named "${duplicate.name}" already exists.`,
+					message:
+						duplicate.name.toLowerCase() === data.name.toLowerCase()
+							? `An EI contact named "${duplicate.name}" already exists.`
+							: `"${duplicate.name}" already uses that phone number.`,
 				});
 			}
 

@@ -4,6 +4,7 @@ import type {
 	assessmentTypes,
 	babynetReports,
 	eiContacts,
+	interpreters,
 	invitations,
 	questionnaireReminderTemplates,
 	questionnaireRules,
@@ -15,6 +16,7 @@ type AssessmentType = typeof assessmentTypes.$inferSelect;
 type Rule = typeof questionnaireRules.$inferSelect;
 type Invitation = typeof invitations.$inferSelect;
 type EiContact = typeof eiContacts.$inferSelect;
+type Interpreter = typeof interpreters.$inferSelect;
 
 /** `questionnaires.getAllTypes`: online questionnaires plus in-person assessments, sorted by name. */
 export const ASSESSMENT_TYPES: AssessmentType[] = (
@@ -78,6 +80,18 @@ export const EI_CONTACTS: EiContact[] = [
 	phoneNumber: phoneNumber as string,
 }));
 
+/** `interpreters.list`: interpreters and the languages they cover, sorted by name. */
+export const INTERPRETERS: Interpreter[] = [
+	["Elena Marquez", "8645550122", ["Spanish"]],
+	["Joao Pereira", "8035550166", ["Portuguese", "Spanish"]],
+	["Mei Tran", "8435550134", ["Vietnamese"]],
+].map(([name, phoneNumber, languages], i) => ({
+	id: i + 1,
+	name: name as string,
+	phoneNumber: phoneNumber as string,
+	languages: languages as string[],
+}));
+
 /** `users.getPendingInvitations`: one with a role, one with custom permissions, one with neither. */
 export const PENDING_INVITATIONS: Invitation[] = [
 	["new.evaluator@example.com", 2, null],
@@ -126,6 +140,7 @@ const baseTemplate = {
 	isNoReplyFollowUp: false,
 	isConfirmedFollowUp: false,
 	isEiReminder: false,
+	isInterpreterReminder: false,
 } satisfies Partial<ReminderTemplate>;
 
 /** `reminders.getTemplates`, sorted by name. */

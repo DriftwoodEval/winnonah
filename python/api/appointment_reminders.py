@@ -31,6 +31,7 @@ from utils.constants import (
     TABLE_APPOINTMENT_REMINDER_TEMPLATES,
     TABLE_CLIENT,
     TABLE_EI_CONTACT,
+    TABLE_INTERPRETER,
     TABLE_OFFICE,
 )
 from utils.database import SYSTEM_ACTOR, provide_connection, record_audit_log
@@ -67,13 +68,28 @@ def _office_fields(appt: dict) -> tuple[str | None, str | None]:
     return appt.get("officeLabel"), appt.get("officeLocationPhrase")
 
 
+def _channel(template: dict) -> str:
+    """Who a template is for: "ei", "interpreter", or "family"."""
+    if template.get("isEiReminder"):
+        return "ei"
+    if template.get("isInterpreterReminder"):
+        return "interpreter"
+    return "family"
+
+
 def _reminder_destination(appt: dict, template: dict) -> str | None:
     """Returns the phone number this reminder should go to.
 
-    Goes to the EI phone number instead of the client's own number when this
-    is an EI reminder template and the client has EI reminders enabled with
-    an EI number on file.
+    Goes to the EI or interpreter phone number instead of the client's own
+    number when the template is for that channel and the client has that
+    channel's reminders enabled with a number on file.
     """
+    if (
+        template.get("isInterpreterReminder")
+        and appt.get("interpreterRemindersEnabled")
+        and appt.get("interpreterPhoneNumber")
+    ):
+        return appt["interpreterPhoneNumber"]
     if (
         template.get("isEiReminder")
         and appt.get("eiRemindersEnabled")
@@ -443,9 +459,9 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
     logger.info(f"Processing {len(templates)} active reminder template(s).")
     total_sent = 0
     total_skipped = 0
-    # Keyed by (appointmentId, isEiReminder) so an EI send and a family send for
-    # the same appointment don't defer each other within a cycle.
-    already_sent_this_cycle: set[tuple[str, bool]] = set()
+    # Keyed by (appointmentId, channel) so an EI, interpreter, and family send
+    # for the same appointment don't defer each other within a cycle.
+    already_sent_this_cycle: set[tuple[str, str]] = set()
 
     with track_task("appointment_reminders", "Appointment reminders") as task:
         if task is None:
@@ -495,11 +511,17 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                 # language, since it's the EI coordinator reading it, not the
                 # family. Non-EI templates keep the normal language filter and
                 # are unaffected by EI settings.
-                language_clause = (
-                    "c.eiRemindersEnabled = 1 AND ei.phoneNumber IS NOT NULL"
-                    if template.get("isEiReminder")
-                    else "c.language = 'English'"
-                )
+                if template.get("isEiReminder"):
+                    language_clause = (
+                        "c.eiRemindersEnabled = 1 AND ei.phoneNumber IS NOT NULL"
+                    )
+                elif template.get("isInterpreterReminder"):
+                    language_clause = (
+                        "c.interpreterRemindersEnabled = 1 "
+                        "AND ip.phoneNumber IS NOT NULL"
+                    )
+                else:
+                    language_clause = "c.language = 'English'"
 
                 if template.get("isNoReplyFollowUp"):
                     # Candidates: not yet sent this template, at least one other template in
@@ -508,14 +530,16 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                     query = f"""
                         SELECT a.*, c.firstName, c.lastName, c.preferredName, c.phoneNumber, c.dob,
                                ei.phoneNumber AS eiPhoneNumber, c.eiRemindersEnabled,
+                               ip.phoneNumber AS interpreterPhoneNumber, c.interpreterRemindersEnabled,
                                o.prettyName AS officeLabel, o.locationPhrase AS officeLocationPhrase
                         FROM {TABLE_APPOINTMENT} a
                         JOIN {TABLE_CLIENT} c ON a.clientId = c.id
                         LEFT JOIN {TABLE_OFFICE} o ON a.locationKey = o.`key`
                         LEFT JOIN {TABLE_EI_CONTACT} ei ON c.eiContactId = ei.id
+                        LEFT JOIN {TABLE_INTERPRETER} ip ON c.interpreterId = ip.id
                         LEFT JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l_this ON a.id = l_this.appointmentId AND l_this.reminderTemplateId = %s AND l_this.sentAt >= COALESCE(a.remindersResetAt, '1970-01-01')
                         JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l_prev ON a.id = l_prev.appointmentId AND l_prev.reminderTemplateId != %s AND l_prev.sentAt >= COALESCE(a.remindersResetAt, '1970-01-01')
-                        JOIN {TABLE_APPOINTMENT_REMINDER_TEMPLATES} t_prev ON l_prev.reminderTemplateId = t_prev.id AND t_prev.isEiReminder = %s
+                        JOIN {TABLE_APPOINTMENT_REMINDER_TEMPLATES} t_prev ON l_prev.reminderTemplateId = t_prev.id AND t_prev.isEiReminder = %s AND t_prev.isInterpreterReminder = %s
                         WHERE l_this.id IS NULL
                         AND l_prev.id IS NOT NULL
                         AND a.cancelled = 0
@@ -531,6 +555,7 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                         template["id"],
                         template["id"],
                         bool(template.get("isEiReminder")),
+                        bool(template.get("isInterpreterReminder")),
                         max_lead_time,
                     )
                 elif template.get("isConfirmedFollowUp"):
@@ -540,11 +565,13 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                     query = f"""
                         SELECT a.*, c.firstName, c.lastName, c.preferredName, c.phoneNumber, c.dob,
                                ei.phoneNumber AS eiPhoneNumber, c.eiRemindersEnabled,
+                               ip.phoneNumber AS interpreterPhoneNumber, c.interpreterRemindersEnabled,
                                o.prettyName AS officeLabel, o.locationPhrase AS officeLocationPhrase
                         FROM {TABLE_APPOINTMENT} a
                         JOIN {TABLE_CLIENT} c ON a.clientId = c.id
                         LEFT JOIN {TABLE_OFFICE} o ON a.locationKey = o.`key`
                         LEFT JOIN {TABLE_EI_CONTACT} ei ON c.eiContactId = ei.id
+                        LEFT JOIN {TABLE_INTERPRETER} ip ON c.interpreterId = ip.id
                         LEFT JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l_this ON a.id = l_this.appointmentId AND l_this.reminderTemplateId = %s AND l_this.sentAt >= COALESCE(a.remindersResetAt, '1970-01-01')
                         WHERE l_this.id IS NULL
                         AND a.confirmedAt IS NOT NULL
@@ -567,11 +594,13 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                     query = f"""
                         SELECT a.*, c.firstName, c.lastName, c.preferredName, c.phoneNumber, c.dob,
                                ei.phoneNumber AS eiPhoneNumber, c.eiRemindersEnabled,
+                               ip.phoneNumber AS interpreterPhoneNumber, c.interpreterRemindersEnabled,
                                o.prettyName AS officeLabel, o.locationPhrase AS officeLocationPhrase
                         FROM {TABLE_APPOINTMENT} a
                         JOIN {TABLE_CLIENT} c ON a.clientId = c.id
                         LEFT JOIN {TABLE_OFFICE} o ON a.locationKey = o.`key`
                         LEFT JOIN {TABLE_EI_CONTACT} ei ON c.eiContactId = ei.id
+                        LEFT JOIN {TABLE_INTERPRETER} ip ON c.interpreterId = ip.id
                         LEFT JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l ON a.id = l.appointmentId AND l.reminderTemplateId = %s AND l.sentAt >= COALESCE(a.remindersResetAt, '1970-01-01')
                         WHERE l.id IS NULL
                         AND a.cancelled = 0
@@ -603,17 +632,17 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                 is_standard = not template.get(
                     "isNoReplyFollowUp"
                 ) and not template.get("isConfirmedFollowUp")
-                is_ei = bool(template.get("isEiReminder"))
+                channel = _channel(template)
                 if is_standard and already_sent_this_cycle:
                     deferred = [
                         a
                         for a in pending_appointments
-                        if (a["id"], is_ei) in already_sent_this_cycle
+                        if (a["id"], channel) in already_sent_this_cycle
                     ]
                     pending_appointments = [
                         a
                         for a in pending_appointments
-                        if (a["id"], is_ei) not in already_sent_this_cycle
+                        if (a["id"], channel) not in already_sent_this_cycle
                     ]
                     if deferred:
                         logger.info(
@@ -659,7 +688,7 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                     )
                     total_sent += 1
                     if is_standard:
-                        already_sent_this_cycle.add((appt["id"], is_ei))
+                        already_sent_this_cycle.add((appt["id"], channel))
 
                     try:
                         cursor.execute(
@@ -861,11 +890,13 @@ async def handle_incoming_reply(
             JOIN {TABLE_CLIENT} c ON a.clientId = c.id
             LEFT JOIN {TABLE_OFFICE} o ON a.locationKey = o.`key`
             LEFT JOIN {TABLE_EI_CONTACT} ei ON c.eiContactId = ei.id
+            LEFT JOIN {TABLE_INTERPRETER} ip ON c.interpreterId = ip.id
             JOIN {TABLE_APPOINTMENT_REMINDER_LOGS} l ON a.id = l.appointmentId
             JOIN {TABLE_APPOINTMENT_REMINDER_TEMPLATES} t ON l.reminderTemplateId = t.id
             WHERE (
-                (c.phoneNumber = %s AND t.isEiReminder = 0)
+                (c.phoneNumber = %s AND t.isEiReminder = 0 AND t.isInterpreterReminder = 0)
                 OR (c.eiRemindersEnabled = 1 AND ei.phoneNumber = %s AND t.isEiReminder = 1)
+                OR (c.interpreterRemindersEnabled = 1 AND ip.phoneNumber = %s AND t.isInterpreterReminder = 1)
             )
             AND a.confirmedAt IS NULL
             AND a.cancelled = 0
@@ -878,7 +909,7 @@ async def handle_incoming_reply(
         # An EI number that covers multiple children matches all of them here;
         # like a shared household phoneNumber, the most-recently-texted
         # appointment wins, same heuristic as normal replies.
-        cursor.execute(query, (clean_phone, clean_phone))
+        cursor.execute(query, (clean_phone, clean_phone, clean_phone))
         context = cursor.fetchone()
 
         if not context:

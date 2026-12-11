@@ -15,6 +15,7 @@ import {
 	IdCard,
 	Inbox,
 	KeyRound,
+	Languages,
 	type LucideIcon,
 	Mail,
 	RefreshCw,
@@ -38,6 +39,7 @@ export type SettingsPageId =
 	| "people"
 	| "roles"
 	| "ei-contacts"
+	| "interpreters"
 	| "offices"
 	| "insurances"
 	| "assessments"
@@ -65,7 +67,8 @@ export interface SettingsGroupDef {
 export interface SettingsPageDef {
 	id: SettingsPageId;
 	label: string;
-	description: string;
+	/** Subtitle under the page title; omit when the title says it all. */
+	description?: string;
 	icon: LucideIcon;
 	group: SettingsGroupId;
 	/** Pages without a permission are open to everyone; edit controls inside them are gated separately. */
@@ -117,11 +120,18 @@ export const SETTINGS_PAGES: SettingsPageDef[] = [
 	{
 		id: "ei-contacts",
 		label: "EI Contacts",
-		description: "Early Intervention coordinators shared across clients.",
 		icon: Handshake,
 		group: "people",
 		permission: null,
 		keywords: "early intervention directory coordinators phone",
+	},
+	{
+		id: "interpreters",
+		label: "Interpreters",
+		icon: Languages,
+		group: "people",
+		permission: null,
+		keywords: "interpreter translator language directory phone",
 	},
 	{
 		id: "offices",

@@ -137,6 +137,8 @@ function blank(id: number, firstName: string, lastName: string): FakeClient {
 		pause: false,
 		eiContactId: null,
 		eiRemindersEnabled: false,
+		interpreterId: null,
+		interpreterRemindersEnabled: false,
 		flag: null,
 		taHash: null,
 		taUser: null,

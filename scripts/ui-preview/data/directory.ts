@@ -143,6 +143,7 @@ export function getOne(input: ClientLookup | undefined) {
 		failures: [],
 		primaryInsuranceDetails: null,
 		eiContact: null,
+		interpreter: null,
 		contacts: [],
 		closestOffices: lookup(input).latitude ? OFFICE_DRIVE_TIMES : [],
 		schoolDistrictDetails: undefined,

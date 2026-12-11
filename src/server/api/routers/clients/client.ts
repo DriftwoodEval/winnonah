@@ -1137,6 +1137,7 @@ export const clientRouter = createTRPCRouter({
 						with: { insurance: true },
 					},
 					eiContact: true,
+					interpreter: true,
 					contacts: true,
 				},
 			});
@@ -2572,6 +2573,8 @@ export const clientRouter = createTRPCRouter({
 				babyNet: z.boolean().optional(),
 				eiContactId: z.number().nullable().optional(),
 				eiRemindersEnabled: z.boolean().optional(),
+				interpreterId: z.number().nullable().optional(),
+				interpreterRemindersEnabled: z.boolean().optional(),
 				driveId: z.string().optional(),
 				status: z.boolean().optional(),
 				recordsNeeded: z.enum(["Needed", "Not Needed"]).optional(),
@@ -2653,7 +2656,12 @@ export const clientRouter = createTRPCRouter({
 				...((input.eiContactId !== undefined &&
 					input.eiContactId !== currentClient.eiContactId) ||
 				(input.eiRemindersEnabled !== undefined &&
-					input.eiRemindersEnabled !== currentClient.eiRemindersEnabled)
+					input.eiRemindersEnabled !== currentClient.eiRemindersEnabled) ||
+				(input.interpreterId !== undefined &&
+					input.interpreterId !== currentClient.interpreterId) ||
+				(input.interpreterRemindersEnabled !== undefined &&
+					input.interpreterRemindersEnabled !==
+						currentClient.interpreterRemindersEnabled)
 					? (["clients:ei-reminders"] as const)
 					: []),
 				...(input.driveId !== undefined &&
@@ -2737,6 +2745,8 @@ export const clientRouter = createTRPCRouter({
 				babyNet?: boolean;
 				eiContactId?: number | null;
 				eiRemindersEnabled?: boolean;
+				interpreterId?: number | null;
+				interpreterRemindersEnabled?: boolean;
 				flag?: string | null;
 				driveId?: string | null;
 				status?: boolean;
@@ -2784,6 +2794,13 @@ export const clientRouter = createTRPCRouter({
 			}
 			if (input.eiRemindersEnabled !== undefined) {
 				updateData.eiRemindersEnabled = input.eiRemindersEnabled;
+			}
+			if (input.interpreterId !== undefined) {
+				updateData.interpreterId = input.interpreterId;
+			}
+			if (input.interpreterRemindersEnabled !== undefined) {
+				updateData.interpreterRemindersEnabled =
+					input.interpreterRemindersEnabled;
 			}
 			if (input.driveId !== undefined) {
 				const existingClient = await ctx.db.query.clients.findFirst({

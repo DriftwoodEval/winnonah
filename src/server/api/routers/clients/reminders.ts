@@ -68,6 +68,7 @@ export const reminderRouter = createTRPCRouter({
 				isNoReplyFollowUp: z.boolean(),
 				isConfirmedFollowUp: z.boolean(),
 				isEiReminder: z.boolean(),
+				isInterpreterReminder: z.boolean(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
