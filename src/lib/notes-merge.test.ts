@@ -6,8 +6,9 @@ import {
 	extractTextFromContent,
 	findBlankLineInsertionPoints,
 	findDefaultInsertAt,
+	insertLineIntoNotes,
 	mergeNotesContent,
-} from "./insurance-notes-merge";
+} from "./notes-merge";
 
 function text(value: string): JSONContent {
 	return { type: "text", text: value };
@@ -231,5 +232,33 @@ describe("appendMissingLines", () => {
 
 	it("returns null when everything is already present", () => {
 		expect(appendMissingLines(doc(paragraph([text("a")])), ["a"])).toBeNull();
+	});
+});
+
+describe("insertLineIntoNotes", () => {
+	const para = (t: string): JSONContent => ({
+		type: "paragraph",
+		content: [{ type: "text", text: t }],
+	});
+	const blank: JSONContent = { type: "paragraph" };
+
+	it("inserts after the first section", () => {
+		const doc: JSONContent = {
+			type: "doc",
+			content: [para("intro"), blank, para("details")],
+		};
+		const out = insertLineIntoNotes(doc, "new line");
+		expect(out?.content?.map(extractTextFromContent)).toEqual([
+			"intro",
+			"",
+			"new line",
+			"",
+			"details",
+		]);
+	});
+
+	it("returns null when the line is already there", () => {
+		const doc: JSONContent = { type: "doc", content: [para("new line")] };
+		expect(insertLineIntoNotes(doc, "new line")).toBeNull();
 	});
 });

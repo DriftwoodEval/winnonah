@@ -12,14 +12,14 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import type { Client } from "~/lib/models";
 import {
 	buildReviewBlock,
 	extractTextFromContent,
 	findBlankLineInsertionPoints,
 	findDefaultInsertAt,
 	mergeNotesContent,
-} from "~/lib/insurance-notes-merge";
-import type { Client } from "~/lib/models";
+} from "~/lib/notes-merge";
 import { api } from "~/trpc/react";
 
 interface AdminReviewSubmitDialogProps {

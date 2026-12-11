@@ -45,10 +45,6 @@ import { CLIENT_COLOR_KEYS, type ClientColor } from "~/lib/colors";
 import { ALLOWED_ASD_ADHD_VALUES } from "~/lib/constants";
 import { FAILURE_RESOLVED_AT, isDropListFailure } from "~/lib/failures";
 import {
-	appendMissingLines,
-	extractTextFromContent,
-} from "~/lib/insurance-notes-merge";
-import {
 	renameDriveFolder,
 	syncPunchDataThrottled,
 	updatePunchData,
@@ -65,6 +61,11 @@ import {
 	getUnreviewedRecordsList,
 } from "~/lib/issues/issue-lists";
 import type { ClientWithIssueInfo } from "~/lib/models";
+import {
+	appendMissingLines,
+	extractTextFromContent,
+	insertLineIntoNotes,
+} from "~/lib/notes-merge";
 import {
 	formatReferralHistoryEntry,
 	NOT_A_REFERRAL_CHANGE,
@@ -2920,6 +2921,25 @@ export const clientRouter = createTRPCRouter({
 
 			if (input.recordsNeeded === "Needed") {
 				await ensurePendingExternalRecordRequest(ctx, input.clientId);
+			}
+
+			if (input.evaluationInProcess && !currentClient.evaluationInProcess) {
+				const existingNote = await ctx.db.query.notes.findFirst({
+					where: eq(notes.clientId, input.clientId),
+				});
+				const merged = insertLineIntoNotes(
+					(existingNote?.content as JSONContent | null) ?? {
+						type: "doc",
+						content: [],
+					},
+					`School evaluation in process (checked ${formatInBusinessTime(new Date(), "M/d/yy")} by ${ctx.session.user.name ?? "unknown"}), check back later.`,
+				);
+				if (merged) {
+					await saveNoteInternal(ctx, {
+						clientId: input.clientId,
+						contentJson: merged,
+					});
+				}
 			}
 
 			const updatedClient = await ctx.db.query.clients.findFirst({

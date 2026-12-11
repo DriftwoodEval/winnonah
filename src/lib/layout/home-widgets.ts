@@ -117,7 +117,7 @@ export const HOME_WIDGET_DEFS: HomeWidgetDef[] = [
 	},
 	{
 		id: "evaluation-in-process",
-		label: "Evaluation In Process",
+		label: "School Evaluation In Process",
 		permission: "issues:evaluation-in-process",
 		category: "issues",
 		sizing: "content",

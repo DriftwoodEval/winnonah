@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getRecordsBlockers } from "~/lib/client-blockers";
 import { FAILURE_RESOLVED_AT } from "~/lib/failures";
-import { extractTextFromContent } from "~/lib/insurance-notes-merge";
+import { extractTextFromContent } from "~/lib/notes-merge";
 import { summarizeRecords } from "~/lib/records/records-status";
 import { formatInBusinessTime } from "~/lib/utils";
 import { diffValues, setAuditDetail } from "~/server/api/audit";

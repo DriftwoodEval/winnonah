@@ -9,7 +9,7 @@ import {
 	extractTextFromContent,
 	findDefaultInsertAt,
 	mergeNotesContent,
-} from "~/lib/insurance-notes-merge";
+} from "~/lib/notes-merge";
 import { earliestReminderDate, hasPermission } from "~/lib/utils";
 import { setAuditDetail } from "~/server/api/audit";
 import {

@@ -82,7 +82,7 @@ export function EvaluationCheckbox({
 			<TooltipProvider>
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<Label htmlFor={checkboxId}>Evaluation In Process</Label>
+						<Label htmlFor={checkboxId}>School Evaluation In Process</Label>
 					</TooltipTrigger>
 					<TooltipContent>
 						When requesting records, we were told an evaluation was in progress,

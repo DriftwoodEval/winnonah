@@ -5,7 +5,7 @@ export const ISSUE_TITLES = {
 	dd4: "In DD4",
 	justAddedQuestionnaires: "Just Added Questionnaires",
 	pausedClients: "Paused Clients",
-	evaluationInProcess: "Evaluation In Process",
+	evaluationInProcess: "School Evaluation In Process",
 	missingAppointments: "Appointments to be Created",
 	autismStops: "Autism Stops",
 	punchlistNotInDb: "Punchlist Clients Not In DB",

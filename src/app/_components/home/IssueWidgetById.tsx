@@ -225,7 +225,7 @@ function EvaluationInProcessWidget() {
 			isLoading={isLoading}
 			onRetry={refetch}
 			permission="issues:evaluation-in-process"
-			title="Evaluation In Process"
+			title="School Evaluation In Process"
 		/>
 	);
 }

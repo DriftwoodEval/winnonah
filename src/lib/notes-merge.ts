@@ -140,3 +140,22 @@ export function appendMissingLines(
 		],
 	};
 }
+
+/**
+ * Inserts one line into the notes at the same spot an admin review goes (after the
+ * first section, before IFSP text if present). Returns null when a paragraph with
+ * that exact text already exists.
+ */
+export function insertLineIntoNotes(
+	existing: JSONContent,
+	line: string,
+): JSONContent | null {
+	const nodes = existing.content ?? [];
+	if (nodes.some((node) => extractTextFromContent(node) === line)) return null;
+	const block: JSONContent[] = [
+		{ type: "paragraph" },
+		{ type: "paragraph", content: [{ type: "text", text: line }] },
+		{ type: "paragraph" },
+	];
+	return mergeNotesContent(existing, block, findDefaultInsertAt(nodes));
+}

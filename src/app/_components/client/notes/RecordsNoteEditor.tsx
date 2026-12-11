@@ -26,8 +26,8 @@ import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { usePausedClientWarning } from "~/hooks/use-paused-client-warning";
 import { NOTE_TEMPLATES } from "~/lib/constants";
-import { extractTextFromContent } from "~/lib/insurance-notes-merge";
 import { logger } from "~/lib/logger";
+import { extractTextFromContent } from "~/lib/notes-merge";
 import {
 	dateOnlyToLocalDate,
 	formatShortDate,

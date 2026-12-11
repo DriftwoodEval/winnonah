@@ -1,5 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
-import { extractTextFromContent } from "~/lib/insurance-notes-merge";
+import { extractTextFromContent } from "~/lib/notes-merge";
 import { diffValues } from "~/server/api/audit";
 
 /** The text of each top-level block (paragraph, heading, list, ...), so edits diff by block. */
