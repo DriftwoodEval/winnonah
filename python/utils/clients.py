@@ -113,8 +113,14 @@ def _consolidate_by_id(clients: pd.DataFrame) -> pd.DataFrame:
     ]
     deduped = clients.drop(columns=insurance_cols, errors="ignore")
     if "STATUS" in deduped.columns:
+        # Rank Active/other (0), then Inactive (1), then missing (2). A row with
+        # no STATUS (e.g. an insurance row that didn't merge with its
+        # demographic row) says nothing about activity, so it must not outrank a
+        # real Inactive row.
         deduped = deduped.sort_values(
-            "STATUS", key=lambda col: col.eq("Inactive"), kind="stable"
+            "STATUS",
+            key=lambda col: col.isna().astype(int) * 2 + col.eq("Inactive").astype(int),
+            kind="stable",
         )
     return deduped.drop_duplicates(subset="CLIENT_ID", keep="first")
 

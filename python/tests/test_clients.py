@@ -200,6 +200,19 @@ class TestConsolidateById:
         assert result.loc[2, "STATUS"] == "Inactive"
 
 
+class TestConsolidateMissingStatus:
+    def test_row_without_status_does_not_beat_inactive(self):
+        df = pd.DataFrame(
+            {
+                "CLIENT_ID": [1, 1],
+                "FIRSTNAME": ["John", "John"],
+                "STATUS": [np.nan, "Inactive"],
+            }
+        )
+        result = _consolidate_by_id(df).set_index("CLIENT_ID")
+        assert result.loc[1, "STATUS"] == "Inactive"
+
+
 class TestRemoveInvalidClients:
     def test_removes_rows_with_nan_client_id(self):
         df = pd.DataFrame({"CLIENT_ID": [1, np.nan, 3]})
