@@ -3,7 +3,6 @@
 import { Badge } from "@ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui/popover";
 import { Progress } from "@ui/progress";
-import { ScrollArea } from "@ui/scroll-area";
 import { Loader2 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useState } from "react";
@@ -65,7 +64,7 @@ export function TaskQueueBubble() {
 				<p className="mb-2 px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
 					Background Tasks
 				</p>
-				<ScrollArea className="max-h-80 overflow-hidden">
+				<div className="max-h-80 overflow-y-auto">
 					<div className="flex flex-col gap-2">
 						{tasks.map((task) => (
 							<div
@@ -116,7 +115,7 @@ export function TaskQueueBubble() {
 							</div>
 						))}
 					</div>
-				</ScrollArea>
+				</div>
 			</PopoverContent>
 		</Popover>
 	);
