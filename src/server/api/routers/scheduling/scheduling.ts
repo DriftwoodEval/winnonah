@@ -673,8 +673,11 @@ export const schedulingRouter = createTRPCRouter({
 				})
 				.onDuplicateKeyUpdate({
 					set: {
-						// Keep a color someone already picked.
-						color: sql`COALESCE(${schedulingClients.color}, ${autoColor})`,
+						// Restoring from the archive re-runs the color rules. Otherwise keep
+						// a color someone already picked. Must stay before `archived` below:
+						// MySQL applies these assignments in order, so `archived` still
+						// holds its old value here.
+						color: sql`IF(${schedulingClients.archived}, ${autoColor}, COALESCE(${schedulingClients.color}, ${autoColor}))`,
 						archived: false,
 						code: input.code,
 						office: targetOffice,
