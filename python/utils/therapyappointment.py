@@ -33,6 +33,14 @@ from utils.task_tracker import track_task
 DOWNLOAD_DIR = Path("temp/downloads")
 INPUT_DIR = Path("temp/input")
 
+# Close button of the "Data export started" modal. Scoped to that modal because
+# the page has other [data-dismiss="modal"] elements that are hidden.
+EXPORT_MODAL_CLOSE_XPATH = (
+    "//h4[@id='therapist-data-export-modal-title']"
+    "/ancestor::div[contains(@class, 'modal-content')]"
+    "//button[@data-dismiss='modal']"
+)
+
 # Files the DB import step depends on. If any of these fail to download,
 # the run must not import, but whatever copies are already in INPUT_DIR
 # (from a previous successful run) are left in place.
@@ -165,15 +173,15 @@ def _export_data(driver: WebDriver, npi: str | None = None):  # noqa: ARG001 Nee
     started = _helper(driver, "Client Appointments")
     if not started:
         return
-    w.click_element(driver, By.CSS_SELECTOR, "[data-dismiss='modal']")
+    w.click_element(driver, By.XPATH, EXPORT_MODAL_CLOSE_XPATH)
     _helper(driver, "Client Charts")
-    w.click_element(driver, By.CSS_SELECTOR, "[data-dismiss='modal']")
+    w.click_element(driver, By.XPATH, EXPORT_MODAL_CLOSE_XPATH)
     _helper(driver, "Clients")
-    w.click_element(driver, By.CSS_SELECTOR, "[data-dismiss='modal']")
+    w.click_element(driver, By.XPATH, EXPORT_MODAL_CLOSE_XPATH)
     _helper(driver, "Insurance Policies and Benefits")
-    w.click_element(driver, By.CSS_SELECTOR, "[data-dismiss='modal']")
+    w.click_element(driver, By.XPATH, EXPORT_MODAL_CLOSE_XPATH)
     _helper(driver, "Client Contacts")
-    w.click_element(driver, By.CSS_SELECTOR, "[data-dismiss='modal']")
+    w.click_element(driver, By.XPATH, EXPORT_MODAL_CLOSE_XPATH)
 
 
 def _download_data(driver: WebDriver, npi: str):
