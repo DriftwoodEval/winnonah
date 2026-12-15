@@ -30,6 +30,7 @@ import {
 	sanitizeFailureReason,
 	toBusinessZonedTime,
 	toTitleCase,
+	uniqueFailureReasons,
 	userBadgeStyle,
 } from "./utils";
 
@@ -183,6 +184,14 @@ describe("sanitizeFailureReason", () => {
 				"Could not assign charter-school consent forms: Message: Stacktrace: (No symbol) [0x1] .",
 			),
 		).toBe("Could not assign charter-school consent forms (automation error)");
+	});
+
+	it("shortens the old long charter-school forms reason", () => {
+		expect(
+			sanitizeFailureReason(
+				"Client is marked charter school but has no Charter School Release of Information consent forms. Assign them in TherapyAppointment (older charter-school clients are not assigned automatically).",
+			),
+		).toBe("Charter school release forms not assigned in TherapyAppointment");
 	});
 
 	it("leaves a reason with only 'Message:' unchanged", () => {
@@ -584,5 +593,26 @@ describe("userBadgeStyle", () => {
 		const style = userBadgeStyle("Jane Doe");
 		expect(style.backgroundColor).toMatch(/^hsl\(\d+ 55% 40%\)$/);
 		expect(style.color).toBe("white");
+	});
+});
+
+describe("uniqueFailureReasons", () => {
+	it("sanitizes traces and collapses repeats", () => {
+		const prefix = "Could not assign charter-school consent forms: ";
+		expect(
+			uniqueFailureReasons([
+				{ reason: `${prefix}Message: x\nStacktrace:\n(No symbol) [0x1]` },
+				{ reason: `${prefix}Message: x\nStacktrace:\n(No symbol) [0x2]` },
+				{ reason: "docs not signed" },
+				{ reason: "docs not signed" },
+			]),
+		).toEqual([
+			"Could not assign charter-school consent forms (automation error)",
+			"docs not signed",
+		]);
+	});
+
+	it("returns an empty list for no failures", () => {
+		expect(uniqueFailureReasons(undefined)).toEqual([]);
 	});
 });

@@ -42,7 +42,7 @@ import {
 	getInsuranceShortNamesList,
 	isNotesOnlyClientId,
 	resolveInsuranceShortName,
-	sanitizeFailureReason,
+	uniqueFailureReasons,
 } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { AdminReviewSection } from "./admin-review/AdminReviewSection";
@@ -286,9 +286,9 @@ export function Client({
 		const capitalize = (text: string) =>
 			`${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 
-		const blockers: string[] = (clientFailures ?? [])
-			.filter((failure) => failure.daEval !== "Records")
-			.map((failure) => capitalize(sanitizeFailureReason(failure.reason)));
+		const blockers: string[] = uniqueFailureReasons(
+			(clientFailures ?? []).filter((failure) => failure.daEval !== "Records"),
+		).map(capitalize);
 
 		blockers.push(...getHoldBlockers(client));
 

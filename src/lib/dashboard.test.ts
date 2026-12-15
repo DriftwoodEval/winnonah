@@ -536,6 +536,18 @@ describe("getClientFailureSections", () => {
 		).toEqual(["Failure: Portal not opened", "Failure: Docs not signed"]);
 	});
 
+	it("lists a reason once when failures differ only by trace address", () => {
+		const prefix = "Could not assign charter-school consent forms: ";
+		expect(
+			getClientFailureSections([
+				failure({ reason: `${prefix}Message: x\nStacktrace:\n[0x1]` }),
+				failure({ reason: `${prefix}Message: x\nStacktrace:\n[0x2]` }),
+			]),
+		).toEqual([
+			"Failure: Could not assign charter-school consent forms (automation error)",
+		]);
+	});
+
 	it("excludes resolved failures", () => {
 		expect(
 			getClientFailureSections([

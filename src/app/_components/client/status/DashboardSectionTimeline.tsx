@@ -71,17 +71,21 @@ export function DashboardSectionTimeline({ clientId }: { clientId: number }) {
 										No matching section
 									</p>
 								) : (
-									entry.sections.map((section) => (
-										<p
-											className={cn(
-												"text-xs leading-tight",
-												sectionTextClass(section),
-											)}
-											key={section}
-										>
-											{sectionDisplayText(section)}
-										</p>
-									))
+									// Old snapshots can hold several failures that read the same
+									// once cleaned up, so list each line once.
+									[...new Set(entry.sections.map(sectionDisplayText))].map(
+										(text) => (
+											<p
+												className={cn(
+													"text-xs leading-tight",
+													sectionTextClass(text),
+												)}
+												key={text}
+											>
+												{text}
+											</p>
+										),
+									)
 								)}
 							</div>
 						))}

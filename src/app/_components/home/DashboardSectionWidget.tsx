@@ -25,6 +25,7 @@ import {
 	SECTION_RECORDS_REQUESTED_NOT_RETURNED,
 } from "~/lib/dashboard";
 import type { Client, FullClientInfo } from "~/lib/models";
+import { uniqueFailureReasons } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 interface DashboardSectionWidgetProps {
@@ -197,14 +198,14 @@ function DashboardClientRow({
 								Paused
 							</Badge>
 						)}
-						{full.failures?.map((f) => (
+						{uniqueFailureReasons(full.failures).map((reason) => (
 							<Badge
 								className="shrink-0"
-								key={f.reason}
+								key={reason}
 								size="sm"
 								variant="destructive"
 							>
-								{f.reason}
+								{reason}
 							</Badge>
 						))}
 					</span>

@@ -168,6 +168,13 @@ export function formatError(message: string): string {
 // and only the display is cleaned up.
 const SELENIUM_TRACE = /message:[\s\S]*stacktrace:/i;
 
+// The records request script's current short reason for a charter-school
+// client with no release forms, and the long wording older rows still hold.
+const CHARTER_FORMS_REASON =
+	"Charter school release forms not assigned in TherapyAppointment";
+const LEGACY_CHARTER_FORMS_REASON =
+	/^client is marked charter school but has no charter school release/i;
+
 /**
  * Failure reasons are normally short, human-written strings ("docs not
  * signed", "too young"), but a raw Selenium stack trace can also land in the
@@ -176,12 +183,28 @@ const SELENIUM_TRACE = /message:[\s\S]*stacktrace:/i;
  * per run, so dropping it also lets identical failures dedupe.
  */
 export function sanitizeFailureReason(reason: string): string {
+	if (LEGACY_CHARTER_FORMS_REASON.test(reason.trim())) {
+		return CHARTER_FORMS_REASON;
+	}
 	const match = SELENIUM_TRACE.exec(reason);
 	if (!match) return reason;
 	const prefix = reason.slice(0, match.index).trim().replace(/:$/, "");
 	return prefix
 		? `${prefix} (automation error)`
 		: "automation error, remaining questionnaires must be sent manually";
+}
+
+/**
+ * Display strings for a client's failures: each reason sanitized, with repeats
+ * removed. Identical failures recorded on different runs, or traces that
+ * differ only by address, collapse to one entry.
+ */
+export function uniqueFailureReasons(
+	failures: { reason: string }[] | undefined,
+): string[] {
+	return [
+		...new Set((failures ?? []).map((f) => sanitizeFailureReason(f.reason))),
+	];
 }
 
 export const getInsuranceShortName = (

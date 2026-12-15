@@ -35,7 +35,7 @@ import {
 	SECTION_RECORDS_REQUESTED_NOT_RETURNED,
 } from "~/lib/dashboard";
 import type { FullClientInfo } from "~/lib/models";
-import { userBadgeStyle } from "~/lib/utils";
+import { uniqueFailureReasons, userBadgeStyle } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { AddToSchedulingButton } from "./AddToSchedulingButton";
 import {
@@ -225,12 +225,12 @@ function PunchListAccordionItem({
 								>
 									<div className="flex items-center justify-between gap-4">
 										<Link
-											className="block grow no-underline! hover:no-underline!"
+											className="block min-w-0 grow no-underline! hover:no-underline!"
 											href={`/clients/${client.hash}${isOutreachSection ? "?tab=referral" : ""}`}
 										>
 											<div>
 												<div className="flex items-center justify-between">
-													<div className="flex items-center gap-2">
+													<div className="flex flex-wrap items-center gap-2">
 														{punchClient.color &&
 															isClientColor(punchClient.color) && (
 																<span
@@ -290,16 +290,18 @@ function PunchListAccordionItem({
 																note={dismissals.noteFor(client.id)}
 															/>
 														)}
-														{client.failures?.map((failure) => (
-															<Badge
-																className="hidden md:inline-block"
-																key={failure.reason}
-																size="sm"
-																variant="destructive"
-															>
-																{failure.reason}
-															</Badge>
-														))}
+														{uniqueFailureReasons(client.failures).map(
+															(reason) => (
+																<Badge
+																	className="hidden md:inline-block"
+																	key={reason}
+																	size="sm"
+																	variant="destructive"
+																>
+																	{reason}
+																</Badge>
+															),
+														)}
 														{isRecordsNotReturnedSection &&
 															punchClient.evaluationInProcess && (
 																<Badge
@@ -355,16 +357,18 @@ function PunchListAccordionItem({
 													punchClient.autismStop ||
 													punchClient.pause) && (
 													<div className="mt-1 md:hidden">
-														{client.failures?.map((failure) => (
-															<Badge
-																className="mr-1 inline-block"
-																key={failure.reason}
-																size="sm"
-																variant="destructive"
-															>
-																{failure.reason}
-															</Badge>
-														))}
+														{uniqueFailureReasons(client.failures).map(
+															(reason) => (
+																<Badge
+																	className="mr-1 inline-block"
+																	key={reason}
+																	size="sm"
+																	variant="destructive"
+																>
+																	{reason}
+																</Badge>
+															),
+														)}
 														{isRecordsNotReturnedSection &&
 															punchClient.evaluationInProcess && (
 																<Badge

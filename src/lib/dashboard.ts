@@ -12,7 +12,7 @@ import {
 	isBabyNetInsurance,
 	isNotesOnlyClientId,
 	localDateToDateOnly,
-	sanitizeFailureReason,
+	uniqueFailureReasons,
 } from "./utils";
 
 /**
@@ -826,10 +826,9 @@ export function getClientIssueListSections(client: IssueListClient): string[] {
 export function getClientFailureSections(
 	failures: Failure[] | undefined,
 ): string[] {
-	return (failures ?? []).filter(isActiveFailure).map((f) => {
-		const reason = sanitizeFailureReason(f.reason);
-		return `Failure: ${reason.charAt(0).toUpperCase()}${reason.slice(1)}`;
-	});
+	return uniqueFailureReasons((failures ?? []).filter(isActiveFailure)).map(
+		(reason) => `Failure: ${reason.charAt(0).toUpperCase()}${reason.slice(1)}`,
+	);
 }
 
 export function getClientMatchedSections(
