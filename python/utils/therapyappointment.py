@@ -251,11 +251,14 @@ def _loop_therapists(driver: WebDriver, func: Callable):
                 timeout=5,
             )
             therapist_npi = npi_element.text.split()[0]
-            func(driver, therapist_npi)
-
         except (NoSuchElementException, TimeoutException):
             logger.error(f"Could not find NPI for {target['name']}, skipping!")
             continue
+
+        try:
+            func(driver, therapist_npi)
+        except (NoSuchElementException, TimeoutException):
+            logger.exception(f"Export/download failed for {target['name']}, skipping!")
 
     logger.debug("Completed therapist loop")
 
