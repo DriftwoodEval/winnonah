@@ -27,7 +27,7 @@ ENV CHROME_BIN=/usr/bin/chromium \
 ENV OMP_THREAD_LIMIT=1
 
 FROM base AS test
-CMD ["uv", "run", "pytest"]
+CMD ["uv", "run", "pytest", "--no-cov"]
 
 FROM base AS runner
 
