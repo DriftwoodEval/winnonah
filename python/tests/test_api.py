@@ -604,6 +604,7 @@ class TestMovePlaceholderOrder:
             "get_client_name": lambda _id: "Client",
             "get_client_dob": lambda _id: None,
             "get_client_asd_adhd": lambda _id: None,
+            "get_client_language_note": lambda _id: None,
             "get_gcal_event": lambda *_: None,
             "get_client_drive_id": lambda _id: None,
             "get_evaluator_email": lambda _npi: "new@example.com",
