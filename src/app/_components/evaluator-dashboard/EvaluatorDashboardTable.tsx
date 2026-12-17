@@ -32,7 +32,7 @@ import {
 import type { RouterOutputs } from "~/trpc/react";
 import { api } from "~/trpc/react";
 import { AppointmentNoteCell } from "./AppointmentNoteCell";
-import { DueDateCell } from "./DueDateCell";
+import { DueDateCell, isDue } from "./DueDateCell";
 import { LastTaskDateCell } from "./LastTaskDateCell";
 import { ReportCompleteButton } from "./ReportCompleteButton";
 import { ShowAnywayCheckbox } from "./ShowAnywayCheckbox";
@@ -102,11 +102,6 @@ const GROUP_LABELS = {
 function groupOf(startTime: Date, now: Date): keyof typeof GROUP_LABELS {
 	if (startTime > now) return "upcoming";
 	return now.getTime() - startTime.getTime() <= WEEK_MS ? "recent" : "older";
-}
-
-// A date-only due date is overdue from the start of its day, in the viewer's local time.
-function isDue(dueDate: string, now: Date) {
-	return (dateOnlyToLocalDate(dueDate) as Date) <= now;
 }
 
 export function EvaluatorDashboardTable({

@@ -1,10 +1,15 @@
 "use client";
 
 import { DatePicker } from "@ui/date-picker";
-import { format } from "date-fns";
+import { endOfDay, format } from "date-fns";
 import { toast } from "sonner";
 import { cn, dateOnlyToLocalDate } from "~/lib/utils";
 import { api } from "~/trpc/react";
+
+// A date-only due date is overdue once its day ends (11:59 PM), in the viewer's local time.
+export function isDue(dueDate: string, now: Date) {
+	return endOfDay(dateOnlyToLocalDate(dueDate) as Date) < now;
+}
 
 interface DueDateCellProps {
 	appointmentId: string;
@@ -21,7 +26,7 @@ export function DueDateCell({
 }: DueDateCellProps) {
 	const utils = api.useUtils();
 	const localDueDate = dateOnlyToLocalDate(effectiveDueDate) as Date;
-	const isOverdue = localDueDate <= new Date();
+	const isOverdue = isDue(effectiveDueDate, new Date());
 
 	const setOverride = api.evaluatorDashboard.setDueDateOverride.useMutation({
 		onSuccess: () => {
