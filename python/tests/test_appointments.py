@@ -613,3 +613,17 @@ class TestFormatAgeAt:
             7, date(2024, 1, 15), None, date(2026, 5, 20)
         )
         assert description == "Age: 2 years, 4 months\nClient ID: 7"
+
+
+class TestBuildPlaceholderTitleLanguageNote:
+    def test_language_note_goes_before_location_tag(self):
+        assert (
+            build_placeholder_title("Jane Doe", "DA", "COL", "ASD", "Spanish")
+            == "plchldr Jane Doe DA ASD (Spanish) [COL-D]"
+        )
+
+    def test_no_note_leaves_title_unchanged(self):
+        assert (
+            build_placeholder_title("Jane Doe", "DA", "COL", None, None)
+            == "plchldr Jane Doe DA [COL-D]"
+        )

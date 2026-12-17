@@ -54,6 +54,7 @@ from utils.constants import (
     TABLE_IN_PERSON_ASSESSMENT_HISTORY,
     TABLE_INSURANCE,
     TABLE_INSURANCE_ALIAS,
+    TABLE_INTERPRETER,
     TABLE_NOTE,
     TABLE_NOTE_HISTORY,
     TABLE_PYTHON_CONFIG,
@@ -2538,6 +2539,34 @@ def get_client_asd_adhd(
         )
         row = cursor.fetchone()
         return row["asdAdhd"] if row else None
+
+
+@provide_connection
+def get_client_language_note(
+    client_id: int, connection: Connection[DictCursor]
+) -> str | None:
+    """Returns the language and interpreter text for a calendar title, or None.
+
+    The language shows only when it is not English. The interpreter shows when
+    the client has one. Examples: "Spanish", "Spanish, interpreter Ana Lopez".
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT c.language, i.name AS interpreterName FROM {TABLE_CLIENT} c "
+            f"LEFT JOIN {TABLE_INTERPRETER} i ON c.interpreterId = i.id "
+            "WHERE c.id = %s",
+            (client_id,),
+        )
+        row = cursor.fetchone()
+    if not row:
+        return None
+    language = (row["language"] or "").strip()
+    parts = []
+    if language and language.lower() != "english":
+        parts.append(language)
+    if row["interpreterName"]:
+        parts.append(f"interpreter {row['interpreterName']}")
+    return ", ".join(parts) or None
 
 
 @provide_connection

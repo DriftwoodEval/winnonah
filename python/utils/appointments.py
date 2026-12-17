@@ -1801,6 +1801,7 @@ def build_placeholder_title(
     da_eval: DAEvalType,
     location_key: str,
     asd_adhd: str | None = None,
+    language_note: str | None = None,
 ) -> str:
     """Build a placeholder calendar event title in the standard [LOC-TYPE] format.
 
@@ -1811,7 +1812,10 @@ def build_placeholder_title(
         ("Jane Doe", "DAEVAL", "COL") -> "plchldr Jane Doe DAEVAL [COL-DE]"
         ("Jane Doe", "DA", "Virtual", "ASD+ADHD") -> "plchldr Jane Doe DA ASD+ADHD [V]"
     """
-    return f"plchldr {build_real_title(client_name, da_eval, location_key, asd_adhd)}"
+    real_title = build_real_title(
+        client_name, da_eval, location_key, asd_adhd, language_note
+    )
+    return f"plchldr {real_title}"
 
 
 def build_real_title(
@@ -1819,6 +1823,7 @@ def build_real_title(
     da_eval: DAEvalType,
     location_key: str,
     asd_adhd: str | None = None,
+    language_note: str | None = None,
 ) -> str:
     """Build a calendar event title in the standard format.
 
@@ -1838,7 +1843,8 @@ def build_real_title(
         tag = f"[{location_key}-{type_letter_map[da_eval]}]"
 
     type_part = f" {asd_adhd}" if asd_adhd else ""
-    return f"{client_name} {da_eval}{type_part} {tag}"
+    note_part = f" ({language_note})" if language_note else ""
+    return f"{client_name} {da_eval}{type_part}{note_part} {tag}"
 
 
 _LOCATION_TAG_RE = re.compile(r"\[(?:[A-Z]+-[A-Z]+|V)\]")

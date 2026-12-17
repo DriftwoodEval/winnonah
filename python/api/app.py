@@ -49,6 +49,7 @@ from utils.database import (
     get_client_dob,
     get_client_drive_id,
     get_client_eligibility_debug,
+    get_client_language_note,
     get_client_name,
     get_client_placeholder_appointments,
     get_db,
@@ -1111,6 +1112,7 @@ def create_placeholder_appointment(
         request.da_eval,
         request.location_key,
         get_client_asd_adhd(request.client_id),
+        get_client_language_note(request.client_id),
     )
     description = build_placeholder_description(
         request.client_id, client_dob, client_drive_id, start_time_business.date()
@@ -1329,6 +1331,7 @@ def move_placeholder_appointment(
         da_eval,
         request.location_key,
         get_client_asd_adhd(appointment["clientId"]),
+        get_client_language_note(appointment["clientId"]),
     )
     fresh_description = build_placeholder_description(
         appointment["clientId"],
