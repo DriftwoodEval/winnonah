@@ -708,6 +708,12 @@ function renderColumnCellContent(
 	}
 }
 
+// An unchecked checkbox cell in the sheet comes through as "FALSE"; treat it as empty.
+function getSheetPaValue(punchRow: PUNCH_SCHEMA | undefined) {
+	const value = punchRow?.["PA Expiration"];
+	return value?.toUpperCase() === "FALSE" ? undefined : value;
+}
+
 // The Punchlist's "PA Expiration" cell holds a status until the real date
 // arrives. The EMR's prior auth date wins, then a date typed in the sheet.
 function getPriorAuthText(
@@ -716,7 +722,7 @@ function getPriorAuthText(
 	punchLoaded: boolean,
 ) {
 	if (client.priorAuthDate) return formatShortDate(client.priorAuthDate, "—");
-	const sheetValue = punchRow?.["PA Expiration"];
+	const sheetValue = getSheetPaValue(punchRow);
 	if (isPunchDate(sheetValue)) return formatShortDate(sheetValue, "—");
 	if (!punchRow) return punchLoaded ? "Not on list" : "—";
 	return sheetValue ?? "—";
@@ -743,7 +749,7 @@ function PriorAuthCell({
 			}),
 	});
 
-	const sheetValue = punchRow?.["PA Expiration"];
+	const sheetValue = getSheetPaValue(punchRow);
 	const hasDate = Boolean(client.priorAuthDate) || isPunchDate(sheetValue);
 	const isStatus = (PA_STATUSES as readonly string[]).includes(
 		sheetValue ?? "",
