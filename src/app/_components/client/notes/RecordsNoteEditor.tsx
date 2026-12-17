@@ -159,6 +159,8 @@ export function RecordsNoteEditor({
 		onSuccess: () => {
 			utils.clients.getOne.invalidate({ value: clientId.toString() });
 			utils.externalRecords.getExternalRecordByClientId.invalidate(clientId);
+			// Dashboard section badges depend on recordsNeeded.
+			utils.google.getDashboardData.invalidate();
 			warnIfPaused("The records status");
 		},
 		onError: (error) => handleError(error, "update client 'Needed' status"),

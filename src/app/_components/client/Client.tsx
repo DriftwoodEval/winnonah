@@ -236,6 +236,7 @@ export function Client({
 	const updateRecordsNeededMutation = api.clients.update.useMutation({
 		onSuccess: () => {
 			refetchClient();
+			utils.google.getDashboardData.invalidate();
 		},
 		onError: (error) => {
 			log.error(error, "Failed to update records needed");
