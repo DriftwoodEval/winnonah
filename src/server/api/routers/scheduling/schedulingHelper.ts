@@ -8,7 +8,11 @@ import {
 	mergeOutOfOfficeEvents,
 	splitAvailabilityByOOO,
 } from "~/lib/integrations/google";
-import { formatInBusinessTime, getAppointmentsRequired } from "~/lib/utils";
+import {
+	formatInBusinessTime,
+	getAppointmentsRequired,
+	getClosestOfficeKey,
+} from "~/lib/utils";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
 import {
 	type Context,
@@ -20,6 +24,7 @@ import {
 	appointments,
 	clients,
 	evaluators,
+	officeDriveTimes,
 	offices,
 	schedulingClients,
 } from "~/server/db/schema";
@@ -80,6 +85,8 @@ export const schedulingHelperRouter = createTRPCRouter({
 					asdAdhd: true,
 					primaryInsurance: true,
 					secondaryInsurance: true,
+					latitude: true,
+					longitude: true,
 				},
 			});
 			const allInsurances = await ctx.db.query.insurances.findMany({
@@ -89,13 +96,42 @@ export const schedulingHelperRouter = createTRPCRouter({
 				},
 			});
 
+			// Same fallback the scheduling table shows: the queued office, else the
+			// closest one. Without it the helper opens with no office selected.
+			let office = row?.office ?? null;
+			if (!office && client?.latitude && client.longitude) {
+				const [allOffices, driveTimes] = await Promise.all([
+					ctx.db.query.offices.findMany({ where: eq(offices.archived, false) }),
+					ctx.db
+						.select({
+							officeKey: officeDriveTimes.officeKey,
+							distanceMiles: officeDriveTimes.distanceMiles,
+						})
+						.from(officeDriveTimes)
+						.where(eq(officeDriveTimes.clientId, input.clientId)),
+				]);
+				const driveMiles = new Map<string, number>();
+				for (const d of driveTimes) {
+					if (d.distanceMiles !== null) {
+						driveMiles.set(d.officeKey, parseFloat(d.distanceMiles));
+					}
+				}
+				office =
+					getClosestOfficeKey(
+						parseFloat(client.latitude),
+						parseFloat(client.longitude),
+						allOffices,
+						driveMiles,
+					) ?? null;
+			}
+
 			return {
 				appointmentsRequired: client
 					? (getAppointmentsRequired(client, allInsurances) ?? null)
 					: null,
 				dob: client?.dob ?? null,
 				asdAdhd: client?.asdAdhd ?? null,
-				office: row?.office ?? null,
+				office,
 				evaluatorNpi: row?.evaluator ?? null,
 				code: row?.code ?? null,
 			};
