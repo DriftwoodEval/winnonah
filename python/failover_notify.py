@@ -2,7 +2,7 @@
 
 Invoked from the failover shell scripts on the host:
 
-    docker exec winnonah-python python failover_notify.py failover
+    docker exec winnonah-python python failover_notify.py failover "<reason>"
     docker exec winnonah-python python failover_notify.py failback
 
 Recipients come from the ERROR_EMAILS env var (comma separated). Mail is sent
@@ -39,12 +39,15 @@ MESSAGES = {
 def main() -> int:
     load_dotenv()
 
-    if len(sys.argv) != 2 or sys.argv[1] not in MESSAGES:
-        logger.error("Usage: failover_notify.py <failover|failback>")
+    if len(sys.argv) not in (2, 3) or sys.argv[1] not in MESSAGES:
+        logger.error("Usage: failover_notify.py <failover|failback> [reason]")
         return 2
 
     event = sys.argv[1]
     subject, body = MESSAGES[event]
+    # The failover script passes why the primary was declared down.
+    if event == "failover" and len(sys.argv) == 3 and sys.argv[2]:
+        body += f"\n\nReason: {sys.argv[2]}."
 
     recipients = [
         addr.strip()

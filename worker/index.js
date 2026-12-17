@@ -20,7 +20,8 @@ export default {
 			const updatedAt = (await env.FAILOVER_KV.get("state_updated_at")) || "";
 			const slackTs = (await env.FAILOVER_KV.get("slack_ts")) || "";
 			const slackText = (await env.FAILOVER_KV.get("slack_text")) || "";
-			return Response.json({ state, updatedAt, slackTs, slackText });
+			const reason = (await env.FAILOVER_KV.get("failover_reason")) || "";
+			return Response.json({ state, updatedAt, slackTs, slackText, reason });
 		}
 
 		if (request.method === "POST" && url.pathname === "/ack") {
@@ -35,6 +36,7 @@ export default {
 			} else if (body.event === "failback_complete") {
 				await env.FAILOVER_KV.put("state", "normal");
 				await env.FAILOVER_KV.put("state_updated_at", new Date().toISOString());
+				await env.FAILOVER_KV.delete("failover_reason");
 			}
 			return new Response("ok");
 		}
@@ -57,7 +59,7 @@ async function runCheck(env) {
 	}
 
 	// Normal state. Run health check.
-	const ok = await checkPrimary();
+	const { ok, reason } = await checkPrimary();
 
 	if (ok) {
 		// Primary is healthy. If we had a pending failure recorded, clear it.
@@ -103,7 +105,7 @@ async function runCheck(env) {
 			const remaining = Math.round((FAILURE_CONFIRM_MS - elapsed) / 1000);
 			await slack(
 				env,
-				`Primary has been unhealthy for ${seconds}s. Failover will trigger in ~${remaining}s if it does not recover.`,
+				`Primary has been unhealthy for ${seconds}s (${reason}). Failover will trigger in ~${remaining}s if it does not recover.`,
 			);
 		}
 		return;
@@ -114,23 +116,50 @@ async function runCheck(env) {
 
 	// Primary has been down for long enough. Trigger failover.
 	await env.FAILOVER_KV.put("state", "failover");
+	await env.FAILOVER_KV.put("failover_reason", reason);
 	await env.FAILOVER_KV.put("state_updated_at", new Date().toISOString());
 	await env.FAILOVER_KV.delete("pending_failure");
 	const minutes = Math.round(elapsed / 60000);
 	await slack(
 		env,
-		`Primary has been down for ~${minutes} minute(s). Failover triggered, the standby picks it up within about a minute.`,
+		`Primary has been down for ~${minutes} minute(s) (${reason}). Failover triggered, the standby picks it up within about a minute.`,
 	);
 }
 
+// Cloudflare's own error codes for a tunnel or origin it can't reach.
+const CLOUDFLARE_ORIGIN_ERRORS = {
+	502: "bad gateway, the tunnel is up but the app is not answering",
+	521: "origin refused the connection",
+	522: "origin connection timed out",
+	523: "origin unreachable",
+	524: "origin timed out",
+	530: "tunnel is down or the server has no internet",
+};
+
+// Checks the primary's health endpoint. When it fails, reason says how, in
+// words staff can act on (timeout, tunnel down, app error).
 async function checkPrimary() {
 	try {
 		const res = await fetch("https://emr.driftwoodeval.com/api/health", {
 			signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
 		});
-		return res.ok;
-	} catch {
-		return false;
+		if (res.ok) return { ok: true, reason: "" };
+		const hint = CLOUDFLARE_ORIGIN_ERRORS[res.status];
+		return {
+			ok: false,
+			reason: `health check returned HTTP ${res.status}${hint ? `: ${hint}` : ""}`,
+		};
+	} catch (error) {
+		if (error?.name === "TimeoutError") {
+			return {
+				ok: false,
+				reason: `no answer within ${CHECK_TIMEOUT_MS / 1000}s, the server or its internet may be down`,
+			};
+		}
+		return {
+			ok: false,
+			reason: `could not connect: ${error?.message ?? error}`,
+		};
 	}
 }
 

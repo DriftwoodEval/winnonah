@@ -44,6 +44,19 @@ fi
 log "=== FAILOVER STARTING ==="
 slack "Standby is taking over."
 
+# Say why. The worker reports how the public health check failed. The standby
+# adds whether the primary host still answers over Tailscale: if it does, the
+# machine and its network are fine and the app or tunnel is the problem. If it
+# does not, the machine is off or its internet is down.
+if timeout 5 bash -c "exec 3<>/dev/tcp/${PRIMARY_TAILSCALE_IP}/22" 2>/dev/null; then
+  host_status="the primary host still answers over Tailscale, so the app or tunnel is the problem"
+else
+  host_status="the primary host does not answer over Tailscale, so it is off or has lost its internet"
+fi
+FAILOVER_REASON="${FAILOVER_REASON:-unknown}; ${host_status}"
+log "Reason: ${FAILOVER_REASON}"
+slack "Reason: ${FAILOVER_REASON}."
+
 # 1. STONITH -   background loop, does not block failover
 stonith_loop() {
   echo "[$(date '+%H:%M:%S')] STONITH: Starting indefinite attempts against primary (${PRIMARY_TAILSCALE_IP})" >> "$STONITH_LOG"
@@ -175,7 +188,7 @@ curl -sf -X POST \
   || log "Could not ack to worker, non-fatal."
 
 # 5. Email notification (Slack already covered each step above)
-docker exec winnonah-python uv run failover_notify.py failover \
+docker exec winnonah-python uv run failover_notify.py failover "${FAILOVER_REASON}" \
   || log "Could not send failover email, non-fatal."
 
 log "=== FAILOVER COMPLETE ==="

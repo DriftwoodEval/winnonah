@@ -33,7 +33,10 @@ SLACK_TS=$(echo "${response}" | python3 -c \
   "import sys,json; print(json.load(sys.stdin).get('slackTs', ''))" 2>/dev/null || echo "")
 SLACK_TEXT=$(echo "${response}" | python3 -c \
   "import sys,json; print(json.load(sys.stdin).get('slackText', ''))" 2>/dev/null || echo "")
-export SLACK_TS SLACK_TEXT
+# Why the worker declared the primary down (e.g. "no answer within 6s").
+FAILOVER_REASON=$(echo "${response}" | python3 -c \
+  "import sys,json; print(json.load(sys.stdin).get('reason', ''))" 2>/dev/null || echo "")
+export SLACK_TS SLACK_TEXT FAILOVER_REASON
 log "Worker state: ${state}"
 
 case "${state}" in

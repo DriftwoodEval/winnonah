@@ -78,7 +78,7 @@ three minutes.
 The standby checks the monitor once a minute. When it sees that a failover
 has been ordered, it runs its takeover script. The site is usually back within a minute or two of that. The steps:
 
-1. **Announce.** "Standby is taking over" is added to the incident's Slack message.
+1. **Announce.** "Standby is taking over" is added to the incident's Slack message, followed by the reason: how the health check failed (timeout, tunnel down, app error) and whether the primary host still answers over the private network. If it does, the app or tunnel is the problem. If it does not, the machine is off or has lost its internet. The same reason goes in the email.
 2. **Fence the primary (STONITH).** The standby starts trying, in the
    background, to reach the primary over the private network and forcibly
    shut its containers down. This is a safety measure explained below. It
