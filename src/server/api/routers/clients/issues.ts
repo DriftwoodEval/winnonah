@@ -69,6 +69,7 @@ export const issuesRouter = createTRPCRouter({
 				districtErrors,
 				babyNetErrors,
 				adultClients,
+				expiringPaNoEval,
 				notInTA,
 				dropList,
 				autismStops,
@@ -101,6 +102,9 @@ export const issuesRouter = createTRPCRouter({
 				),
 				load(can("issues:adult-clients"), () =>
 					caller.clients.getAdultClients(),
+				),
+				load(can("issues:expiring-pa-no-eval"), () =>
+					caller.clients.getExpiringPaNoEval(),
 				),
 				load(can("issues:not-in-ta"), () => caller.clients.getNotInTAErrors()),
 				load(can("issues:droplist"), () => caller.clients.getDropList()),
@@ -166,6 +170,7 @@ export const issuesRouter = createTRPCRouter({
 				districtErrors,
 				babyNetErrors,
 				adultClients,
+				expiringPaNoEval,
 				notInTA,
 				dropList,
 				autismStops,

@@ -30,6 +30,10 @@ export function useIssueCounts(
 		undefined,
 		query(can("issues:adult-clients")),
 	);
+	const { data: expiringPaNoEval } = api.clients.getExpiringPaNoEval.useQuery(
+		undefined,
+		query(can("issues:expiring-pa-no-eval")),
+	);
 	const { data: notInTAErrors } = api.clients.getNotInTAErrors.useQuery(
 		undefined,
 		query(can("issues:not-in-ta")),
@@ -148,6 +152,7 @@ export function useIssueCounts(
 			districtErrors,
 			babyNetErrors,
 			adultClients,
+			expiringPaNoEval,
 			notInTA: notInTAErrors,
 			dropList,
 			notesOnly: notesOnlyClients,

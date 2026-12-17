@@ -1,14 +1,16 @@
-import { format, subBusinessDays } from "date-fns";
+import { addDays, format, subBusinessDays } from "date-fns";
 import {
 	and,
 	asc,
 	count,
 	eq,
 	getTableColumns,
+	gte,
 	inArray,
 	isNotNull,
 	isNull,
 	lt,
+	lte,
 	not,
 	sql,
 } from "drizzle-orm";
@@ -23,6 +25,7 @@ import {
 	getInsuranceShortNamesList,
 	getMedicaidInsuranceShortName,
 	isPolicyActive,
+	localDateToDateOnly,
 } from "~/lib/utils";
 import type { Context } from "~/server/api/trpc";
 import {
@@ -46,6 +49,47 @@ import {
 import { resolveApplicableRules } from "~/server/services/questionnaire-rules";
 
 const isNotesOnly = eq(sql`LENGTH(${clients.id})`, 5);
+
+/** Days before a prior authorization (PA) expires that an unscheduled evaluation is flagged. */
+const PA_EXPIRING_DAYS = 30;
+
+/**
+ * Active clients whose PA expires within the next 30 days (already-expired PAs
+ * are excluded) and who have no evaluation appointment (placeholders count) in their current session.
+ */
+export async function getExpiringPaNoEvalList(db: Context["db"]) {
+	const today = localDateToDateOnly(new Date()) as string;
+	const cutoff = localDateToDateOnly(
+		addDays(new Date(), PA_EXPIRING_DAYS),
+	) as string;
+
+	return db
+		.select({
+			...getTableColumns(clients),
+			additionalInfo: sql<string>`CONCAT(
+				'(PA expires: ',
+				DATE_FORMAT(${clients.precertExpires}, '%m/%d/%y'),
+				')'
+			)`,
+		})
+		.from(clients)
+		.where(
+			and(
+				eq(clients.status, true),
+				not(isNotesOnly),
+				gte(clients.precertExpires, today),
+				lte(clients.precertExpires, cutoff),
+				sql`NOT EXISTS (
+					SELECT 1 FROM ${appointments}
+					WHERE ${appointments.clientId} = ${clients.id}
+					AND ${appointments.cancelled} = 0
+					AND ${appointments.daEval} IN ('EVAL', 'DAEVAL')
+					AND (${clients.sessionStartedAt} IS NULL OR ${appointments.startTime} >= ${clients.sessionStartedAt})
+				)`,
+			),
+		)
+		.orderBy(asc(clients.precertExpires));
+}
 
 /**
  * Clients whose records are needed but haven't been reviewed/received in the

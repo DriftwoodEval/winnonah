@@ -193,6 +193,13 @@ export const HOME_WIDGET_DEFS: HomeWidgetDef[] = [
 		sizing: "content",
 	},
 	{
+		id: "expiring-pa-no-eval",
+		label: "PA Expiring, No Evaluation Scheduled",
+		permission: "issues:expiring-pa-no-eval",
+		category: "issues",
+		sizing: "content",
+	},
+	{
 		id: "not-in-ta",
 		label: "Not in TA",
 		permission: "issues:not-in-ta",

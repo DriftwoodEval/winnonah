@@ -113,6 +113,8 @@ export function IssueWidgetById({ id }: { id: string }) {
 			return <BabyNetAgeoutWidget />;
 		case "adult-clients":
 			return <AdultClientsWidget />;
+		case "expiring-pa-no-eval":
+			return <ExpiringPaNoEvalWidget />;
 		case "not-in-ta":
 			return <NotInTAWidget />;
 		case "droplist":
@@ -466,6 +468,26 @@ function AdultClientsWidget() {
 			permission="issues:adult-clients"
 			rowAction={(client) => <ClientAgeLabel client={client} />}
 			title="Clients 22 and Over"
+		/>
+	);
+}
+
+function ExpiringPaNoEvalWidget() {
+	const can = useCheckPermission();
+	const { data, isLoading, isError, refetch } =
+		api.clients.getExpiringPaNoEval.useQuery(undefined, {
+			refetchInterval: 60_000,
+			enabled: can("issues:expiring-pa-no-eval"),
+		});
+	return (
+		<SimpleIssueWidget
+			clients={data}
+			description="Active clients whose PA expires within the next 30 days and have no evaluation scheduled, soonest first."
+			isError={isError}
+			isLoading={isLoading}
+			onRetry={refetch}
+			permission="issues:expiring-pa-no-eval"
+			title="PA Expiring, No Evaluation Scheduled"
 		/>
 	);
 }

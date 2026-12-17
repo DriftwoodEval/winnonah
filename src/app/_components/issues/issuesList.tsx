@@ -1258,6 +1258,16 @@ export function IssuesList() {
 		enabled: can("issues:adult-clients"),
 	});
 
+	const {
+		data: expiringPaNoEval,
+		isLoading: isLoadingExpiringPaNoEval,
+		isError: isErrorExpiringPaNoEval,
+		refetch: refetchExpiringPaNoEval,
+	} = api.clients.getExpiringPaNoEval.useQuery(undefined, {
+		refetchInterval: 60_000,
+		enabled: can("issues:expiring-pa-no-eval"),
+	});
+
 	const { mutate: autoUpdateBabyNet } =
 		api.clients.autoUpdateBabyNet.useMutation({
 			onSuccess: (data) => {
@@ -1820,6 +1830,23 @@ export function IssuesList() {
 						description="Active clients who are 22 or older, oldest first."
 						rowAction={(client) => <ClientAgeLabel client={client} />}
 						title={ISSUE_TITLES.adultClients}
+					/>
+				)}
+			</GuardedIssue>
+		),
+		expiringPaNoEval: (
+			<GuardedIssue
+				isError={isErrorExpiringPaNoEval}
+				isLoading={isLoadingExpiringPaNoEval}
+				onRetry={refetchExpiringPaNoEval}
+				permission={ISSUE_LIST_PERMISSIONS.expiringPaNoEval}
+				title={ISSUE_TITLES.expiringPaNoEval}
+			>
+				{expiringPaNoEval && expiringPaNoEval.length !== 0 && (
+					<IssueList
+						clients={expiringPaNoEval}
+						description="Active clients whose PA expires within the next 30 days and have no evaluation scheduled, soonest first."
+						title={ISSUE_TITLES.expiringPaNoEval}
 					/>
 				)}
 			</GuardedIssue>

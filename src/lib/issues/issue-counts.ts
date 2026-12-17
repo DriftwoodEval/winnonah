@@ -23,6 +23,7 @@ export interface IssueListData {
 	districtErrors?: Clients["getDistrictErrors"];
 	babyNetErrors?: Clients["getBabyNetErrors"];
 	adultClients?: Clients["getAdultClients"];
+	expiringPaNoEval?: Clients["getExpiringPaNoEval"];
 	notInTA?: Clients["getNotInTAErrors"];
 	dropList?: Clients["getDropList"];
 	notesOnly?: Clients["getNotesOnlyClients"];
@@ -101,6 +102,10 @@ export function buildIssueCounts(
 		},
 		{ title: ISSUE_TITLES.babyNetAgeOut, count: data.babyNetErrors?.length },
 		{ title: ISSUE_TITLES.adultClients, count: data.adultClients?.length },
+		{
+			title: ISSUE_TITLES.expiringPaNoEval,
+			count: data.expiringPaNoEval?.length,
+		},
 		{ title: ISSUE_TITLES.notInTA, count: data.notInTA?.length },
 		{ title: ISSUE_TITLES.dropList, count: data.dropList?.length },
 		{ title: ISSUE_TITLES.notesOnly, count: data.notesOnly?.length },

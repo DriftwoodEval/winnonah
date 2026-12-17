@@ -386,6 +386,10 @@ export const PERMISSIONS = {
 					{ id: "issues:district-issues", title: "District Issues" },
 					{ id: "issues:babynet-ageout", title: "Too Old for BabyNet" },
 					{ id: "issues:adult-clients", title: "Clients 22 and Over" },
+					{
+						id: "issues:expiring-pa-no-eval",
+						title: "PA Expiring, No Evaluation Scheduled",
+					},
 					{ id: "issues:not-in-ta", title: "Not in TA" },
 					{ id: "issues:droplist", title: "Drop List" },
 					{ id: "issues:no-drive-ids", title: "No Drive IDs" },

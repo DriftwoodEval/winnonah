@@ -52,6 +52,7 @@ import {
 import {
 	getDdsRequestsList,
 	getDuplicateNamesList,
+	getExpiringPaNoEvalList,
 	getInsuranceMismatchList,
 	getMedicaidIneligibleList,
 	getMedicaidNotFoundList,
@@ -1627,6 +1628,14 @@ export const clientRouter = createTRPCRouter({
 					orderBy: clients.dob,
 				});
 			});
+		},
+	),
+
+	getExpiringPaNoEval: permissionProcedure("issues:expiring-pa-no-eval").query(
+		async ({ ctx }) => {
+			return fetchIssueList(ctx, "getExpiringPaNoEval", () =>
+				getExpiringPaNoEvalList(ctx.db),
+			);
 		},
 	),
 
