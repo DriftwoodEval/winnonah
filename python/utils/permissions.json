@@ -347,6 +347,10 @@
 		"heading": "system:issues:all",
 		"legacy": null
 	},
+	"issues:expiring-pa-no-eval": {
+		"heading": "system:issues:all",
+		"legacy": null
+	},
 	"issues:not-in-ta": {
 		"heading": "system:issues:all",
 		"legacy": null
