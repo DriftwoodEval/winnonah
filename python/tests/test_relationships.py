@@ -243,7 +243,7 @@ class TestSummarizeNoMatchReason:
         evaluators = {"111": {"Aetna": True}}
         assert (
             summarize_no_match_reason(client, evaluators, {})
-            == "No evaluators accept: Unknown Co"
+            == "No evaluators accept Unknown Co"
         )
 
     def test_reports_all_evaluators_block_district(self):

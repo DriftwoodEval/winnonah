@@ -389,7 +389,7 @@ def summarize_no_match_reason(
             reasons.append("No insurance on file")
         else:
             accepted = ", ".join(context["standardizedInsurances"])
-            reasons.append(f"No evaluators accept: {accepted}")
+            reasons.append(f"No evaluators accept {accepted}")
 
     if not context["districtCheckSkipped"] and all(
         not e["districtEligible"] for e in evaluator_results
