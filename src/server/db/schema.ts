@@ -929,7 +929,9 @@ export const appointments = createTable(
 			length: 255,
 		}),
 		evaluatorDashboardArchivedAt: d.timestamp(),
-		evaluatorDashboardShowAnyway: d.boolean().notNull().default(false),
+		// Admin froze the row: evaluators see it grayed out and read-only, same as
+		// past due, without changing the due date.
+		evaluatorDashboardLocked: d.boolean().notNull().default(false),
 		// Staff clicked "Send" on the post-visit TherapyAppointment message; the
 		// Python cron sends it and stamps postVisitMessageSentAt.
 		postVisitMessageQueuedAt: d.timestamp(),

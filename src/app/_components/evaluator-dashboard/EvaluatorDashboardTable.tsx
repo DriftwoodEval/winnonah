@@ -3,7 +3,6 @@
 import { ClientHoverCard } from "@components/client/ClientHoverCard";
 import { Redact } from "@components/redaction/Redact";
 import { JumpSearchBox } from "@components/shared/JumpSearchBox";
-import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
 import {
 	Table,
@@ -35,7 +34,6 @@ import { AppointmentNoteCell } from "./AppointmentNoteCell";
 import { DueDateCell, isDue } from "./DueDateCell";
 import { LastTaskDateCell } from "./LastTaskDateCell";
 import { ReportCompleteButton } from "./ReportCompleteButton";
-import { ShowAnywayCheckbox } from "./ShowAnywayCheckbox";
 
 type Appointment =
 	RouterOutputs["evaluatorDashboard"]["getAppointments"][number];
@@ -44,18 +42,6 @@ interface EvaluatorDashboardTableProps {
 	appointments: Appointment[];
 	isAdmin: boolean;
 	tab: "active" | "archived";
-}
-
-function TypeBadge({
-	daEval,
-	asdAdhd,
-}: {
-	daEval: Appointment["daEval"];
-	asdAdhd: Appointment["asdAdhd"];
-}) {
-	if (!daEval) return null;
-	const label = asdAdhd ? `${daEval} / ${asdAdhd}` : daEval;
-	return <Badge variant="secondary">{label}</Badge>;
 }
 
 function ClientNameCell({ name, hash }: { name: string; hash: string }) {
@@ -94,7 +80,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 // Appointment age buckets for the active tab. Named by date, not by report
 // status, so they don't clash with the past due / current / future counts.
 const GROUP_LABELS = {
-	older: "More than a week ago",
+	older: "Report Reviews",
 	recent: "Past 7 days",
 	upcoming: "Upcoming",
 } as const;
@@ -121,6 +107,19 @@ export function EvaluatorDashboardTable({
 		},
 		onError: (err) =>
 			toast.error("Failed to archive", { description: err.message }),
+	});
+
+	const evaluatorFirstName = config.data?.evaluatorFirstName;
+	const sendLabel = evaluatorFirstName
+		? `Send to ${evaluatorFirstName}`
+		: "Send to evaluator";
+
+	const setLocked = api.evaluatorDashboard.setLocked.useMutation({
+		onSuccess: () => {
+			void utils.evaluatorDashboard.getAppointments.invalidate();
+		},
+		onError: (err) =>
+			toast.error("Failed to update lock", { description: err.message }),
 	});
 
 	const unarchiveRow = api.evaluatorDashboard.unarchiveRow.useMutation({
@@ -210,6 +209,7 @@ export function EvaluatorDashboardTable({
 						const isOverdue = isDue(appt.effectiveDueDate, new Date());
 						const header = groupHeader(i);
 						const isCompleted = !!appt.reportCompletedAt;
+						const isLocked = appt.locked || (isAdmin && appt.lockedByAdmin);
 						const redCard = isAdmin && (isCompleted || isOverdue);
 
 						return (
@@ -224,6 +224,7 @@ export function EvaluatorDashboardTable({
 										"rounded-lg border bg-card p-4 shadow-xs",
 										redCard && "border-destructive/40 bg-destructive/10",
 										isCompleted && "opacity-60",
+										isLocked && "opacity-50",
 										matchClass(appt.id),
 									)}
 									data-appt-id={appt.id}
@@ -250,12 +251,12 @@ export function EvaluatorDashboardTable({
 												{formatInBusinessTime(appt.startTime, "MMM d, yyyy")}
 											</p>
 										</div>
-										<TypeBadge asdAdhd={appt.asdAdhd} daEval={appt.daEval} />
 									</div>
 
 									<div className="mb-3">
 										<AppointmentNoteCell
 											appointmentId={appt.id}
+											disabled={appt.locked}
 											initialContent={
 												typeof appt.noteContent === "string"
 													? appt.noteContent
@@ -283,6 +284,7 @@ export function EvaluatorDashboardTable({
 													toBusinessZonedTime(appt.startTime) ?? null
 												}
 												isAdmin={isAdmin}
+												sendLabel={sendLabel}
 											/>
 										</div>
 										<div>
@@ -300,17 +302,6 @@ export function EvaluatorDashboardTable({
 												effectiveDueDate={appt.effectiveDueDate}
 												isAdmin={isAdmin}
 											/>
-											{isAdmin && isOverdue && (
-												<div className="mt-1 flex items-center gap-1">
-													<ShowAnywayCheckbox
-														appointmentId={appt.id}
-														showAnyway={appt.showAnyway}
-													/>
-													<span className="text-xs text-muted-foreground">
-														Show anyway
-													</span>
-												</div>
-											)}
 										</div>
 									</div>
 
@@ -319,9 +310,27 @@ export function EvaluatorDashboardTable({
 											appointmentId={appt.id}
 											completedAt={appt.reportCompletedAt}
 											completedByName={appt.reportCompletedByName}
+											disabled={appt.locked}
 											isAdmin={isAdmin}
 											showMarkComplete={config.data?.showMarkComplete ?? true}
 										/>
+										{isAdmin && tab === "active" && (
+											<Button
+												disabled={setLocked.isPending}
+												onClick={() =>
+													setLocked.mutate({
+														appointmentId: appt.id,
+														locked: !appt.lockedByAdmin,
+													})
+												}
+												size="sm"
+												variant="ghost"
+											>
+												{appt.lockedByAdmin
+													? "Remove from Queue"
+													: "Send to Queue"}
+											</Button>
+										)}
 										{isAdmin && (
 											<Button
 												disabled={
@@ -356,7 +365,6 @@ export function EvaluatorDashboardTable({
 						<TableRow>
 							<TableHead>Appointment Date</TableHead>
 							<TableHead>Client</TableHead>
-							<TableHead>Type</TableHead>
 							<TableHead className="w-[240px]">Note</TableHead>
 							<TableHead>Last Task</TableHead>
 							<TooltipProvider>
@@ -379,6 +387,7 @@ export function EvaluatorDashboardTable({
 							const isOverdue = isDue(appt.effectiveDueDate, new Date());
 							const header = groupHeader(i);
 							const isCompleted = !!appt.reportCompletedAt;
+							const isLocked = appt.locked || (isAdmin && appt.lockedByAdmin);
 							const redRow = isAdmin && (isCompleted || isOverdue);
 
 							return (
@@ -387,7 +396,7 @@ export function EvaluatorDashboardTable({
 										<TableRow className="bg-muted/40 hover:bg-muted/40">
 											<TableCell
 												className="py-1.5 text-xs font-medium text-muted-foreground"
-												colSpan={isAdmin ? 8 : 7}
+												colSpan={isAdmin ? 7 : 6}
 											>
 												{header.label} ({header.count})
 											</TableCell>
@@ -397,6 +406,7 @@ export function EvaluatorDashboardTable({
 										className={cn(
 											redRow && "bg-destructive/10 hover:bg-destructive/15",
 											isCompleted && "line-through opacity-60",
+											isLocked && "opacity-50",
 											matchClass(appt.id),
 										)}
 										data-appt-id={appt.id}
@@ -410,12 +420,10 @@ export function EvaluatorDashboardTable({
 												name={appt.clientFullName}
 											/>
 										</TableCell>
-										<TableCell className="whitespace-nowrap">
-											<TypeBadge asdAdhd={appt.asdAdhd} daEval={appt.daEval} />
-										</TableCell>
 										<TableCell className="w-[240px]">
 											<AppointmentNoteCell
 												appointmentId={appt.id}
+												disabled={appt.locked}
 												initialContent={
 													typeof appt.noteContent === "string"
 														? appt.noteContent
@@ -438,6 +446,7 @@ export function EvaluatorDashboardTable({
 													toBusinessZonedTime(appt.startTime) ?? null
 												}
 												isAdmin={isAdmin}
+												sendLabel={sendLabel}
 											/>
 										</TableCell>
 										<TableCell>
@@ -453,17 +462,6 @@ export function EvaluatorDashboardTable({
 													effectiveDueDate={appt.effectiveDueDate}
 													isAdmin={isAdmin}
 												/>
-												{isAdmin && isOverdue && (
-													<div className="flex items-center gap-1">
-														<ShowAnywayCheckbox
-															appointmentId={appt.id}
-															showAnyway={appt.showAnyway}
-														/>
-														<span className="text-xs text-muted-foreground">
-															Show anyway
-														</span>
-													</div>
-												)}
 											</div>
 										</TableCell>
 										<TableCell>
@@ -471,12 +469,30 @@ export function EvaluatorDashboardTable({
 												appointmentId={appt.id}
 												completedAt={appt.reportCompletedAt}
 												completedByName={appt.reportCompletedByName}
+												disabled={appt.locked}
 												isAdmin={isAdmin}
 												showMarkComplete={config.data?.showMarkComplete ?? true}
 											/>
 										</TableCell>
 										{isAdmin && (
 											<TableCell>
+												{tab === "active" && (
+													<Button
+														disabled={setLocked.isPending}
+														onClick={() =>
+															setLocked.mutate({
+																appointmentId: appt.id,
+																locked: !appt.lockedByAdmin,
+															})
+														}
+														size="sm"
+														variant="ghost"
+													>
+														{appt.lockedByAdmin
+															? "Remove from Queue"
+															: "Send to Queue"}
+													</Button>
+												)}
 												{tab === "archived" ? (
 													<Button
 														disabled={unarchiveRow.isPending}

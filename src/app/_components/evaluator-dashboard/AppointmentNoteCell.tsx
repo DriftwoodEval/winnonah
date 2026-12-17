@@ -10,12 +10,14 @@ import { api } from "~/trpc/react";
 import { AppointmentNoteHistory } from "./AppointmentNoteHistory";
 
 interface AppointmentNoteCellProps {
+	disabled?: boolean;
 	appointmentId: string;
 	initialContent: string | null;
 	isAdmin: boolean;
 }
 
 export function AppointmentNoteCell({
+	disabled,
 	appointmentId,
 	initialContent,
 	isAdmin,
@@ -61,6 +63,7 @@ export function AppointmentNoteCell({
 		<div className="flex items-start gap-1">
 			<Textarea
 				className="min-h-0 resize-none overflow-hidden"
+				disabled={disabled}
 				onBlur={handleBlur}
 				onChange={(e) => setValue(e.target.value)}
 				placeholder="Add a note…"

@@ -73,6 +73,66 @@ async function getDashboardConfig(ctx: { db: Context["db"] }) {
 	};
 }
 
+// Date-only due date: the override, else the last task (or appointment) date
+// plus the configured number of weeks.
+function computeEffectiveDueDate(
+	row: {
+		lastTaskCompletedDate: string | null;
+		dueDateOverride: string | null;
+		startTime: Date;
+	},
+	dueDateWeeks: number,
+): string {
+	// lastTaskCompletedDate/dueDateOverride are date-only columns (no
+	// timezone); startTime is a true UTC instant, so its business-local
+	// calendar day is the appointment's actual date as staff experienced it.
+	const baseDateOnly =
+		row.lastTaskCompletedDate ??
+		formatInBusinessTime(row.startTime, "yyyy-MM-dd");
+	const base = dateOnlyToLocalDate(baseDateOnly) as Date;
+	// Sent as a date-only string so the browser doesn't shift the day by the
+	// server/browser timezone difference.
+	return (
+		row.dueDateOverride ??
+		(localDateToDateOnly(addWeeks(base, dueDateWeeks)) as string)
+	);
+}
+
+// A row is past due once its due day has ended.
+function isPastDue(effectiveDueDate: string): boolean {
+	return effectiveDueDate < formatInBusinessTime(new Date(), "yyyy-MM-dd");
+}
+
+// Evaluators can't change a row once it is past due or locked by an admin. Admins always can.
+async function assertEditable(
+	ctx: { db: Context["db"] },
+	viewMode: "admin" | "evaluator",
+	appointmentId: string,
+) {
+	if (viewMode === "admin") return;
+	const [row, config] = await Promise.all([
+		ctx.db.query.appointments.findFirst({
+			where: eq(appointments.id, appointmentId),
+			columns: {
+				startTime: true,
+				lastTaskCompletedDate: true,
+				dueDateOverride: true,
+				evaluatorDashboardLocked: true,
+			},
+		}),
+		getDashboardConfig(ctx),
+	]);
+	if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+	if (
+		row.evaluatorDashboardLocked ||
+		isPastDue(computeEffectiveDueDate(row, config.dueDateWeeks))
+	)
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "This report is locked and can no longer be edited.",
+		});
+}
+
 async function getDashboardEvaluatorEmail(ctx: {
 	db: Context["db"];
 }): Promise<string | null> {
@@ -246,7 +306,7 @@ export const evaluatorDashboardRouter = createTRPCRouter({
 					clientHash: clients.hash,
 					lastTaskCompletedDate: appointments.lastTaskCompletedDate,
 					dueDateOverride: appointments.dueDateOverride,
-					showAnyway: appointments.evaluatorDashboardShowAnyway,
+					lockedByAdmin: appointments.evaluatorDashboardLocked,
 					reportCompletedAt: appointments.reportCompletedAt,
 					reportCompletedByName: completedByEvaluator.providerName,
 					evaluatorDashboardArchivedAt:
@@ -266,46 +326,32 @@ export const evaluatorDashboardRouter = createTRPCRouter({
 				.where(and(...baseConditions))
 				.orderBy(appointments.startTime);
 
-			const today = formatInBusinessTime(new Date(), "yyyy-MM-dd");
-			return rows
-				.map((row) => {
-					// lastTaskCompletedDate/dueDateOverride are date-only columns
-					// (no timezone); startTime is a true UTC instant, so its
-					// business-local calendar day is the appointment's actual date
-					// as staff experienced it.
-					const baseDateOnly =
-						row.lastTaskCompletedDate ??
-						formatInBusinessTime(row.startTime, "yyyy-MM-dd");
-					const base = dateOnlyToLocalDate(baseDateOnly) as Date;
-					// Sent as a date-only string so the browser doesn't shift the
-					// day by the server/browser timezone difference.
-					const effectiveDueDate =
-						row.dueDateOverride ??
-						(localDateToDateOnly(
-							addWeeks(base, config.dueDateWeeks),
-						) as string);
-
-					const raw = row.noteContent;
-					const noteContent =
-						typeof raw === "string"
-							? raw
-							: raw && typeof raw === "object" && "content" in (raw as object)
-								? extractTextFromTipTap(raw as JSONContent).trim()
-								: (raw as string | null);
-
-					return {
-						...row,
-						noteContent,
-						effectiveDueDate,
-						isAdmin: viewMode === "admin",
-					};
-				})
-				.filter(
-					(row) =>
-						viewMode === "admin" ||
-						row.showAnyway ||
-						row.effectiveDueDate > today,
+			return rows.map((row) => {
+				const effectiveDueDate = computeEffectiveDueDate(
+					row,
+					config.dueDateWeeks,
 				);
+
+				const raw = row.noteContent;
+				const noteContent =
+					typeof raw === "string"
+						? raw
+						: raw && typeof raw === "object" && "content" in (raw as object)
+							? extractTextFromTipTap(raw as JSONContent).trim()
+							: (raw as string | null);
+
+				return {
+					...row,
+					noteContent,
+					effectiveDueDate,
+					isAdmin: viewMode === "admin",
+					// Evaluators see past due and admin-locked rows grayed out and
+					// read-only.
+					locked:
+						viewMode === "evaluator" &&
+						(row.lockedByAdmin || isPastDue(effectiveDueDate)),
+				};
+			});
 		}),
 
 	saveNote: protectedProcedure
@@ -316,7 +362,8 @@ export const evaluatorDashboardRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			await resolveViewMode(ctx);
+			const viewMode = await resolveViewMode(ctx);
+			await assertEditable(ctx, viewMode, input.appointmentId);
 			return saveAppointmentNoteInternal(ctx, input);
 		}),
 
@@ -443,7 +490,8 @@ export const evaluatorDashboardRouter = createTRPCRouter({
 	markReportComplete: protectedProcedure
 		.input(z.object({ appointmentId: z.string() }))
 		.mutation(async ({ ctx, input }) => {
-			await resolveViewMode(ctx);
+			const viewMode = await resolveViewMode(ctx);
+			await assertEditable(ctx, viewMode, input.appointmentId);
 			const evaluatorEmail = await getDashboardEvaluatorEmail(ctx);
 			ctx.logger.info(
 				{ ...input, completedBy: evaluatorEmail },
@@ -477,16 +525,16 @@ export const evaluatorDashboardRouter = createTRPCRouter({
 				.where(eq(appointments.id, input.appointmentId));
 		}),
 
-	setShowAnyway: permissionProcedure("evaluator-dashboard:admin")
-		.input(z.object({ appointmentId: z.string(), showAnyway: z.boolean() }))
+	setLocked: permissionProcedure("evaluator-dashboard:admin")
+		.input(z.object({ appointmentId: z.string(), locked: z.boolean() }))
 		.mutation(async ({ ctx, input }) => {
 			ctx.logger.info(
 				{ ...input, updatedBy: ctx.session.user.email },
-				"Setting show anyway",
+				"Setting evaluator dashboard row locked",
 			);
 			await ctx.db
 				.update(appointments)
-				.set({ evaluatorDashboardShowAnyway: input.showAnyway })
+				.set({ evaluatorDashboardLocked: input.locked })
 				.where(eq(appointments.id, input.appointmentId));
 		}),
 

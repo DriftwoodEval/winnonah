@@ -25,7 +25,7 @@ const CASES = [
 	{ days: -31 },
 	{ days: -20, dueOverride: 3 },
 	{ days: -14 },
-	{ days: -9, showAnyway: true },
+	{ days: -9, locked: true },
 	{ days: -3 },
 	{ days: -1, lastTask: -1 },
 	{ days: -40, completed: true },
@@ -55,7 +55,8 @@ function row(c: (typeof CASES)[number], i: number) {
 		clientHash: client.hash,
 		lastTaskCompletedDate: lastTask,
 		dueDateOverride: dueOverride,
-		showAnyway: "showAnyway" in c,
+		lockedByAdmin: "locked" in c,
+		locked: false,
 		reportCompletedAt: "completed" in c ? new Date(NOW - 2 * DAY) : null,
 		reportCompletedByName: "completed" in c ? "Preview User" : null,
 		evaluatorDashboardArchivedAt:
@@ -76,12 +77,14 @@ export function getAppointments(raw: unknown) {
 	};
 	if (preview) {
 		return ROWS.filter(
-			(r) =>
-				!r.evaluatorDashboardArchivedAt &&
-				!r.reportCompletedAt &&
-				(r.showAnyway ||
-					new Date(`${r.effectiveDueDate}T00:00:00`).getTime() > NOW),
-		).map((r) => ({ ...r, isAdmin: false }));
+			(r) => !r.evaluatorDashboardArchivedAt && !r.reportCompletedAt,
+		).map((r) => ({
+			...r,
+			isAdmin: false,
+			locked:
+				r.lockedByAdmin ||
+				new Date(`${r.effectiveDueDate}T23:59:59`).getTime() < NOW,
+		}));
 	}
 	return ROWS.filter((r) =>
 		tab === "archived"

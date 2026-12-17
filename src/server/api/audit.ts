@@ -115,7 +115,7 @@ const RELATED_ID_RESOLVERS: Record<
 		field: "appointmentId",
 		resolve: resolveViaAppointment,
 	},
-	"evaluatorDashboard.setShowAnyway": {
+	"evaluatorDashboard.setLocked": {
 		field: "appointmentId",
 		resolve: resolveViaAppointment,
 	},

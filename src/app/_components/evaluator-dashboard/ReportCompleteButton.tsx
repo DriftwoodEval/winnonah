@@ -18,6 +18,7 @@ import { evaluatorDisplayName } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 interface ReportCompleteButtonProps {
+	disabled?: boolean;
 	appointmentId: string;
 	completedAt: Date | string | null;
 	completedByName: string | null;
@@ -26,6 +27,7 @@ interface ReportCompleteButtonProps {
 }
 
 export function ReportCompleteButton({
+	disabled,
 	appointmentId,
 	completedAt,
 	completedByName,
@@ -83,7 +85,7 @@ export function ReportCompleteButton({
 			<AlertDialogTrigger asChild>
 				<Button
 					className="bg-primary text-primary-foreground hover:bg-primary/90"
-					disabled={markComplete.isPending}
+					disabled={disabled || markComplete.isPending}
 					size="sm"
 				>
 					Mark Complete
