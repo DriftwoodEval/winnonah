@@ -14,6 +14,7 @@ import { getAvailability, getTeamAvailability } from "./data/availability";
 import {
 	ADDRESS_CANDIDATES,
 	CLIENT_PDFS,
+	DDS_SENT,
 	OFFICE_DRIVE_TIMES,
 	pushPreview,
 	REFERRAL_HISTORY,
@@ -217,6 +218,7 @@ export const FIXTURES: Fixtures = {
 	"clients.getOfficeDriveTimes": OFFICE_DRIVE_TIMES,
 	"clients.getReferralHistory": REFERRAL_HISTORY,
 	"ddsQueue.listClientPdfs": CLIENT_PDFS,
+	"ddsQueue.listSent": DDS_SENT,
 	"google.getPushPreview": pushPreview,
 	"offices.lookupAddress": ADDRESS_CANDIDATES,
 	"quo.getAutomatedMessageContext": [],

@@ -4,6 +4,7 @@ import {
 	DDS_REQUESTS_DESCRIPTION,
 	DdsRequestActions,
 } from "@components/issues/DdsRequestActions";
+import { DdsSentList } from "@components/issues/DdsSentList";
 import {
 	ClientAgeLabel,
 	ClientsSharingQuestionnaires,
@@ -45,6 +46,7 @@ function SimpleIssueWidget({
 	title,
 	description,
 	rowAction,
+	footer,
 }: {
 	permission: PermissionId;
 	isLoading: boolean;
@@ -54,6 +56,7 @@ function SimpleIssueWidget({
 	title: string;
 	description: string;
 	rowAction?: (client: ClientWithIssueInfo) => React.ReactNode;
+	footer?: React.ReactNode;
 }) {
 	const can = useCheckPermission();
 	if (!can(permission)) return null;
@@ -70,6 +73,7 @@ function SimpleIssueWidget({
 				clients={clients ?? []}
 				description={description}
 				fill
+				footer={footer}
 				rowAction={rowAction}
 				title={title}
 			/>
@@ -703,6 +707,7 @@ function DdsRequestsWidget() {
 		<SimpleIssueWidget
 			clients={data}
 			description={DDS_REQUESTS_DESCRIPTION}
+			footer={<DdsSentList />}
 			isError={isError}
 			isLoading={isLoading}
 			onRetry={refetch}

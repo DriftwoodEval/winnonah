@@ -59,7 +59,9 @@ import {
 	DDS_REQUESTS_DESCRIPTION,
 	DdsRequestActions,
 } from "./DdsRequestActions";
+import { DdsSentList } from "./DdsSentList";
 import { IssueListCustomizer } from "./IssueListCustomizer";
+import { GoToSavedButton, PinDivider, useSavedPlace } from "./SavedPlace";
 
 interface IssueListProps {
 	title: string;
@@ -69,6 +71,8 @@ interface IssueListProps {
 	fill?: boolean;
 	showOutreachLog?: boolean;
 	rowAction?: (client: ClientWithIssueInfo) => React.ReactNode;
+	/** Rendered below the rows, inside the same scrolling box. */
+	footer?: React.ReactNode;
 }
 
 export const ClientAgeLabel = ({ client }: { client: ClientWithIssueInfo }) => (
@@ -117,82 +121,9 @@ export const IssueList = ({
 	fill,
 	showOutreachLog,
 	rowAction,
+	footer,
 }: IssueListProps) => {
-	const utils = api.useUtils();
-	const savedClientRef = useRef<HTMLDivElement>(null);
-	const savedPlaceKey = title
-		.split(" ")
-		.map((word, index) =>
-			index === 0
-				? word.toLowerCase()
-				: word.replace(/^[a-z]/, (letter) => letter.toUpperCase()),
-		)
-		.join("");
-
-	const { data: savedPlaces } = api.users.getSavedPlaces.useQuery();
-	const savedPlaceData = savedPlaces?.[savedPlaceKey || ""];
-	const savedPlaceHash = savedPlaceData?.hash;
-	const savedPlaceIndex =
-		typeof savedPlaceData === "object" && savedPlaceData !== null
-			? savedPlaceData?.index
-			: undefined;
-
-	const { mutate: updateSavedPlaces } = api.users.updateSavedPlaces.useMutation(
-		{
-			onSuccess: () => {
-				utils.users.getSavedPlaces.invalidate();
-			},
-		},
-	);
-
-	const { mutate: deleteSavedPlace } = api.users.deleteSavedPlace.useMutation({
-		onSuccess: () => {
-			utils.users.getSavedPlaces.invalidate();
-		},
-	});
-
-	useEffect(() => {
-		if (!savedPlaceKey || !savedPlaceHash || clients.length === 0) return;
-
-		const savedClientIndex = clients.findIndex(
-			(client) => client.hash === savedPlaceHash,
-		);
-
-		if (savedClientIndex === -1) {
-			const fallbackIndex =
-				savedPlaceIndex !== undefined
-					? Math.min(savedPlaceIndex - 1, clients.length - 1)
-					: 0;
-
-			if (clients[fallbackIndex]) {
-				updateSavedPlaces({
-					key: savedPlaceKey,
-					clientId: clients[fallbackIndex].id,
-					hash: clients[fallbackIndex].hash,
-					index: fallbackIndex,
-				});
-			}
-		}
-	}, [
-		clients,
-		savedPlaceKey,
-		savedPlaceHash,
-		savedPlaceIndex,
-		updateSavedPlaces,
-	]);
-
-	const isSavedClient = (clientHash: string) => {
-		return savedPlaceKey && savedPlaceHash === clientHash;
-	};
-
-	const scrollToSavedClient = () => {
-		if (savedClientRef.current) {
-			savedClientRef.current.scrollIntoView({
-				behavior: "smooth",
-			});
-		}
-	};
-
+	const place = useSavedPlace(title, clients);
 	return (
 		<div className={fill ? "flex h-full w-full" : "flex h-96 w-full sm:w-96"}>
 			<ScrollArea
@@ -208,19 +139,7 @@ export const IssueList = ({
 							</span>
 						</h1>
 						<div className="mb-1 flex items-center gap-2">
-							{savedPlaceKey && savedPlaceHash && (
-								<Button
-									aria-label="Scroll to saved client"
-									className="text-xs font-medium text-muted-foreground"
-									onClick={scrollToSavedClient}
-									size="sm"
-									type="button"
-									variant="ghost"
-								>
-									<MapIcon className="h-3 w-3" />
-									<span className="hidden sm:block">Go to saved</span>
-								</Button>
-							)}
+							<GoToSavedButton place={place} />
 							{action && <div>{action}</div>}
 						</div>
 					</div>
@@ -234,7 +153,7 @@ export const IssueList = ({
 						<div
 							className="scroll-mt-12"
 							key={`${client.hash}-${client.ddsRequestId ?? ""}`}
-							ref={isSavedClient(client.hash) ? savedClientRef : null}
+							ref={place.isSaved(client.hash) ? place.ref : null}
 						>
 							<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
 								<Link
@@ -297,52 +216,17 @@ export const IssueList = ({
 								)}
 								{rowAction?.(client)}
 							</div>
-							{isSavedClient(client.hash) && (
-								<button
-									aria-label={`Remove ${client.fullName} as saved client for ${title}`}
-									className="group relative flex w-full cursor-pointer items-center py-2"
-									onClick={() => {
-										if (savedPlaceKey) {
-											deleteSavedPlace({ key: savedPlaceKey });
-										}
-									}}
-									type="button"
-								>
-									<Separator className="my-2 flex-1 rounded bg-secondary data-[orientation=horizontal]:h-1" />
-									<div className="pointer-events-none absolute top-1/2 right-0 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-secondary px-2 py-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus:opacity-100">
-										<PinOff className="h-4 w-4" />
-									</div>
-								</button>
-							)}
-
-							{index < clients.length - 1 &&
-								savedPlaceKey &&
-								!isSavedClient(client.hash) && (
-									<button
-										aria-label={`Set ${client.fullName} as saved client for ${title}`}
-										className="group relative flex w-full cursor-pointer items-center py-2"
-										onClick={() => {
-											updateSavedPlaces({
-												key: savedPlaceKey,
-												clientId: client.id,
-												hash: client.hash,
-												index,
-											});
-										}}
-										type="button"
-									>
-										<Separator className="flex-1" />
-										<div className="pointer-events-none absolute top-1/2 right-0 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted px-2 py-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus:opacity-100">
-											<Pin className="h-4 w-4" />
-										</div>
-									</button>
-								)}
-
-							{index < clients.length - 1 && !savedPlaceKey && (
-								<Separator className="my-2" />
-							)}
+							<PinDivider
+								index={index}
+								isLast={index === clients.length - 1}
+								name={client.fullName}
+								place={place}
+								row={{ id: client.id, hash: client.hash }}
+								title={title}
+							/>
 						</div>
 					))}
+					{footer}
 				</div>
 			</ScrollArea>
 		</div>
@@ -2035,10 +1919,11 @@ export function IssuesList() {
 				permission={ISSUE_LIST_PERMISSIONS.ddsRequests}
 				title={ISSUE_TITLES.ddsRequests}
 			>
-				{ddsRequests && ddsRequests.length !== 0 && (
+				{ddsRequests && (
 					<IssueList
 						clients={ddsRequests}
 						description={DDS_REQUESTS_DESCRIPTION}
+						footer={<DdsSentList />}
 						rowAction={(client) => <DdsRequestActions client={client} />}
 						title={ISSUE_TITLES.ddsRequests}
 					/>

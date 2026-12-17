@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
+import { subDays } from "date-fns";
+import { and, desc, eq, gte } from "drizzle-orm";
 import z from "zod";
 import { getDriveClient } from "~/lib/integrations/google";
 import { setAuditDetail } from "~/server/api/audit";
@@ -7,6 +8,9 @@ import { createTRPCRouter, permissionProcedure } from "~/server/api/trpc";
 import type { db as db_ } from "~/server/db";
 import { clients, ddsFaxRequests } from "~/server/db/schema";
 import { pyFetch } from "~/server/py-api";
+
+/** How many days of sent faxes the Sent list keeps showing. */
+const SENT_LIST_DAYS = 30;
 
 type FileChoice = {
 	selectedFileId: string | null;
@@ -68,6 +72,28 @@ export const ddsQueueRouter = createTRPCRouter({
 				})
 				.where(eq(ddsFaxRequests.id, input.id));
 		}),
+
+	/** Requests faxed to DDS in the last 30 days, newest first. */
+	listSent: permissionProcedure("issues:dds-requests").query(({ ctx }) =>
+		ctx.db
+			.select({
+				id: ddsFaxRequests.id,
+				clientId: clients.id,
+				clientHash: clients.hash,
+				fullName: clients.fullName,
+				fileName: ddsFaxRequests.selectedFileName,
+				sentAt: ddsFaxRequests.sentAt,
+			})
+			.from(ddsFaxRequests)
+			.innerJoin(clients, eq(clients.id, ddsFaxRequests.clientId))
+			.where(
+				and(
+					eq(ddsFaxRequests.status, "sent"),
+					gte(ddsFaxRequests.sentAt, subDays(new Date(), SENT_LIST_DAYS)),
+				),
+			)
+			.orderBy(desc(ddsFaxRequests.sentAt), desc(ddsFaxRequests.id)),
+	),
 
 	/** PDFs in the client's Drive folder, newest first, for swapping the selection. */
 	listClientPdfs: permissionProcedure("issues:dds-requests")

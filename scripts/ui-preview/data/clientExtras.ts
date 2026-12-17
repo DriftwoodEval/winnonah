@@ -126,3 +126,13 @@ export const reminderTimeline = () => ({
 		},
 	],
 });
+
+/** `ddsQueue.listSent`: DDS replies already faxed, newest first. */
+export const DDS_SENT = FAKE_CLIENTS.slice(30, 32).map((c, i) => ({
+	id: 900 + i,
+	clientId: c.id,
+	clientHash: c.hash,
+	fullName: c.fullName,
+	fileName: i === 1 ? null : `${c.lastName}_eval_2026.pdf`,
+	sentAt: new Date(`2026-12-1${5 - i}T15:30:00Z`),
+}));

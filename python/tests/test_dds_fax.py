@@ -12,6 +12,7 @@ from utils.dds_fax import (
     find_label,
     find_psych_eval,
     mark_dds_request_sent,
+    save_sent_fax,
 )
 
 requires_tesseract = pytest.mark.skipif(
@@ -147,3 +148,30 @@ def test_find_psych_eval_searches_the_folder():
     ) as find:
         assert find_psych_eval("folder1") == {"id": "f1"}
     assert find.call_args.args[0] == "folder1"
+
+
+_CLIENT = {"id": 1, "driveId": "folder1", "firstName": "Jane", "lastName": "Smith"}
+
+
+def test_save_sent_fax_uploads_only_the_cover_sheet():
+    two_pages = pymupdf.open()
+    two_pages.new_page()
+    two_pages.new_page()
+    with patch("utils.dds_fax.upload_file") as upload:
+        save_sent_fax(_CLIENT, two_pages.tobytes())
+    name, content, mime, folder = upload.call_args.args
+    assert (name, mime, folder) == ("J Smith.pdf", "application/pdf", "folder1")
+    with pymupdf.open(stream=content, filetype="pdf") as saved:
+        assert saved.page_count == 1
+
+
+@pytest.mark.parametrize("drive_id", [None, "", "N/A"])
+def test_save_sent_fax_skips_client_without_a_folder(drive_id):
+    with patch("utils.dds_fax.upload_file") as upload:
+        save_sent_fax({**_CLIENT, "driveId": drive_id}, _pdf("x"))
+    upload.assert_not_called()
+
+
+def test_save_sent_fax_swallows_upload_errors():
+    with patch("utils.dds_fax.upload_file", side_effect=RuntimeError("boom")):
+        save_sent_fax(_CLIENT, _pdf("x"))

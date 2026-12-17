@@ -28,6 +28,7 @@ from utils.google import (
     get_file_as_bytes,
     get_file_by_id,
     send_gmail,
+    upload_file,
 )
 from utils.task_tracker import track_task
 
@@ -229,7 +230,7 @@ def build_dds_fax_pdf(
 _REQUEST_SELECT = f"""
     SELECT r.id, r.clientId, r.faxCategorizationId, r.selectedFileId, r.selectedFileName, r.coverNote,
            f.driveFileId AS faxFileId,
-           c.firstName, c.lastName
+           c.firstName, c.lastName, c.driveId
     FROM {TABLE_DDS_FAX_REQUEST} r
     JOIN {TABLE_FAX_CATEGORIZATION} f ON f.id = r.faxCategorizationId
     JOIN {TABLE_CLIENT} c ON c.id = r.clientId
@@ -298,6 +299,29 @@ def mark_dds_request_sent(request: dict) -> None:
         conn.commit()
 
 
+def fax_file_name(request: dict) -> str:
+    """File name for a request's fax, first initial then last name: "J Smith.pdf"."""
+    return f"{request['firstName'][:1]} {request['lastName']}.pdf"
+
+
+def save_sent_fax(request: dict, pdf_bytes: bytes) -> None:
+    """Save the cover sheet (page one of the faxed PDF, without the evaluation)
+    in the client's Drive folder as "F Last.pdf". The fax is already sent and
+    marked sent, so a failure is logged and never retried (a retry would fax
+    DDS twice)."""
+    drive_id = request["driveId"]
+    if not drive_id or drive_id == "N/A":
+        logger.warning(f"No Drive folder to save DDS fax for request {request['id']}")
+        return
+    try:
+        with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
+            doc.select([0])
+            cover_bytes = doc.tobytes()
+        upload_file(fax_file_name(request), cover_bytes, "application/pdf", drive_id)
+    except Exception:
+        logger.exception(f"Failed to save DDS fax for request {request['id']}")
+
+
 def send_approved_dds_requests() -> None:
     """Fax each approved request, then mark it sent. A failure leaves the
     request approved so the next run retries it. Runs with approved requests
@@ -327,13 +351,14 @@ def send_approved_dds_requests() -> None:
                 subject="Fax",
                 to_addr=f"{fax_number}@redfax.com",
                 from_addr=FROM_ADDR,
-                attachments=[(pdf_bytes, f"dds_{request['clientId']}.pdf")],
+                attachments=[(pdf_bytes, fax_file_name(request))],
             )
             if result is None:
                 logger.error(f"Failed to send DDS fax for request {request['id']}")
                 continue
 
             mark_dds_request_sent(request)
+            save_sent_fax(request, pdf_bytes)
             logger.info(f"Sent DDS fax for request {request['id']}")
             sent += 1
 
