@@ -17,6 +17,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { useFormSyncToast } from "~/hooks/use-form-sync-toast";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import {
 	type AppointmentSyncConfig,
 	appointmentSyncConfigSchema,
@@ -30,7 +31,7 @@ export default function AppointmentsSyncSettings() {
 
 	const { data: syncConfig, isLoading } = api.pyConfig.getSync.useQuery(
 		undefined,
-		{ refetchInterval: 60_000 },
+		{ refetchInterval: POLL_INTERVAL_MS },
 	);
 
 	const form = useForm<AppointmentSyncConfig>({

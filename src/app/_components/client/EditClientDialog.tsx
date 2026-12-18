@@ -40,6 +40,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { logger } from "~/lib/logger";
 import type { Client } from "~/lib/models";
 import {
@@ -595,7 +596,7 @@ export function ClientEditButton({ client }: { client: Client }) {
 
 	const { data: reviewData } = api.adminReview.getByClientId.useQuery(
 		client.id,
-		{ refetchInterval: 60_000, enabled: canAdminReview },
+		{ refetchInterval: POLL_INTERVAL_MS, enabled: canAdminReview },
 	);
 
 	const BNAgeOutDate = subYears(new Date(), 3);

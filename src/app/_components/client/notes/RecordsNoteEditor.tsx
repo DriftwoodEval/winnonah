@@ -25,7 +25,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { usePausedClientWarning } from "~/hooks/use-paused-client-warning";
-import { NOTE_TEMPLATES } from "~/lib/constants";
+import { NOTE_TEMPLATES, POLL_INTERVAL_MS } from "~/lib/constants";
 import { logger } from "~/lib/logger";
 import { extractTextFromContent } from "~/lib/notes-merge";
 import {
@@ -59,12 +59,12 @@ export function RecordsNoteEditor({
 
 	const { data: record, isLoading: isLoadingRecord } =
 		api.externalRecords.getExternalRecordByClientId.useQuery(clientId, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: !!clientId,
 		});
 
 	const { data: allFailures } = api.clients.getFailures.useQuery(clientId, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: !!clientId,
 	});
 	const recordFailures = allFailures?.filter(
@@ -106,7 +106,7 @@ export function RecordsNoteEditor({
 				column: "id",
 				value: clientId.toString(),
 			},
-			{ refetchInterval: 60_000, enabled: !!clientId },
+			{ refetchInterval: POLL_INTERVAL_MS, enabled: !!clientId },
 		);
 
 	// States

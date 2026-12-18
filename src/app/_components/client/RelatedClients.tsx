@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
@@ -49,7 +50,7 @@ export function RelatedClients({
 	const { data: phoneSuggestions = [] } =
 		api.clients.getSuggestedRelatedByPhone.useQuery(
 			{ clientId },
-			{ refetchInterval: 60_000, enabled: canEdit && !!phoneNumber },
+			{ refetchInterval: POLL_INTERVAL_MS, enabled: canEdit && !!phoneNumber },
 		);
 
 	const linkMutation = api.clients.linkRelated.useMutation({

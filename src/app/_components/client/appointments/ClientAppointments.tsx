@@ -40,6 +40,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { isVirtualAppointment } from "~/lib/checkin";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { evaluatorDisplayName, IS_DEV, toBusinessZonedTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
@@ -63,7 +64,7 @@ export function ClientAppointments({
 			{
 				clientId,
 			},
-			{ refetchInterval: 60_000 },
+			{ refetchInterval: POLL_INTERVAL_MS },
 		);
 
 	const updateStatus = api.appointments.updateStatus.useMutation({

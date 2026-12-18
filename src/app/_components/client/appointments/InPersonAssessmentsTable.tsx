@@ -46,6 +46,7 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { formatShortInstantDate } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
 
@@ -223,13 +224,13 @@ export function InPersonAssessmentsTable({
 
 	const { data: assessments, isLoading } =
 		api.questionnaires.getInPersonAssessments.useQuery(clientId ?? 0, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: typeof clientId === "number" && clientId > 0,
 		});
 
 	const { data: history } =
 		api.questionnaires.getInPersonAssessmentHistory.useQuery(clientId ?? 0, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled:
 				!!sessionStartedAt && typeof clientId === "number" && clientId > 0,
 		});

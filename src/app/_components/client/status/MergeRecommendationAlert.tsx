@@ -5,6 +5,7 @@ import { Redact } from "@components/redaction/Redact";
 import { Alert, AlertDescription, AlertTitle } from "@ui/alert";
 import { Button } from "@ui/button";
 import { GitMerge } from "lucide-react";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import type { Client } from "~/lib/models";
 import { isNotesOnlyClientId } from "~/lib/utils";
 import { api } from "~/trpc/react";
@@ -20,7 +21,7 @@ export function MergeRecommendationAlert({
 }: MergeRecommendationAlertProps) {
 	const { data, isLoading } = api.clients.getMergeSuggestionsForClient.useQuery(
 		{ clientId: client.id },
-		{ refetchInterval: 60_000 },
+		{ refetchInterval: POLL_INTERVAL_MS },
 	);
 
 	if (isLoading || !data || readOnly) return null;

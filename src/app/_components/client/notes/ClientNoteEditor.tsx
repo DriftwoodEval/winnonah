@@ -10,6 +10,7 @@ import { History } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { logger } from "~/lib/logger";
 import { isServerUnavailableError } from "~/lib/utils";
 import { api } from "~/trpc/react";
@@ -47,7 +48,7 @@ export function ClientNoteEditor({
 		clientId,
 		{
 			enabled: !!clientId,
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 		},
 	);
 

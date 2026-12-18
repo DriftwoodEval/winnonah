@@ -2,6 +2,7 @@
 
 import { Skeleton } from "@ui/skeleton";
 import { formatDistanceToNow } from "date-fns";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
@@ -56,7 +57,7 @@ export function AppointmentReminderTimeline({
 		{
 			appointmentId,
 		},
-		{ refetchInterval: 60_000 },
+		{ refetchInterval: POLL_INTERVAL_MS },
 	);
 
 	if (isLoading)

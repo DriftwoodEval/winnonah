@@ -634,3 +634,7 @@ export const DEFAULT_POST_VISIT_MESSAGE = {
 
 // Issue reports are emailed to this address from the reporting user's account.
 export const ISSUE_REPORT_EMAIL = "tech@driftwoodeval.com";
+
+// How often live-updating queries (issue counts, message threads, lists that
+// other users change) refetch while the tab is open.
+export const POLL_INTERVAL_MS = 60_000;

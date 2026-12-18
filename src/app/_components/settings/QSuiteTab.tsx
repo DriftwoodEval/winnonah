@@ -56,6 +56,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { useFormSyncToast } from "~/hooks/use-form-sync-toast";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { cn } from "~/lib/utils";
 import {
 	kimaiServiceSchema,
@@ -456,7 +457,7 @@ export type QSuiteSection = "general" | "services" | "records" | "piecework";
 export function QSuiteTab({ section }: { section: QSuiteSection }) {
 	const utils = api.useUtils();
 	const { data: config, isLoading } = api.pyConfig.get.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 	});
 	const mutation = api.pyConfig.update.useMutation({
 		onSuccess: () => {

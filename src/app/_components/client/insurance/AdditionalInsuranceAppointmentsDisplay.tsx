@@ -22,6 +22,7 @@ import {
 	packCodesIntoAppointments,
 	parsePrecertMemo,
 } from "~/lib/billing";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import {
 	dateOnlyToLocalDate,
 	formatInBusinessTime,
@@ -39,7 +40,7 @@ export function AdditionalInsuranceAppointmentsDisplay({
 	const { data: insurances = [] } = api.insurances.getAll.useQuery();
 	const { data: policiesData } = api.clients.getInsurancePolicies.useQuery(
 		client.id,
-		{ refetchInterval: 60_000 },
+		{ refetchInterval: POLL_INTERVAL_MS },
 	);
 	const policies = policiesData?.policies ?? [];
 	const [combined, setCombined] = useState(false);
@@ -48,12 +49,12 @@ export function AdditionalInsuranceAppointmentsDisplay({
 	const { data: applicableRules } =
 		api.questionnaires.getApplicableRules.useQuery(
 			{ clientId: client.id },
-			{ refetchInterval: 60_000 },
+			{ refetchInterval: POLL_INTERVAL_MS },
 		);
 
 	const { data: sentQuestionnaires } =
 		api.questionnaires.getSentQuestionnaires.useQuery(client.id, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 		});
 
 	const questionnaireBattery = useMemo(() => {

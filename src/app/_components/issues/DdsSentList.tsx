@@ -2,6 +2,7 @@
 
 import { Redact } from "@components/redaction/Redact";
 import Link from "next/link";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { GoToSavedButton, PinDivider, useSavedPlace } from "./SavedPlace";
@@ -15,7 +16,7 @@ const TITLE = "DDS Records Sent";
  */
 export function DdsSentList() {
 	const { data } = api.ddsQueue.listSent.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 	});
 	const rows = data ?? [];
 	const place = useSavedPlace(

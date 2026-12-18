@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { useMediaQuery } from "~/hooks/use-media-query";
 import { usePausedClientWarning } from "~/hooks/use-paused-client-warning";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { logger } from "~/lib/logger";
 import { api } from "~/trpc/react";
 import {
@@ -53,18 +54,18 @@ export function AddQuestionnaireButton({
 
 	const { data: qsSent } = api.google.getQsSent.useQuery(
 		clientId ? clientId.toString() : "",
-		{ refetchInterval: 60_000, enabled: !!clientId },
+		{ refetchInterval: POLL_INTERVAL_MS, enabled: !!clientId },
 	);
 
 	const { data: applicableRules } =
 		api.questionnaires.getApplicableRules.useQuery(
 			{ clientId: clientId ?? 0 },
-			{ refetchInterval: 60_000, enabled: !!clientId },
+			{ refetchInterval: POLL_INTERVAL_MS, enabled: !!clientId },
 		);
 
 	const { data: sentQuestionnaires } =
 		api.questionnaires.getSentQuestionnaires.useQuery(clientId ?? 0, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: !!clientId,
 		});
 

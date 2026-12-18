@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@ui/card";
 import { Skeleton } from "@ui/skeleton";
 import { formatDistanceToNowStrict } from "date-fns";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { cn, formatInBusinessTime, sanitizeFailureReason } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
@@ -27,7 +28,7 @@ function sectionDisplayText(section: string): string {
 export function DashboardSectionTimeline({ clientId }: { clientId: number }) {
 	const { data: history, isLoading } =
 		api.clients.getDashboardSectionHistory.useQuery(clientId, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 		});
 
 	return (

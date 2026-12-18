@@ -12,6 +12,7 @@ import { formatDistanceToNowStrict } from "date-fns";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { logger } from "~/lib/logger";
 import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
@@ -35,7 +36,7 @@ export function EvaluationCheckbox({
 
 	const { data: client } = api.clients.getOne.useQuery(
 		{ column: "id", value: clientId.toString() },
-		{ refetchInterval: 60_000, enabled: !!clientId },
+		{ refetchInterval: POLL_INTERVAL_MS, enabled: !!clientId },
 	);
 
 	const [checked, setChecked] = useState(false);

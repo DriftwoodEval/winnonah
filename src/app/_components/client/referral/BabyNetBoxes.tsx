@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/tooltip";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { logger } from "~/lib/logger";
 import { api } from "~/trpc/react";
 
@@ -28,7 +29,7 @@ export function BabyNetBoxes({
 			column: "id",
 			value: clientId.toString(),
 		},
-		{ refetchInterval: 60_000, enabled: !!clientId },
+		{ refetchInterval: POLL_INTERVAL_MS, enabled: !!clientId },
 	);
 
 	const [BabyNetERNeeded, setBabyNetERNeeded] = useState(false);

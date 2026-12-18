@@ -46,7 +46,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { usePausedClientWarning } from "~/hooks/use-paused-client-warning";
-import { ALLOWED_ASD_ADHD_VALUES } from "~/lib/constants";
+import { ALLOWED_ASD_ADHD_VALUES, POLL_INTERVAL_MS } from "~/lib/constants";
 import type { Client } from "~/lib/models";
 import { REFERRAL_FIELD_LABELS } from "~/lib/referral-history";
 import {
@@ -220,7 +220,7 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 
 	const { data: punchClient, isLoading: isLoadingPunchClient } =
 		api.google.getClientFromPunch.useQuery(client.id.toString(), {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: !!client.id,
 		});
 
@@ -231,7 +231,7 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 		isLoading: isLoadingPreview,
 		refetch: refetchPreview,
 	} = api.google.getPushPreview.useQuery(client.id, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled:
 			!!client.id &&
 			isNeedsReview &&

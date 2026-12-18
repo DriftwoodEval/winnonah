@@ -40,6 +40,7 @@ import type {
 	DuplicateDriveGroup,
 	SharedQuestionnaireData,
 } from "~/lib/api-types";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import {
 	ACTION_ITEM_IDS,
 	ISSUE_LIST_PERMISSIONS,
@@ -1117,7 +1118,7 @@ export function IssuesList() {
 		isError: isErrorDistrictErrors,
 		refetch: refetchDistrictErrors,
 	} = api.clients.getDistrictErrors.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:district-issues"),
 	});
 	const { clientsWithoutDistrict = [], clientsWithPoorAddressLookup = [] } =
@@ -1128,7 +1129,7 @@ export function IssuesList() {
 		isError: isErrorBabyNetErrors,
 		refetch: refetchBabyNetErrors,
 	} = api.clients.getBabyNetErrors.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:babynet-ageout"),
 	});
 
@@ -1138,7 +1139,7 @@ export function IssuesList() {
 		isError: isErrorAdultClients,
 		refetch: refetchAdultClients,
 	} = api.clients.getAdultClients.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:adult-clients"),
 	});
 
@@ -1148,7 +1149,7 @@ export function IssuesList() {
 		isError: isErrorExpiringPaNoEval,
 		refetch: refetchExpiringPaNoEval,
 	} = api.clients.getExpiringPaNoEval.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:expiring-pa-no-eval"),
 	});
 
@@ -1173,7 +1174,7 @@ export function IssuesList() {
 		isError: isErrorNotInTAErrors,
 		refetch: refetchNotInTAErrors,
 	} = api.clients.getNotInTAErrors.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:not-in-ta"),
 	});
 	const {
@@ -1182,7 +1183,7 @@ export function IssuesList() {
 		isError: isErrorDropList,
 		refetch: refetchDropList,
 	} = api.clients.getDropList.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:droplist"),
 	});
 	const {
@@ -1191,7 +1192,7 @@ export function IssuesList() {
 		isError: isErrorAutismStops,
 		refetch: refetchAutismStops,
 	} = api.clients.getAutismStops.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:autism-stops"),
 	});
 	const {
@@ -1200,7 +1201,7 @@ export function IssuesList() {
 		isError: isErrorPausedClients,
 		refetch: refetchPausedClients,
 	} = api.clients.getPaused.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:paused-clients"),
 	});
 	const {
@@ -1209,7 +1210,7 @@ export function IssuesList() {
 		isError: isErrorEvaluationInProcess,
 		refetch: refetchEvaluationInProcess,
 	} = api.clients.getEvaluationInProcess.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:evaluation-in-process"),
 	});
 	const {
@@ -1218,7 +1219,7 @@ export function IssuesList() {
 		isError: isErrorNotesOnlyClients,
 		refetch: refetchNotesOnlyClients,
 	} = api.clients.getNotesOnlyClients.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("clients:merge"),
 	});
 	const {
@@ -1227,7 +1228,7 @@ export function IssuesList() {
 		isError: isErrorMergeSuggestions,
 		refetch: refetchMergeSuggestions,
 	} = api.clients.getMergeSuggestions.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("clients:merge"),
 	});
 	const {
@@ -1236,7 +1237,7 @@ export function IssuesList() {
 		isError: isErrorNoDriveIds,
 		refetch: refetchNoDriveIds,
 	} = api.clients.getNoDriveIdErrors.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:no-drive-ids"),
 	});
 	const {
@@ -1245,7 +1246,7 @@ export function IssuesList() {
 		isError: isErrorDuplicateFolderNames,
 		refetch: refetchDuplicateFolderNames,
 	} = api.google.findDuplicates.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:duplicate-drive"),
 	});
 	const {
@@ -1254,7 +1255,7 @@ export function IssuesList() {
 		isError: isErrorDD4,
 		refetch: refetchDD4,
 	} = api.clients.getDD4.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:dd4"),
 	});
 	const {
@@ -1263,7 +1264,7 @@ export function IssuesList() {
 		isError: isErrorPossiblePrivatePay,
 		refetch: refetchPossiblePrivatePay,
 	} = api.clients.getPossiblePrivatePay.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:private-pay"),
 	});
 	const {
@@ -1272,7 +1273,7 @@ export function IssuesList() {
 		isError: isErrorUnreviewedRecords,
 		refetch: refetchUnreviewedRecords,
 	} = api.clients.getUnreviewedRecords.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:unreviewed-records"),
 	});
 	const {
@@ -1281,7 +1282,7 @@ export function IssuesList() {
 		isError: isErrorUnconfirmedCharterSchool,
 		refetch: refetchUnconfirmedCharterSchool,
 	} = api.clients.getUnconfirmedCharterSchool.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:charter-school-confirm"),
 	});
 	const {
@@ -1290,7 +1291,7 @@ export function IssuesList() {
 		isError: isErrorInsuranceMismatch,
 		refetch: refetchInsuranceMismatch,
 	} = api.clients.getInsuranceMismatch.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:insurance-mismatch"),
 	});
 	const {
@@ -1299,7 +1300,7 @@ export function IssuesList() {
 		isError: isErrorSpecialAccommodations,
 		refetch: refetchSpecialAccommodations,
 	} = api.clients.getSpecialAccommodations.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:special-accommodations"),
 	});
 	const {
@@ -1308,7 +1309,7 @@ export function IssuesList() {
 		isError: isErrorDdsRequests,
 		refetch: refetchDdsRequests,
 	} = api.clients.getDdsRequests.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:dds-requests"),
 	});
 	const {
@@ -1317,7 +1318,7 @@ export function IssuesList() {
 		isError: isErrorMedicaidNotFound,
 		refetch: refetchMedicaidNotFound,
 	} = api.clients.getMedicaidNotFound.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:insurance-mismatch"),
 	});
 	const {
@@ -1326,7 +1327,7 @@ export function IssuesList() {
 		isError: isErrorMedicaidIneligible,
 		refetch: refetchMedicaidIneligible,
 	} = api.clients.getMedicaidIneligible.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:insurance-mismatch"),
 	});
 	const {
@@ -1335,7 +1336,7 @@ export function IssuesList() {
 		isError: isErrorDuplicateQLinks,
 		refetch: refetchDuplicateQLinks,
 	} = api.questionnaires.getDuplicateLinks.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:duplicate-questionnaires"),
 	});
 	const {
@@ -1344,7 +1345,7 @@ export function IssuesList() {
 		isError: isErrorJustAdded,
 		refetch: refetchJustAdded,
 	} = api.questionnaires.getJustAdded.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:just-added"),
 	});
 	const {
@@ -1353,7 +1354,7 @@ export function IssuesList() {
 		isError: isErrorPartialBatteries,
 		refetch: refetchPartialBatteries,
 	} = api.questionnaires.getPartialBatteries.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:partial-battery"),
 	});
 	const {
@@ -1362,7 +1363,7 @@ export function IssuesList() {
 		isError: isErrorPunchlistIssues,
 		refetch: refetchPunchlistIssues,
 	} = api.google.verifyPunchClients.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled:
 			can("issues:clients-not-in-db") ||
 			can("issues:punchlist-inactive") ||
@@ -1420,7 +1421,7 @@ export function IssuesList() {
 		isError: isErrorNoReferralSource,
 		refetch: refetchNoReferralSource,
 	} = api.clients.getNoReferralSource.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:no-referral-source"),
 	});
 	const {
@@ -1429,7 +1430,7 @@ export function IssuesList() {
 		isError: isErrorMissingAppointments,
 		refetch: refetchMissingAppointments,
 	} = api.clients.getMissingAppointments.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:missing-appointments"),
 	});
 	const {
@@ -1438,12 +1439,12 @@ export function IssuesList() {
 		isError: isErrorDuplicateNames,
 		refetch: refetchDuplicateNames,
 	} = api.clients.getDuplicateNames.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: can("issues:duplicate-names"),
 	});
 
 	// Lists the user can see that finished loading with no items.
-	const counts = useIssueCounts({ refetchInterval: 60_000 });
+	const counts = useIssueCounts({ refetchInterval: POLL_INTERVAL_MS });
 	const actionItemTitles: string[] = ACTION_ITEM_IDS.map(
 		(id) => ISSUE_TITLES[id],
 	);

@@ -33,6 +33,7 @@ import {
 	isAdhdOnly,
 } from "~/lib/client-blockers";
 import type { ClientColor } from "~/lib/colors";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { logger } from "~/lib/logger";
 import {
 	calculateAgeYearsMonths,
@@ -125,7 +126,7 @@ export function Client({
 			column: "hash",
 			value: hash,
 		},
-		{ refetchInterval: 60_000 },
+		{ refetchInterval: POLL_INTERVAL_MS },
 	);
 
 	const isActive = isLoadingClient ? false : (client?.status ?? false);
@@ -137,7 +138,7 @@ export function Client({
 
 	const { data: insurancePolicies } = api.clients.getInsurancePolicies.useQuery(
 		client?.id ?? -1,
-		{ enabled: !!client?.medicaidPolicyId, refetchInterval: 60_000 },
+		{ enabled: !!client?.medicaidPolicyId, refetchInterval: POLL_INTERVAL_MS },
 	);
 	const organizationMismatch =
 		!!client?.medicaidPolicyId &&
@@ -255,7 +256,7 @@ export function Client({
 
 	const { data: clientFailures, isPending: isPendingFailures } =
 		api.clients.getFailures.useQuery(client?.id ?? undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 		});
 
 	const { data: externalRecordData, isPending: isPendingExternalRecord } =
@@ -265,7 +266,7 @@ export function Client({
 
 	const { data: punchClient, isPending: isPendingPunch } =
 		api.google.getClientFromPunch.useQuery(client?.id.toString() ?? "", {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: !!client && !isNotesOnlyClientId(client.id),
 		});
 

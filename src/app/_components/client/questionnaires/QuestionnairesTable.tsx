@@ -41,7 +41,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { usePausedClientWarning } from "~/hooks/use-paused-client-warning";
-import { QUESTIONNAIRE_STATUSES } from "~/lib/constants";
+import { POLL_INTERVAL_MS, QUESTIONNAIRE_STATUSES } from "~/lib/constants";
 import { statusLabel } from "~/lib/questionnaires/questionnaire-history";
 import {
 	cn,
@@ -91,7 +91,7 @@ export function QuestionnairesTable({
 
 	const { data: questionnairesSent, isLoading: isLoadingQuestionnaires } =
 		api.questionnaires.getSentQuestionnaires.useQuery(clientId ?? 0, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: typeof clientId === "number" && clientId > 0,
 		});
 
@@ -99,7 +99,7 @@ export function QuestionnairesTable({
 		api.questionnaires.getApplicableRules.useQuery(
 			{ clientId: clientId ?? 0 },
 			{
-				refetchInterval: 60_000,
+				refetchInterval: POLL_INTERVAL_MS,
 				enabled: typeof clientId === "number" && clientId > 0,
 			},
 		);
@@ -138,7 +138,7 @@ export function QuestionnairesTable({
 	const canResolveFailure = can("clients:resolvefailure");
 
 	const { data: allFailures } = api.clients.getFailures.useQuery(clientId, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 	});
 	const failures = allFailures?.filter(
 		(f) =>

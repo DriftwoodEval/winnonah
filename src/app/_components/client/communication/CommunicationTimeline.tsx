@@ -16,6 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/tooltip";
 import { Bot, Clock, PhoneIncoming, PhoneOutgoing } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import type { TimelineEvent } from "~/lib/integrations/quo";
 import { cn, formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
@@ -43,7 +44,7 @@ export function CommunicationTimeline({
 		error,
 	} = api.quo.getContactTimeline.useQuery(
 		{ phoneNumber },
-		{ refetchInterval: 60_000, enabled: !!phoneNumber },
+		{ refetchInterval: POLL_INTERVAL_MS, enabled: !!phoneNumber },
 	);
 
 	const outgoingMessageIds = useMemo(
@@ -57,7 +58,10 @@ export function CommunicationTimeline({
 	const { data: automatedContext } =
 		api.quo.getAutomatedMessageContext.useQuery(
 			{ messageIds: outgoingMessageIds },
-			{ refetchInterval: 60_000, enabled: outgoingMessageIds.length > 0 },
+			{
+				refetchInterval: POLL_INTERVAL_MS,
+				enabled: outgoingMessageIds.length > 0,
+			},
 		);
 
 	const automatedMap = useMemo(

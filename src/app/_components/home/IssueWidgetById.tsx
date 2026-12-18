@@ -19,6 +19,7 @@ import { ErrorState } from "@components/shared/ErrorState";
 import { Button } from "@ui/button";
 import Link from "next/link";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { ISSUE_TITLES } from "~/lib/issues/issue-titles";
 import type { ClientWithIssueInfo } from "~/lib/models";
 import type { PermissionId } from "~/lib/types";
@@ -157,7 +158,7 @@ function DD4Widget() {
 	const { data, isLoading, isError, refetch } = api.clients.getDD4.useQuery(
 		undefined,
 		{
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:dd4"),
 		},
 	);
@@ -178,7 +179,7 @@ function JustAddedWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.questionnaires.getJustAdded.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:just-added"),
 		});
 	return (
@@ -199,7 +200,7 @@ function PausedClientsWidget() {
 	const { data, isLoading, isError, refetch } = api.clients.getPaused.useQuery(
 		undefined,
 		{
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:paused-clients"),
 		},
 	);
@@ -220,7 +221,7 @@ function EvaluationInProcessWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getEvaluationInProcess.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:evaluation-in-process"),
 		});
 	return (
@@ -240,7 +241,7 @@ function MissingAppointmentsWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getMissingAppointments.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:missing-appointments"),
 		});
 	return (
@@ -260,7 +261,7 @@ function AutismStopsWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getAutismStops.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:autism-stops"),
 		});
 	return (
@@ -281,7 +282,7 @@ function ClientsNotInDbWidget() {
 	const utils = api.useUtils();
 	const { data, isLoading, isError, refetch } =
 		api.google.verifyPunchClients.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:clients-not-in-db"),
 		});
 	const { mutate: updatePunchId, isPending } =
@@ -327,7 +328,7 @@ function PunchlistInactiveWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.google.verifyPunchClients.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:punchlist-inactive"),
 		});
 	return (
@@ -347,7 +348,7 @@ function PunchlistDuplicatesWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.google.verifyPunchClients.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:punchlist-duplicates"),
 		});
 	const dupes =
@@ -379,7 +380,7 @@ function NoReferralSourceWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getNoReferralSource.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:no-referral-source"),
 		});
 	return (
@@ -399,7 +400,7 @@ function MissingDistrictsWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getDistrictErrors.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:district-issues"),
 		});
 	return (
@@ -419,7 +420,7 @@ function PoorAddressLookupWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getDistrictErrors.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:district-issues"),
 		});
 	return (
@@ -439,7 +440,7 @@ function BabyNetAgeoutWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getBabyNetErrors.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:babynet-ageout"),
 		});
 	return (
@@ -459,7 +460,7 @@ function AdultClientsWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getAdultClients.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:adult-clients"),
 		});
 	return (
@@ -480,7 +481,7 @@ function ExpiringPaNoEvalWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getExpiringPaNoEval.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:expiring-pa-no-eval"),
 		});
 	return (
@@ -500,7 +501,7 @@ function NotInTAWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getNotInTAErrors.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:not-in-ta"),
 		});
 	return (
@@ -520,7 +521,7 @@ function DropListWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getDropList.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:droplist"),
 		});
 	return (
@@ -543,11 +544,11 @@ function NotesOnlyWidget() {
 		isError: notesOnlyFailed,
 		refetch: refetchNotesOnly,
 	} = api.clients.getNotesOnlyClients.useQuery(undefined, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 	});
 	const { data: mergeSuggestions, isLoading: isLoadingMerge } =
 		api.clients.getMergeSuggestions.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 		});
 
 	if (isLoadingNotesOnly || isLoadingMerge)
@@ -597,7 +598,7 @@ function NoDriveIdsWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getNoDriveIdErrors.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:no-drive-ids"),
 		});
 	return (
@@ -617,7 +618,7 @@ function PrivatePayWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getPossiblePrivatePay.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:private-pay"),
 		});
 	return (
@@ -637,7 +638,7 @@ function UnreviewedRecordsWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getUnreviewedRecords.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:unreviewed-records"),
 		});
 	return (
@@ -657,7 +658,7 @@ function CharterSchoolConfirmWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getUnconfirmedCharterSchool.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:charter-school-confirm"),
 		});
 	return (
@@ -677,7 +678,7 @@ function SpecialAccommodationsWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getSpecialAccommodations.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:special-accommodations"),
 		});
 	return (
@@ -700,7 +701,7 @@ function DdsRequestsWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getDdsRequests.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:dds-requests"),
 		});
 	return (
@@ -722,7 +723,7 @@ function DuplicateDriveWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.google.findDuplicates.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:duplicate-drive"),
 		});
 	if (!can("issues:duplicate-drive")) return null;
@@ -749,7 +750,7 @@ function DuplicateQLinkWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.questionnaires.getDuplicateLinks.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:duplicate-questionnaires"),
 		});
 	const clients =
@@ -774,7 +775,7 @@ function ClientsSharingQWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.questionnaires.getDuplicateLinks.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:duplicate-questionnaires"),
 		});
 	if (!can("issues:duplicate-questionnaires")) return null;
@@ -799,7 +800,7 @@ function DuplicateNamesWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.clients.getDuplicateNames.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("issues:duplicate-names"),
 		});
 	if (!can("issues:duplicate-names")) return null;
@@ -821,7 +822,7 @@ function UnreviewedFaxesWidget() {
 	const can = useCheckPermission();
 	const { data, isLoading, isError, refetch } =
 		api.faxCategorization.getPendingCount.useQuery(undefined, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: can("fax:categorization:review"),
 		});
 	if (!can("fax:categorization:review")) return null;

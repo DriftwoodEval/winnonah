@@ -4,6 +4,7 @@ import { Checkbox } from "@ui/checkbox";
 import { Label } from "@ui/label";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { logger } from "~/lib/logger";
 import { api } from "~/trpc/react";
 
@@ -23,7 +24,7 @@ export function ProtocolsScannedCheckbox({
 
 	const { data: punchClient, isLoading } =
 		api.google.getClientFromPunch.useQuery(clientId.toString(), {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: !!clientId,
 		});
 

@@ -18,6 +18,7 @@ import { HelpCircle } from "lucide-react";
 import { useState } from "react";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import type { ClientGetOneOutput } from "~/lib/api-types";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { evaluatorDisplayName } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
@@ -42,7 +43,7 @@ export function EligibleEvaluatorsList({
 		isError: evaluatorsError,
 		refetch: refetchEvaluators,
 	} = api.evaluators.getEligibleForClient.useQuery(client.id ?? 0, {
-		refetchInterval: 60_000,
+		refetchInterval: POLL_INTERVAL_MS,
 		enabled: typeof client.id === "number" && client.id > 0,
 	});
 	const { data: offices } = api.offices.getAll.useQuery();
@@ -58,7 +59,7 @@ export function EligibleEvaluatorsList({
 
 	const { data: debugData, isLoading: isLoadingDebug } =
 		api.evaluators.getEligibilityDebug.useQuery(client.id ?? 0, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: showDebug && typeof client.id === "number" && client.id > 0,
 		});
 

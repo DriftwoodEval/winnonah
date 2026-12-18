@@ -17,6 +17,7 @@ import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import type { Client } from "~/lib/models";
 import {
 	dateOnlyToLocalDate,
@@ -437,7 +438,7 @@ export function InsuranceTab({ client }: InsuranceTabProps) {
 	const clientId = client.id;
 	const { data, isLoading } = api.clients.getInsurancePolicies.useQuery(
 		clientId,
-		{ refetchInterval: 60_000 },
+		{ refetchInterval: POLL_INTERVAL_MS },
 	);
 
 	const paAssignedTo = client.paAssignedTo ?? undefined;

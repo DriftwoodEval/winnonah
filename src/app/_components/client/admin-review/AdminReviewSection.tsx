@@ -20,6 +20,7 @@ import { Clock, History, Send, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
+import { POLL_INTERVAL_MS } from "~/lib/constants";
 import { logger } from "~/lib/logger";
 import type { Client } from "~/lib/models";
 import {
@@ -59,7 +60,7 @@ export function AdminReviewSection({ client }: AdminReviewSectionProps) {
 
 	const { data: review, isLoading: isLoadingReview } =
 		api.adminReview.getByClientId.useQuery(client.id, {
-			refetchInterval: 60_000,
+			refetchInterval: POLL_INTERVAL_MS,
 			enabled: !!client.id,
 		});
 
@@ -79,7 +80,7 @@ export function AdminReviewSection({ client }: AdminReviewSectionProps) {
 
 	const { data: claimHistory } = api.adminReview.getClaimHistory.useQuery(
 		{ clientId: client.id },
-		{ enabled: canEdit, refetchInterval: 60_000 },
+		{ enabled: canEdit, refetchInterval: POLL_INTERVAL_MS },
 	);
 	// Only describe the latest assignment while it matches the current reviewer,
 	// so the line never contradicts the dropdown.
