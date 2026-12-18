@@ -4,7 +4,9 @@ import hashlib
 import inspect
 import json
 import os
+import queue
 import re
+import threading
 import time
 from collections.abc import Callable, Iterable
 from contextlib import contextmanager
@@ -84,8 +86,8 @@ DB_CONNECT_MAX_ATTEMPTS = 3
 DB_CONNECT_BACKOFF_SECONDS = 1
 
 
-def get_db() -> Connection[DictCursor]:
-    """Returns a connection to the database, retrying on transient connect failures."""
+def _connect() -> Connection[DictCursor]:
+    """Opens a new database connection, retrying on transient connect failures."""
     db_url = urlparse(os.getenv("DATABASE_URL", ""))
     for attempt in range(1, DB_CONNECT_MAX_ATTEMPTS + 1):
         try:
@@ -108,6 +110,76 @@ def get_db() -> Connection[DictCursor]:
             )
             time.sleep(wait)
     raise AssertionError("unreachable")
+
+
+POOL_SIZE = 10
+POOL_WAIT_SECONDS = 30
+
+
+class _ConnectionPool:
+    """Thread-safe pool of open connections, shared by the whole process."""
+
+    def __init__(self, size: int) -> None:
+        self._idle: queue.LifoQueue[Connection[DictCursor]] = queue.LifoQueue()
+        self._slots = threading.BoundedSemaphore(size)
+
+    def get(self) -> _PooledConnection:
+        if not self._slots.acquire(timeout=POOL_WAIT_SECONDS):
+            raise TimeoutError("No database connection became free in time")
+        try:
+            try:
+                conn = self._idle.get_nowait()
+                # Reopens the connection if MySQL closed it while idle.
+                conn.ping(reconnect=True)
+            except queue.Empty:
+                conn = _connect()
+        except BaseException:
+            self._slots.release()
+            raise
+        return _PooledConnection(conn, self)
+
+    def release(self, conn: Connection[DictCursor]) -> None:
+        try:
+            # Drops any transaction the caller left open.
+            conn.rollback()
+            self._idle.put(conn)
+        except pymysql.err.Error:
+            conn.close()
+        finally:
+            self._slots.release()
+
+
+class _PooledConnection:
+    """A pooled connection whose `close()` returns it to the pool."""
+
+    def __init__(self, conn: Connection[DictCursor], pool: _ConnectionPool) -> None:
+        self._conn: Connection[DictCursor] | None = conn
+        self._pool = pool
+
+    def __getattr__(self, name: str) -> Any:
+        if self._conn is None:
+            raise pymysql.err.InterfaceError("Connection already returned to pool")
+        return getattr(self._conn, name)
+
+    def close(self) -> None:
+        if self._conn is not None:
+            conn, self._conn = self._conn, None
+            self._pool.release(conn)
+
+    def __enter__(self) -> _PooledConnection:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+
+_pool = _ConnectionPool(POOL_SIZE)
+
+
+def get_db() -> Connection[DictCursor]:
+    """Returns a pooled connection. `close()` hands it back to the pool instead of closing it."""
+    # cast: the proxy forwards every attribute to the real connection.
+    return cast("Connection[DictCursor]", _pool.get())
 
 
 def provide_connection(func: Callable) -> Callable:
