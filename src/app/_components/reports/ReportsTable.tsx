@@ -295,9 +295,7 @@ export function ReportsTable({
 	const bulkCheckboxFields = allBulkCheckboxFields.filter((f) => f.allowed);
 	type BulkCheckboxField = (typeof allBulkCheckboxFields)[number]["field"];
 	type BulkAction =
-		| "approve"
-		| "archive"
-		| { field: BulkCheckboxField; value: boolean };
+		"approve" | "archive" | { field: BulkCheckboxField; value: boolean };
 
 	async function applyBulkAction(action: BulkAction) {
 		const selected = filteredReports.filter((r) => selectedIds.has(r.id));

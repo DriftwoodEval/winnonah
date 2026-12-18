@@ -27,12 +27,7 @@ import {
 import type { PermissionId } from "~/lib/types";
 
 export type SettingsGroupId =
-	| "personal"
-	| "people"
-	| "practice"
-	| "messages"
-	| "qsuite"
-	| "reports-logs";
+	"personal" | "people" | "practice" | "messages" | "qsuite" | "reports-logs";
 
 export type SettingsPageId =
 	| "preferences"
