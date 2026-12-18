@@ -4,6 +4,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"analyze": "SKIP_ENV_VALIDATION=1 next analyze",
 		"build": "next build",
 		"check": "tsc --noEmit && tsc -p tsconfig.ui-preview.json && biome check --write .",
 		"check:unsafe": "biome check --write --unsafe .",

@@ -23,8 +23,8 @@ function collectDocSlugs() {
 				walk(full, [...base, entry.name]);
 				continue;
 			}
-			if (!entry.name.endsWith(".mdx") && !entry.name.endsWith(".md")) continue;
-			const name = entry.name.replace(/\.mdx?$/, "");
+			if (!entry.name.endsWith(".mdx")) continue;
+			const name = entry.name.replace(/\.mdx$/, "");
 			slugs.add((name === "index" ? base : [...base, name]).join("/"));
 		}
 	};

@@ -26,9 +26,9 @@ function walkDocsDir(dir: string, baseSlug: string[] = []): DocEntry[] {
 			continue;
 		}
 
-		if (!entry.name.endsWith(".mdx") && !entry.name.endsWith(".md")) continue;
+		if (!entry.name.endsWith(".mdx")) continue;
 
-		const name = entry.name.replace(/\.mdx?$/, "");
+		const name = entry.name.replace(/\.mdx$/, "");
 		const slug = name === "index" ? baseSlug : [...baseSlug, name];
 		const raw = fs.readFileSync(fullPath, "utf-8");
 		const { data, content } = matter(raw);

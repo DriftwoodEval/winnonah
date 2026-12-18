@@ -68,8 +68,8 @@ function walkDocsDir(dir: string, baseSlug: string[] = []): string[][] {
 			slugs.push(
 				...walkDocsDir(path.join(dir, entry.name), [...baseSlug, entry.name]),
 			);
-		} else if (entry.name.endsWith(".mdx") || entry.name.endsWith(".md")) {
-			const name = entry.name.replace(/\.mdx?$/, "");
+		} else if (entry.name.endsWith(".mdx")) {
+			const name = entry.name.replace(/\.mdx$/, "");
 			slugs.push(name === "index" ? baseSlug : [...baseSlug, name]);
 		}
 	}
@@ -79,16 +79,12 @@ function walkDocsDir(dir: string, baseSlug: string[] = []): string[][] {
 
 function slugToFilePath(slug: string[]): string | null {
 	const relative = slug.length === 0 ? "index" : path.join(...slug);
-	for (const ext of [".mdx", ".md"]) {
-		const filePath = path.join(DOCS_DIR, relative + ext);
-		if (fs.existsSync(filePath)) return filePath;
-	}
+	const pagePath = path.join(DOCS_DIR, `${relative}.mdx`);
+	if (fs.existsSync(pagePath)) return pagePath;
 
 	if (slug.length > 0) {
-		for (const ext of [".mdx", ".md"]) {
-			const filePath = path.join(DOCS_DIR, relative, `index${ext}`);
-			if (fs.existsSync(filePath)) return filePath;
-		}
+		const indexPath = path.join(DOCS_DIR, relative, "index.mdx");
+		if (fs.existsSync(indexPath)) return indexPath;
 	}
 
 	return null;
@@ -194,8 +190,8 @@ function listDirectDocSlugs(dir: string, baseSlug: string[]): string[][] {
 	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
 		if (entry.name.startsWith("_") || entry.name.startsWith(".")) continue;
 		if (!entry.isFile()) continue;
-		if (!entry.name.endsWith(".mdx") && !entry.name.endsWith(".md")) continue;
-		const name = entry.name.replace(/\.mdx?$/, "");
+		if (!entry.name.endsWith(".mdx")) continue;
+		const name = entry.name.replace(/\.mdx$/, "");
 		slugs.push(name === "index" ? baseSlug : [...baseSlug, name]);
 	}
 	return slugs;

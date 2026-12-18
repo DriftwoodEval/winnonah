@@ -64,7 +64,10 @@ export default async function DocsPage({ params }: PageProps) {
 		);
 	}
 
-	const { default: Content } = await import(`~/content/docs/${relativePath}`);
+	// The fixed ".mdx" suffix keeps the bundler from pulling the images in the
+	// docs folder into this route.
+	const docPath = relativePath.replace(/\.mdx$/, "");
+	const { default: Content } = await import(`~/content/docs/${docPath}.mdx`);
 
 	return (
 		<div className="flex items-start gap-8">
