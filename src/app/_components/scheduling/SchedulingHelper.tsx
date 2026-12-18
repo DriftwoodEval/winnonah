@@ -812,9 +812,11 @@ function SchedulingHelperGrid({
 	// for this evaluator that day, and shouldn't have your filter silently
 	// switched to match an unrelated appointment (e.g. their existing Virtual
 	// visit shouldn't flip your in-person office filter to Virtual).
-	// A Virtual filter is an explicit choice, so it is never replaced.
+	// An office that is already selected (queued office, closest office, or
+	// picked by hand) is an explicit choice, so it is never replaced. The
+	// cell's office is only used when the filter is "Any office".
 	function resolveOfficeForCell(npi: number, day: string): string | null {
-		if (isVirtualOffice(officeFilter)) return null;
+		if (officeFilter) return null;
 		const dayEvents = (availabilityByNpi?.[npi] ?? []).filter((e) =>
 			eventCoversDay(e, day),
 		);
