@@ -136,6 +136,7 @@ import {
 	reports,
 	schedulingClients,
 	schoolDistricts,
+	scriptRuns,
 	specialAccommodationsNotices,
 	users,
 } from "~/server/db/schema";
@@ -3727,6 +3728,9 @@ export const clientRouter = createTRPCRouter({
 
 	getScriptRunInfo: permissionProcedure("clients:download").query(
 		async ({ ctx }) => {
+			// Appointment reminders still log to a file on the API host; the
+			// questionnaire scripts post their runs to script_run, so their last
+			// run time is the latest log line of any run.
 			const response = await pyFetch(`/script-run-info`, {
 				session: ctx.headers,
 			});
@@ -3738,7 +3742,30 @@ export const clientRouter = createTRPCRouter({
 				});
 			}
 
-			return response.json() as Promise<Record<string, number | null>>;
+			const fileInfo = (await response.json()) as Record<string, number | null>;
+
+			const runs = await ctx.db
+				.select({
+					app: scriptRuns.app,
+					lastLogAt: sql<Date>`max(${scriptRuns.lastLogAt})`.mapWith(
+						scriptRuns.lastLogAt,
+					),
+				})
+				.from(scriptRuns)
+				.groupBy(scriptRuns.app);
+			const lastRun = (app: string) => {
+				const at = runs.find((r) => r.app === app)?.lastLogAt;
+				return at ? at.getTime() / 1000 : null;
+			};
+
+			const result: Record<string, number | null> = {
+				...fileInfo,
+				qsend: lastRun("qsend"),
+				qreceive: lastRun("qreceive"),
+				records_request: lastRun("records-request"),
+				piecework: lastRun("piecework"),
+			};
+			return result;
 		},
 	),
 
