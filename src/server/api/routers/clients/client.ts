@@ -601,7 +601,7 @@ export const clientRouter = createTRPCRouter({
 
 			const clientIds = rows.map((row) => row.id);
 
-			// Prior auth date comes from the PRIMARY policy's precertAuthDate. A
+			// Prior auth expiration comes from the PRIMARY policy's precertExpireDate. A
 			// client can have multiple PRIMARY policies over time (insurance
 			// changes), so take the one with the most recent policyStartDate.
 			// Appointments feed "DA/EVAL scheduled" (any upcoming, non-cancelled
@@ -628,7 +628,7 @@ export const clientRouter = createTRPCRouter({
 						ctx.db
 							.select({
 								clientId: clientInsurancePolicies.clientId,
-								precertAuthDate: clientInsurancePolicies.precertAuthDate,
+								precertExpireDate: clientInsurancePolicies.precertExpireDate,
 							})
 							.from(clientInsurancePolicies)
 							.where(
@@ -769,7 +769,7 @@ export const clientRouter = createTRPCRouter({
 			const priorAuthDateByClientId = new Map<number, string | null>();
 			for (const row of primaryPolicies) {
 				if (!priorAuthDateByClientId.has(row.clientId)) {
-					priorAuthDateByClientId.set(row.clientId, row.precertAuthDate);
+					priorAuthDateByClientId.set(row.clientId, row.precertExpireDate);
 				}
 			}
 
