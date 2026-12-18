@@ -11,6 +11,7 @@ import pandas as pd
 from dateutil import parser
 from dateutil.relativedelta import relativedelta
 from driftwood_common.timezone import business_to_utc, now_business, now_utc
+from googleapiclient.errors import HttpError
 from loguru import logger
 
 from utils.constants import TEST_NAMES_LOWER
@@ -1639,7 +1640,7 @@ def move_client_folders_for_upcoming_appointments() -> None:
             )
             return
 
-        errors: list[str] = []
+        errors: list[tuple[str, int | str, str]] = []
         eval_subfolders_cache: dict[str, dict[str, str]] = {}
         total_candidates = len(candidates)
 
@@ -1676,36 +1677,33 @@ def move_client_folders_for_upcoming_appointments() -> None:
                     if bucket_folder_id:
                         destination_drive_folder_id = bucket_folder_id
                     else:
-                        msg = (
-                            f"{client_name} (ID: {client_id}): evaluator {evaluator_name}'s "
-                            f"eval Drive folder has no subfolder covering '{first_letter}'."
+                        problem = (
+                            f"Evaluator {evaluator_name}'s eval Drive folder has "
+                            f"no subfolder covering '{first_letter}'."
                         )
-                        logger.warning(msg)
-                        errors.append(msg)
+                        logger.warning(f"{client_name} (ID: {client_id}): {problem}")
+                        errors.append((client_name, client_id, problem))
                         continue
 
             if client_drive_id == "N/A":
-                msg = f"{client_name} (ID: {client_id}): Drive folder is marked N/A in EMR. Create a Drive folder or link the client's Drive folder in the EMR."
-                logger.warning(msg)
-                errors.append(msg)
+                problem = "Drive folder is marked N/A in the EMR. Create a Drive folder or link the client's existing one."
+                logger.warning(f"{client_name} (ID: {client_id}): {problem}")
+                errors.append((client_name, client_id, problem))
                 continue
 
             if not client_drive_id:
-                msg = (
-                    f"{client_name} (ID: {client_id}): has no Drive folder configured."
-                )
-                logger.warning(msg)
-                errors.append(msg)
+                problem = "No Drive folder is configured for this client."
+                logger.warning(f"{client_name} (ID: {client_id}): {problem}")
+                errors.append((client_name, client_id, problem))
                 continue
 
             if not destination_drive_folder_id:
-                msg = (
-                    f"{client_name} (ID: {client_id}): evaluator {evaluator_name} "
-                    f"(NPI {evaluator_npi}) has no{' eval' if is_eval_target else ''} "
-                    "Drive folder configured."
+                problem = (
+                    f"Evaluator {evaluator_name} (NPI {evaluator_npi}) has no"
+                    f"{' eval' if is_eval_target else ''} Drive folder configured."
                 )
-                logger.warning(msg)
-                errors.append(msg)
+                logger.warning(f"{client_name} (ID: {client_id}): {problem}")
+                errors.append((client_name, client_id, problem))
                 continue
 
             try:
@@ -1736,20 +1734,15 @@ def move_client_folders_for_upcoming_appointments() -> None:
                     client_id, evaluator_npi, is_eval_target
                 )
             except Exception as e:
-                msg = (
-                    f"{client_name} (ID: {client_id}): failed to move Drive folder: {e}"
+                logger.exception(
+                    f"{client_name} (ID: {client_id}): failed to move Drive folder"
                 )
-                logger.exception(msg)
-                errors.append(msg)
+                errors.append((client_name, client_id, _describe_drive_error(e)))
 
         if errors:
             email_for_errors = os.getenv("ERROR_EMAILS", "")
             if email_for_errors:
-                body = (
-                    "<h3>Client Drive Folder Move Errors</h3><ul>"
-                    + "".join(f"<li>{html.escape(e)}</li>" for e in errors)
-                    + "</ul>"
-                )
+                body = _build_folder_move_error_html(errors)
                 send_gmail(
                     message_text="Errors were detected while moving client Drive folders.",
                     subject=f"Client Folder Move Errors - {now_business().strftime('%Y-%m-%d')}",
@@ -1757,6 +1750,46 @@ def move_client_folders_for_upcoming_appointments() -> None:
                     from_addr="tech@driftwoodeval.com",
                     html=body,
                 )
+
+
+def _describe_drive_error(e: Exception) -> str:
+    """Turn a Drive API error into a one-line explanation for the error email."""
+    if isinstance(e, HttpError):
+        status = e.resp.status
+        if status == 404:
+            return (
+                "Google Drive can't find this client's folder. It may have been "
+                "deleted, or the link in the EMR is wrong. Relink the correct "
+                "Drive folder in the EMR."
+            )
+        if status == 403:
+            return (
+                "Google Drive denied access to this client's folder. Check that "
+                "the service account can edit it."
+            )
+        return f"Google Drive returned an error (HTTP {status})."
+    return f"Unexpected error: {e}"
+
+
+def _build_folder_move_error_html(errors: list[tuple[str, int | str, str]]) -> str:
+    """Render folder-move errors as a table of client, ID, and problem."""
+    cell = "padding:8px 12px;border-bottom:1px solid #e5e5e5;vertical-align:top;"
+    head = "padding:8px 12px;background:#f4f4f4;text-align:left;"
+    rows = "".join(
+        f'<tr><td style="{cell}">{html.escape(name)}</td>'
+        f'<td style="{cell}">{html.escape(str(client_id))}</td>'
+        f'<td style="{cell}">{html.escape(problem)}</td></tr>'
+        for name, client_id, problem in errors
+    )
+    count = len(errors)
+    return (
+        '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;">'
+        "<h3>Client Drive Folder Move Errors</h3>"
+        f"<p>{count} client folder{'s' if count != 1 else ''} could not be moved.</p>"
+        '<table style="border-collapse:collapse;">'
+        f'<tr><th style="{head}">Client</th><th style="{head}">ID</th>'
+        f'<th style="{head}">Problem</th></tr>{rows}</table></div>'
+    )
 
 
 def parse_location_and_type(
