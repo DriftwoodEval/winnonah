@@ -137,7 +137,7 @@ async function fetchAutomatedMessageContext(
 }
 
 export const quoRouter = createTRPCRouter({
-	getQuoUsers: protectedProcedure.query(async () => {
+	getQuoUsers: protectedProcedure.query(async ({ ctx }) => {
 		const apiKey = env.OPENPHONE_API_TOKEN;
 		const phoneNumberId = env.OPENPHONE_NUMBER_ID;
 
@@ -149,7 +149,8 @@ export const quoRouter = createTRPCRouter({
 		}
 
 		try {
-			return await getQuoUsers(apiKey);
+			// The team list rarely changes; the cache serves a stale copy while it refreshes.
+			return await fetchWithCache(ctx, "quo:users", () => getQuoUsers(apiKey));
 		} catch (e) {
 			throw new TRPCError({
 				code: "INTERNAL_SERVER_ERROR",
