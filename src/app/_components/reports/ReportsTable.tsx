@@ -27,11 +27,15 @@ import {
 	TableHeader,
 	TableRow,
 } from "@ui/table";
-import { ChevronDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Columns3 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useMediaQuery } from "~/hooks/use-media-query";
+import {
+	type ReportColumnId,
+	useReportsColumns,
+} from "~/hooks/use-reports-columns";
 import { cn, evaluatorDisplayName } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { ReportCard } from "./ReportCards";
@@ -134,19 +138,19 @@ export function ReportsTable({
 		{ key: "secondReviewNeeded" as const, label: `${secondReview} needed` },
 		{ key: "secondReviewDone" as const, label: `${secondReview} done` },
 	];
-	const otherBillingFields = [
-		{ key: "billed" as const, label: "Billed" },
-		{
-			key: "firstReviewDone" as const,
-			label: config?.firstReviewLabel ?? "First review",
-		},
-	];
+	const billedField = { key: "billed" as const, label: "Billed" };
+	const firstReviewField = {
+		key: "firstReviewDone" as const,
+		label: config?.firstReviewLabel ?? "First review",
+	};
+	const otherBillingFields = [billedField, firstReviewField];
 	const billingFields = [...secondReviewFields, ...otherBillingFields];
 	// Matches Tailwind's `lg` breakpoint; the table's many columns need the width.
 	const isMobile = useMediaQuery("(max-width: 1023px)");
 	const { markComplete, setBilling, approve, unapprove, archive, unarchive } =
 		useReportMutations();
 
+	const columns = useReportsColumns();
 	// --- Column filters + saved views -------------------------------------
 	const [filters, setFilters] = useState<SavedFilters>(EMPTY_FILTERS);
 	const utils = api.useUtils();
@@ -185,7 +189,13 @@ export function ReportsTable({
 		persistViews(views.filter((v) => v.name !== name));
 	}
 
-	const hasActiveFilters = FILTER_KEYS.some((k) => filters[k].length > 0);
+	// A hidden column's filter stops applying, so rows never vanish for a reason
+	// the user can no longer see.
+	function activeFilter(k: FilterKey) {
+		return columns.hidden.has(k) ? [] : filters[k];
+	}
+
+	const hasActiveFilters = FILTER_KEYS.some((k) => activeFilter(k).length > 0);
 
 	function filterOptions(key: FilterKey): FilterOption[] {
 		return toFilterOptions(
@@ -201,8 +211,8 @@ export function ReportsTable({
 			const matchesOthers = FILTER_KEYS.every(
 				(k) =>
 					k === key ||
-					filters[k].length === 0 ||
-					filters[k].includes(filterValue(r, k)),
+					activeFilter(k).length === 0 ||
+					activeFilter(k).includes(filterValue(r, k)),
 			);
 			if (!matchesOthers) continue;
 			const value = filterValue(r, key);
@@ -214,7 +224,8 @@ export function ReportsTable({
 	const filteredReports = reports.filter((r) =>
 		FILTER_KEYS.every(
 			(key) =>
-				filters[key].length === 0 || filters[key].includes(filterValue(r, key)),
+				activeFilter(key).length === 0 ||
+				activeFilter(key).includes(filterValue(r, key)),
 		),
 	);
 
@@ -240,6 +251,41 @@ export function ReportsTable({
 			</TableHead>
 		);
 	}
+
+	const plainHead = (id: ReportColumnId, label: string) => (
+		<TableHead className={HEAD_CLASS} key={id}>
+			{label}
+		</TableHead>
+	);
+	const headers: Record<ReportColumnId, React.ReactNode> = {
+		type: filterHead("type", "Type"),
+		evalDate: plainHead("evalDate", "Eval date"),
+		evaluator: filterHead("evaluator", "Evaluator"),
+		writer: filterHead("writer", "Writer"),
+		claimedOn: plainHead("claimedOn", "Claimed on"),
+		writerDone: filterHead("writerDone", "Writer done"),
+		status: filterHead("status", "Status"),
+		secondReview: filterHead("secondReview", secondReview),
+		billed: filterHead("billed", "Billed"),
+		firstReviewDone: filterHead("firstReviewDone", firstReviewField.label),
+		paid: filterHead("paid", "Paid"),
+		notes: plainHead("notes", "Notes"),
+	};
+	const columnLabels: Record<ReportColumnId, string> = {
+		type: "Type",
+		evalDate: "Eval date",
+		evaluator: "Evaluator",
+		writer: "Writer",
+		claimedOn: "Claimed on",
+		writerDone: "Writer done",
+		status: "Status",
+		secondReview,
+		billed: "Billed",
+		firstReviewDone: firstReviewField.label,
+		paid: "Paid",
+		notes: "Notes",
+	};
+	const visibleColumns = columns.order.filter((id) => !columns.hidden.has(id));
 
 	// --- Bulk selection + actions -------------------------------------------
 	// In select mode, clicking anywhere on a row toggles it.
@@ -353,10 +399,65 @@ export function ReportsTable({
 							{selectMode ? "Done selecting" : "Select"}
 						</Button>
 					)}
+					{!isMobile && (
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<Button size="sm" variant="outline">
+									<Columns3 className="h-4 w-4" />
+									Columns
+								</Button>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="end" className="min-w-56">
+								{columns.order.map((id, index) => (
+									<div
+										className="flex items-center gap-1.5 rounded-md py-1 pr-1 pl-1.5 text-sm"
+										key={id}
+									>
+										<Checkbox
+											checked={!columns.hidden.has(id)}
+											id={`report-column-${id}`}
+											onCheckedChange={() => columns.toggle(id)}
+										/>
+										<label
+											className="flex-1 cursor-pointer select-none"
+											htmlFor={`report-column-${id}`}
+										>
+											{columnLabels[id]}
+										</label>
+										<Button
+											disabled={index === 0}
+											onClick={() => columns.move(id, -1)}
+											size="icon-xs"
+											type="button"
+											variant="ghost"
+										>
+											<ArrowUp className="h-3.5 w-3.5" />
+											<span className="sr-only">
+												Move {columnLabels[id]} up
+											</span>
+										</Button>
+										<Button
+											disabled={index === columns.order.length - 1}
+											onClick={() => columns.move(id, 1)}
+											size="icon-xs"
+											type="button"
+											variant="ghost"
+										>
+											<ArrowDown className="h-3.5 w-3.5" />
+											<span className="sr-only">
+												Move {columnLabels[id]} down
+											</span>
+										</Button>
+									</div>
+								))}
+							</DropdownMenuContent>
+						</DropdownMenu>
+					)}
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
 							<Button size="sm" variant="outline">
-								Saved filters <ChevronDown className="ml-1 h-3.5 w-3.5" />
+								Saved filters
+								<ChevronDown className="ml-1 h-3.5 w-3.5" />
 							</Button>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end" className="w-64">
@@ -548,28 +649,208 @@ export function ReportsTable({
 								>
 									Client
 								</TableHead>
-								{filterHead("type", "Type")}
-								<TableHead className={HEAD_CLASS}>Eval date</TableHead>
-								{filterHead("evaluator", "Evaluator")}
-								{filterHead("writer", "Writer")}
-								<TableHead className={HEAD_CLASS}>Claimed on</TableHead>
-								{filterHead("writerDone", "Writer done")}
-								<TableHead className={HEAD_CLASS}>
-									<div className="flex items-end gap-1">
-										Status
-										{filterButton("status", "Status")}
-									</div>
-								</TableHead>
-								{filterHead("secondReview", secondReview)}
-								{otherBillingFields.map((f) => filterHead(f.key, f.label))}
-								{filterHead("paid", "Paid")}
-								<TableHead className={HEAD_CLASS}>Notes</TableHead>
+								{visibleColumns.map((id) => headers[id])}
 								{perms.approve && <TableHead className={HEAD_CLASS} />}
 							</TableRow>
 						</TableHeader>
 						<TableBody>
 							{filteredReports.map((r) => {
 								const canEditWriting = r.isMine || perms.editAny;
+								const billingCell = (
+									f: (typeof otherBillingFields)[number],
+								) => (
+									<TableCell key={f.key}>
+										{perms.fields[f.key] ? (
+											<Checkbox
+												checked={r[f.key]}
+												onCheckedChange={(v) =>
+													setBilling.mutate({
+														id: r.id,
+														field: f.key,
+														value: v === true,
+													})
+												}
+											/>
+										) : r[f.key] ? (
+											<Badge variant="secondary">yes</Badge>
+										) : (
+											<span className="text-xs text-muted-foreground">-</span>
+										)}
+									</TableCell>
+								);
+								const cells: Record<ReportColumnId, React.ReactNode> = {
+									type: (
+										<TableCell className="whitespace-nowrap" key="type">
+											{r.asdAdhd && (
+												<Badge variant="secondary">{r.asdAdhd}</Badge>
+											)}
+											{r.selfWritten && (
+												<Badge className="ml-1" variant="outline">
+													self
+												</Badge>
+											)}
+										</TableCell>
+									),
+									evalDate: (
+										<TableCell
+											className="text-sm whitespace-nowrap"
+											key="evalDate"
+										>
+											{r.evalAppointmentAt ? (
+												formatReportDate(r.evalAppointmentAt)
+											) : (
+												<span className="text-xs text-muted-foreground">-</span>
+											)}
+										</TableCell>
+									),
+									evaluator: (
+										<TableCell
+											className="text-sm whitespace-nowrap"
+											key="evaluator"
+										>
+											{(r.evalEvaluatorName &&
+												evaluatorDisplayName(r.evalEvaluatorName)) || (
+												<span className="text-xs text-muted-foreground">-</span>
+											)}
+										</TableCell>
+									),
+									writer: (
+										<TableCell
+											className="text-sm whitespace-nowrap"
+											key="writer"
+										>
+											<WriterCell report={r} />
+										</TableCell>
+									),
+									claimedOn: (
+										<TableCell
+											className="text-sm whitespace-nowrap"
+											key="claimedOn"
+										>
+											{r.claimedAt ? formatReportDate(r.claimedAt) : "-"}
+										</TableCell>
+									),
+									writerDone: (
+										<TableCell className="whitespace-nowrap" key="writerDone">
+											{r.writerCompletedAt ? (
+												<div className="flex items-center gap-1">
+													<span className="text-xs text-muted-foreground">
+														{formatReportDate(r.writerCompletedAt)}
+													</span>
+													{canEditWriting && (
+														<Button
+															onClick={() =>
+																markComplete.mutate({
+																	id: r.id,
+																	complete: false,
+																})
+															}
+															size="xs"
+															variant="ghost"
+														>
+															Undo
+														</Button>
+													)}
+												</div>
+											) : canEditWriting ? (
+												<Button
+													onClick={() =>
+														markComplete.mutate({ id: r.id, complete: true })
+													}
+													size="xs"
+												>
+													Mark done
+												</Button>
+											) : (
+												<span className="text-xs text-muted-foreground">-</span>
+											)}
+										</TableCell>
+									),
+									status: (
+										<TableCell className="whitespace-nowrap" key="status">
+											<div className="flex items-center gap-1">
+												<StatusBadge
+													selfWritten={r.selfWritten}
+													status={r.status}
+												/>
+												{perms.approve && tab === "active" && (
+													<>
+														{canApprove(r) && (
+															<Button
+																onClick={() => approve.mutate({ id: r.id })}
+																size="xs"
+															>
+																Approve
+															</Button>
+														)}
+														{r.status === "approved" && (
+															<Button
+																onClick={() => unapprove.mutate({ id: r.id })}
+																size="xs"
+																variant="ghost"
+															>
+																Undo
+															</Button>
+														)}
+													</>
+												)}
+											</div>
+										</TableCell>
+									),
+									secondReview: (
+										<TableCell key="secondReview">
+											<div className="flex flex-col gap-1">
+												{secondReviewFields.map((f) => (
+													<div className="flex items-center gap-2" key={f.key}>
+														{perms.fields[f.key] ? (
+															<Checkbox
+																checked={r[f.key]}
+																onCheckedChange={(v) =>
+																	setBilling.mutate({
+																		id: r.id,
+																		field: f.key,
+																		value: v === true,
+																	})
+																}
+															/>
+														) : r[f.key] ? (
+															<Badge variant="secondary">yes</Badge>
+														) : (
+															<span className="text-xs text-muted-foreground">
+																-
+															</span>
+														)}
+														<span className="text-xs text-muted-foreground">
+															{f.key === "secondReviewNeeded"
+																? "Needed"
+																: "Done"}
+														</span>
+													</div>
+												))}
+											</div>
+										</TableCell>
+									),
+									billed: billingCell(billedField),
+									firstReviewDone: billingCell(firstReviewField),
+									paid: (
+										<TableCell className="whitespace-nowrap" key="paid">
+											{r.paidDate ? (
+												<PaidBadge paidDate={r.paidDate} />
+											) : (
+												<span className="text-xs text-muted-foreground">-</span>
+											)}
+										</TableCell>
+									),
+									notes: (
+										<TableCell key="notes">
+											<ReportNoteCell
+												canEdit={canEditWriting}
+												note={r.notes}
+												reportId={r.id}
+											/>
+										</TableCell>
+									),
+								};
 								return (
 									<TableRow
 										className={cn(
@@ -609,165 +890,7 @@ export function ReportsTable({
 												<ClientDriveLink report={r} />
 											</div>
 										</TableCell>
-										<TableCell className="whitespace-nowrap">
-											{r.asdAdhd && (
-												<Badge variant="secondary">{r.asdAdhd}</Badge>
-											)}
-											{r.selfWritten && (
-												<Badge className="ml-1" variant="outline">
-													self
-												</Badge>
-											)}
-										</TableCell>
-										<TableCell className="text-sm whitespace-nowrap">
-											{r.evalAppointmentAt ? (
-												formatReportDate(r.evalAppointmentAt)
-											) : (
-												<span className="text-xs text-muted-foreground">-</span>
-											)}
-										</TableCell>
-										<TableCell className="text-sm whitespace-nowrap">
-											{(r.evalEvaluatorName &&
-												evaluatorDisplayName(r.evalEvaluatorName)) || (
-												<span className="text-xs text-muted-foreground">-</span>
-											)}
-										</TableCell>
-										<TableCell className="text-sm whitespace-nowrap">
-											<WriterCell report={r} />
-										</TableCell>
-										<TableCell className="text-sm whitespace-nowrap">
-											{r.claimedAt ? formatReportDate(r.claimedAt) : "-"}
-										</TableCell>
-										<TableCell className="whitespace-nowrap">
-											{r.writerCompletedAt ? (
-												<div className="flex items-center gap-1">
-													<span className="text-xs text-muted-foreground">
-														{formatReportDate(r.writerCompletedAt)}
-													</span>
-													{canEditWriting && (
-														<Button
-															onClick={() =>
-																markComplete.mutate({
-																	id: r.id,
-																	complete: false,
-																})
-															}
-															size="xs"
-															variant="ghost"
-														>
-															Undo
-														</Button>
-													)}
-												</div>
-											) : canEditWriting ? (
-												<Button
-													onClick={() =>
-														markComplete.mutate({ id: r.id, complete: true })
-													}
-													size="xs"
-												>
-													Mark done
-												</Button>
-											) : (
-												<span className="text-xs text-muted-foreground">-</span>
-											)}
-										</TableCell>
-										<TableCell className="whitespace-nowrap">
-											<div className="flex items-center gap-1">
-												<StatusBadge
-													selfWritten={r.selfWritten}
-													status={r.status}
-												/>
-												{perms.approve && tab === "active" && (
-													<>
-														{canApprove(r) && (
-															<Button
-																onClick={() => approve.mutate({ id: r.id })}
-																size="xs"
-															>
-																Approve
-															</Button>
-														)}
-														{r.status === "approved" && (
-															<Button
-																onClick={() => unapprove.mutate({ id: r.id })}
-																size="xs"
-																variant="ghost"
-															>
-																Undo
-															</Button>
-														)}
-													</>
-												)}
-											</div>
-										</TableCell>
-										<TableCell>
-											<div className="flex flex-col gap-1">
-												{secondReviewFields.map((f) => (
-													<div className="flex items-center gap-2" key={f.key}>
-														{perms.fields[f.key] ? (
-															<Checkbox
-																checked={r[f.key]}
-																onCheckedChange={(v) =>
-																	setBilling.mutate({
-																		id: r.id,
-																		field: f.key,
-																		value: v === true,
-																	})
-																}
-															/>
-														) : r[f.key] ? (
-															<Badge variant="secondary">yes</Badge>
-														) : (
-															<span className="text-xs text-muted-foreground">
-																-
-															</span>
-														)}
-														<span className="text-xs text-muted-foreground">
-															{f.key === "secondReviewNeeded"
-																? "Needed"
-																: "Done"}
-														</span>
-													</div>
-												))}
-											</div>
-										</TableCell>
-										{otherBillingFields.map((f) => (
-											<TableCell key={f.key}>
-												{perms.fields[f.key] ? (
-													<Checkbox
-														checked={r[f.key]}
-														onCheckedChange={(v) =>
-															setBilling.mutate({
-																id: r.id,
-																field: f.key,
-																value: v === true,
-															})
-														}
-													/>
-												) : r[f.key] ? (
-													<Badge variant="secondary">yes</Badge>
-												) : (
-													<span className="text-xs text-muted-foreground">
-														-
-													</span>
-												)}
-											</TableCell>
-										))}
-										<TableCell className="whitespace-nowrap">
-											{r.paidDate ? (
-												<PaidBadge paidDate={r.paidDate} />
-											) : (
-												<span className="text-xs text-muted-foreground">-</span>
-											)}
-										</TableCell>
-										<TableCell>
-											<ReportNoteCell
-												canEdit={canEditWriting}
-												note={r.notes}
-												reportId={r.id}
-											/>
-										</TableCell>
+										{visibleColumns.map((id) => cells[id])}
 										{perms.approve && (
 											<TableCell className="whitespace-nowrap">
 												{tab === "archived" ? (

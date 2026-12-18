@@ -6,6 +6,11 @@ export const homeWidgetSchema = z.object({
 	rows: z.number().int().min(1).max(4),
 });
 
+export const reportsColumnsSchema = z.object({
+	order: z.array(z.string()),
+	hidden: z.array(z.string()),
+});
+
 /**
  * A user's display preferences, stored as one JSON object on `users.preferences`.
  * Every key is optional and a malformed value reads as unset, so each consumer
@@ -26,6 +31,8 @@ export const userPreferencesSchema = z.object({
 	databaseViews: z.record(z.string(), z.string()).optional().catch(undefined),
 	// Named filter views saved on the Reports page: JSON text, replaced whole on each save.
 	reportsViews: z.string().optional().catch(undefined),
+	// Column order and hidden columns of the Reports table, by column id.
+	reportsColumns: reportsColumnsSchema.optional().catch(undefined),
 });
 
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;

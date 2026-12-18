@@ -380,6 +380,7 @@ export const FIXTURES: Fixtures = {
 		secondReviewLabel: "Second review",
 	},
 	"users.getReportsViews": null,
+	"users.getReportsColumns": null,
 	"reports.clientDrivePath": null,
 	"google.getFolders": [
 		{ id: "folder-a", name: "Reyes, Ana [100003]" },

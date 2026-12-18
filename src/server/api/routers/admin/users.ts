@@ -6,7 +6,7 @@ import {
 	mergeClientCardFields,
 } from "~/lib/clients/client-card";
 import { pinnedListSchema } from "~/lib/pinned-list";
-import { homeWidgetSchema } from "~/lib/preferences";
+import { homeWidgetSchema, reportsColumnsSchema } from "~/lib/preferences";
 import { type PermissionsObject, permissionsSchema } from "~/lib/types";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
 import { patchPreferences, readPreferences } from "~/server/api/preferences";
@@ -572,6 +572,23 @@ export const userRouter = createTRPCRouter({
 			await patchPreferences(ctx.db, ctx.session.user.id, {
 				reportsViews: input.views,
 			});
+		}),
+
+	getReportsColumns: protectedProcedure.query(async ({ ctx }) => {
+		const prefs = await readPreferences(ctx.db, ctx.session.user.id);
+		return prefs.reportsColumns ?? null;
+	}),
+
+	setReportsColumns: protectedProcedure
+		.input(reportsColumnsSchema)
+		.mutation(async ({ ctx, input }) => {
+			const userId = ctx.session.user.id;
+			const prefs = await readPreferences(ctx.db, userId);
+			setAuditDetail(
+				ctx,
+				diffValues(prefs.reportsColumns ?? { order: [], hidden: [] }, input),
+			);
+			await patchPreferences(ctx.db, userId, { reportsColumns: input });
 		}),
 
 	getHeaderPreferences: protectedProcedure.query(async ({ ctx }) => {
