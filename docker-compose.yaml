@@ -126,10 +126,20 @@ services:
     # One request at a time and one model loaded keep the KV cache small, and
     # the hard limit makes the kernel OOM-kill ollama inside its own cgroup
     # (restart: always brings it back) instead of picking a host process.
+    # The model is only needed while a fax batch runs. Unloading it 30 seconds
+    # after the last request frees its ~8 GiB for the database and web apps
+    # instead of holding it for the default 5 minutes.
     environment:
       - OLLAMA_NUM_PARALLEL=1
       - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_KEEP_ALIVE=30s
     mem_limit: 10g
+    # Same value as mem_limit, so ollama can't push itself (and the host) into
+    # swap: it is OOM-killed inside its cgroup instead of freezing the machine.
+    memswap_limit: 10g
+    # CPU inference uses every core it is given. A low weight makes the web
+    # apps and database win when they compete (default weight is 1024).
+    cpu_shares: 256
     volumes:
       - ollama-data:/root/.ollama
     healthcheck:
