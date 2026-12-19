@@ -107,3 +107,11 @@ Pick the pattern by where the data lives. Never cap rows behind a "Show more" bu
 - For a big filtered list, drive the rows and facet counts from `useDeferredValue(filters)` so typing stays responsive.
 
 Client name search everywhere uses `fuzzyNameRowMatches(nameSearchWords(text), name)` from `src/lib/clients/name-search.ts` (substring or one typo per word), never a bare `includes`.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
