@@ -4,7 +4,7 @@ import z from "zod";
 import { fetchWithCache, invalidateCache } from "~/lib/cache";
 import { USER_COLOR_COUNT } from "~/lib/user-colors";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
-import { CACHE_KEY_POSSIBLE_PRIVATE_PAY } from "~/server/api/routers/clients/client";
+import { CACHE_KEY_POSSIBLE_PRIVATE_PAY } from "~/server/api/routers/clients/clientCacheKeys";
 import {
 	createTRPCRouter,
 	permissionProcedure,
