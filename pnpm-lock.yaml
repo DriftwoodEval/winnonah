@@ -211,7 +211,7 @@ importers:
         version: 28.0.0
       '@googleapis/sheets':
         specifier: ^18.0.0
-        version: 18.1.3
+        version: 18.3.0
       '@hookform/resolvers':
         specifier: ^7.0.0
         version: 7.0.21(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
@@ -1230,8 +1230,8 @@ packages:
     resolution: {integrity: sha512-GoQ153rwqsGl6Xc3mqxARVKgJmSusC+AfZdnyasRdjADsvjK6VvEuHHT9uQ/uQxVvlyxk5d4yQ+r+oT4GMBc4A==}
     engines: {node: '>=22.0.0'}
 
-  '@googleapis/sheets@18.1.3':
-    resolution: {integrity: sha512-UKjzBEzTFHe6ysPSL8mVMApbG5k8kXHZ/yWf7XR3qWb+GZGtsWAtDnCh4XVbLLWwUJfeU/9BcKkslpTQw10y3w==}
+  '@googleapis/sheets@18.3.0':
+    resolution: {integrity: sha512-4Yj2MSnUPzPbAXIZeH6T9ULaMGkNs1T9RMziHOZIEJFEcop397tkmqzSuIcsX/2LHMk8nSj7xt1Drp/psq8Omw==}
     engines: {node: '>=22.0.0'}
 
   '@hookform/resolvers@7.0.21':
@@ -7062,7 +7062,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@googleapis/sheets@18.1.3':
+  '@googleapis/sheets@18.3.0':
     dependencies:
       googleapis-common: 9.3.1
     transitivePeerDependencies:
