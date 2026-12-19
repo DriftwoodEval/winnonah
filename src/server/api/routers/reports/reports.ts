@@ -140,7 +140,10 @@ async function reconcileReportQueueState(ctx: AuthedContext) {
 }
 
 const MAX_FOLDER_DEPTH = 15;
-const FOLDER_CACHE_SECONDS = 15 * 60;
+// Folder names and parents rarely change. A folder is served from cache for
+// 2 hours (then refreshed in the background), and stays in Redis about 10, so
+// hovering a report's folder link later the same day skips the walk up the tree.
+const FOLDER_CACHE_SECONDS = 2 * 60 * 60;
 
 export const reportsRouter = createTRPCRouter({
 	list: protectedProcedure
