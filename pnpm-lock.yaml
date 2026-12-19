@@ -214,7 +214,7 @@ importers:
         version: 18.1.3
       '@hookform/resolvers':
         specifier: ^7.0.0
-        version: 7.0.19(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
+        version: 7.0.20(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
       '@mdx-js/loader':
         specifier: ^3.1.1
         version: 3.1.1
@@ -1234,8 +1234,8 @@ packages:
     resolution: {integrity: sha512-UKjzBEzTFHe6ysPSL8mVMApbG5k8kXHZ/yWf7XR3qWb+GZGtsWAtDnCh4XVbLLWwUJfeU/9BcKkslpTQw10y3w==}
     engines: {node: '>=22.0.0'}
 
-  '@hookform/resolvers@7.0.19':
-    resolution: {integrity: sha512-purESJI3AyLfXMY4x5LNxgVjFlwFJn7VEVeEiym5ouPc5VaxWjqJfaGDn1NYQtwItTsH5yvB4ujHPspmuYJ5IQ==}
+  '@hookform/resolvers@7.0.20':
+    resolution: {integrity: sha512-G2Kq9VE5prf/d+Djo3Y+bHboieQtGYXRM+hKveegG3y5ZaOi54zvFxoNl+qKlLM/ikjU9x+oTgg09s7ydURwCg==}
     peerDependencies:
       '@standard-schema/spec': ^1.0.0
       '@vinejs/vine': ^2.0.0 || ^3.0.0 || ^4.0.0
@@ -7068,7 +7068,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@hookform/resolvers@7.0.19(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
+  '@hookform/resolvers@7.0.20(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
       react-hook-form: 7.93.0(@types/react@19.3.4)(react@19.3.1)
