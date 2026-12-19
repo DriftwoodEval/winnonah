@@ -264,7 +264,9 @@ export const adminReviewRouter = createTRPCRouter({
 						? `https://${env.NEXT_PUBLIC_APP_DOMAIN}/clients/${client.hash}?tab=admin-review`
 						: null;
 
-					await pyFetch(`/notifications/admin-review-claimed`, {
+					// Not awaited: the claim is already saved, so the user shouldn't
+					// wait for the notification to send.
+					void pyFetch(`/notifications/admin-review-claimed`, {
 						method: "POST",
 						session: ctx.headers,
 						json: {
@@ -273,7 +275,12 @@ export const adminReviewRouter = createTRPCRouter({
 							claimer_name: ctx.session.user.name ?? ctx.session.user.email,
 							client_url: clientUrl,
 						},
-					});
+					}).catch((error) =>
+						ctx.logger.error(
+							error,
+							"Failed to send admin review claim notification",
+						),
+					);
 				} catch (error) {
 					ctx.logger.error(
 						error,
