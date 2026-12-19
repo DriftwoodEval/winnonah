@@ -25,7 +25,7 @@ import {
 	serializeAuditInput,
 } from "~/server/api/audit";
 import { auth, withGoogleTokens } from "~/server/auth";
-import { db } from "~/server/db";
+import { db, dbPoolWaiting } from "~/server/db";
 import { auditLogs } from "~/server/db/schema";
 
 export type Context = Awaited<ReturnType<typeof createTRPCContext>>;
@@ -112,6 +112,9 @@ const SLOW_PROCEDURE_MS = 500;
  */
 const loggerMiddleware = t.middleware(async ({ next, path, ctx }) => {
 	const start = Date.now();
+	// Queries already waiting for a connection when this procedure starts. A slow
+	// procedure logged with a nonzero value was likely queued behind them.
+	const poolWaitingAtStart = dbPoolWaiting();
 
 	if (t._config.isDev) {
 		// artificial delay in dev
@@ -142,7 +145,10 @@ const loggerMiddleware = t.middleware(async ({ next, path, ctx }) => {
 			"query failed",
 		);
 	} else if (durationMs > SLOW_PROCEDURE_MS) {
-		procedureLogger.warn({ duration_ms: durationMs }, "slow procedure");
+		procedureLogger.warn(
+			{ duration_ms: durationMs, db_pool_waiting_at_start: poolWaitingAtStart },
+			"slow procedure",
+		);
 	}
 
 	return result;

@@ -37,3 +37,11 @@ export const db = drizzle(conn, {
 	mode: "default",
 	logger: env.DB_QUERY_LOG ? new GroupedQueryLogger() : false,
 });
+
+// How many queries are waiting for a free pool connection right now. mysql2
+// has no public gauge for this, so it reads the pool's internal queue.
+export function dbPoolWaiting(): number {
+	const pool = (conn as unknown as { pool?: { _connectionQueue?: unknown[] } })
+		.pool;
+	return pool?._connectionQueue?.length ?? 0;
+}
