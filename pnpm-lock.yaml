@@ -190,7 +190,7 @@ importers:
     dependencies:
       '@11ty/gray-matter':
         specifier: ^3.0.0
-        version: 3.0.0
+        version: 3.1.1
       '@auth/drizzle-adapter':
         specifier: ^1.11.3
         version: 1.11.3
@@ -471,8 +471,8 @@ importers:
 
 packages:
 
-  '@11ty/gray-matter@3.0.0':
-    resolution: {integrity: sha512-mi6KB36DZCpCfCb9XP3NtDDNXe1N0jKtuFj9mTCZNy5H7vTabODyMgFmmOiGIGJKt+i8mJqEb/REtK+JTEzlpQ==}
+  '@11ty/gray-matter@3.1.1':
+    resolution: {integrity: sha512-hDPZfjU1x6jOf3hJ8f02sP+oRRS64lp6gMgODzJrchYiFwIRQBiu0HoRZ28b5RAnWJBl70SfRIHHu7CYY4/DBA==}
     engines: {node: '>=11'}
 
   '@alloc/quick-lru@5.3.0':
@@ -4728,8 +4728,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@5.5.0:
-    resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
+  js-yaml@5.6.1:
+    resolution: {integrity: sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw==}
     hasBin: true
 
   jsesc@3.1.0:
@@ -6454,9 +6454,9 @@ packages:
 
 snapshots:
 
-  '@11ty/gray-matter@3.0.0':
+  '@11ty/gray-matter@3.1.1':
     dependencies:
-      js-yaml: 5.5.0
+      js-yaml: 5.6.1
       section-matter: 1.0.0
 
   '@alloc/quick-lru@5.3.0': {}
@@ -10324,7 +10324,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@5.5.0:
+  js-yaml@5.6.1:
     dependencies:
       argparse: 3.0.4
 
