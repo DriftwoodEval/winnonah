@@ -16,11 +16,12 @@ Each box is one client, with everything that doesn't match for them. The EMR sid
 - **Appointment not in TA**: the EMR has the appointment as scheduled, but TherapyAppointment doesn't have it.
 - **Not in EMR**: TherapyAppointment has a client or appointment that the EMR doesn't. Usually the import skipped it, for example because it isn't on a calendar.
 - **Different**: both have the appointment, but the time, evaluator, CPT code or status isn't the same. The two versions are shown side by side.
-- **Evaluator missing from TA**: the last import got nothing from TherapyAppointment for this evaluator, so their clients and appointments can't be checked. The download may have failed, or they may no longer be in TherapyAppointment's staff list, which is common for archived evaluators.
+- **Evaluator missing from TA**: the last import got nothing from TherapyAppointment for this evaluator, so their clients and appointments can't be checked. The download may have failed, or they may no longer be in TherapyAppointment's staff list.
 
 ## Narrowing the list
 
 - Only active clients are listed to start with. Turn on **Include inactive clients** to see everyone.
+- Archived evaluators' appointments are hidden to start with, along with clients who only had archived evaluators. Turn on **Include archived evaluators** to see them. Many will be listed as **Evaluator missing from TA**. An appointment TherapyAppointment has moved from an archived evaluator to a current one is always listed.
 - Click one or more of the buttons to show only those kinds of mismatch.
 - Type in the search box to find a client by name.
 

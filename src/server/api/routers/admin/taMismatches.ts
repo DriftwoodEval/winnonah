@@ -24,7 +24,12 @@ export const taMismatchesRouter = createTRPCRouter({
 	 * no import has stored TherapyAppointment's data yet.
 	 */
 	getAll: permissionProcedure("clients:download")
-		.input(z.object({ includeInactive: z.boolean() }))
+		.input(
+			z.object({
+				includeInactive: z.boolean(),
+				includeArchivedEvaluators: z.boolean(),
+			}),
+		)
 		.query(async ({ ctx, input }) => {
 			const [
 				clientRows,
@@ -63,6 +68,7 @@ export const taMismatchesRouter = createTRPCRouter({
 					.select({
 						npi: evaluators.npi,
 						name: evaluators.providerName,
+						archived: evaluators.archived,
 					})
 					.from(evaluators),
 				ctx.db.query.pythonConfig.findFirst({
@@ -110,6 +116,7 @@ export const taMismatchesRouter = createTRPCRouter({
 						? parsedConfig.data.ignored_appointment_ids
 						: [],
 					includeInactive: input.includeInactive,
+					includeArchivedEvaluators: input.includeArchivedEvaluators,
 				}),
 			};
 		}),

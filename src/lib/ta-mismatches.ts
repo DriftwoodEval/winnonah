@@ -66,10 +66,12 @@ export type TaMismatchInput = {
 	/** Without placeholders, which never exist in TherapyAppointment. */
 	appointments: EmrAppointment[];
 	taRecords: TaRecord[];
-	evaluators: { npi: number; name: string }[];
+	evaluators: { npi: number; name: string; archived: boolean }[];
 	/** Appointments staff told the sync to ignore. They are left out here too. */
 	ignoredAppointmentIds: string[];
 	includeInactive: boolean;
+	/** Whether to list appointments and clients that belong to archived evaluators. */
+	includeArchivedEvaluators: boolean;
 };
 
 /**
@@ -89,8 +91,15 @@ const TIME_FORMAT = "MMM d, yyyy h:mm a";
  * other counts as matching. Appointments the import filters out are skipped.
  */
 export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
-	const evaluators = new Map(input.evaluators.map((e) => [e.npi, e.name]));
-	const evaluatorName = (npi: number) => evaluators.get(npi) ?? `NPI ${npi}`;
+	const evaluators = new Map(input.evaluators.map((e) => [e.npi, e]));
+	const evaluatorName = (npi: number) =>
+		evaluators.get(npi)?.name ?? `NPI ${npi}`;
+	const isHidden = (npi: number | null) =>
+		!input.includeArchivedEvaluators &&
+		npi !== null &&
+		(evaluators.get(npi)?.archived ?? false);
+	const areAllHidden = (npis: number[]) =>
+		npis.length > 0 && npis.every(isHidden);
 
 	const recordsOf = (kind: TaRecord["kind"]) =>
 		new Map(
@@ -129,6 +138,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 		const npis =
 			record?.data.therapists ??
 			(appointmentsByClient[client.id] ?? []).map((a) => a.evaluatorNpi);
+		if (areAllHidden(npis)) continue;
 		const isExported =
 			npis.length === 0 || npis.some((npi) => exportedEvaluators.has(npi));
 		add(client.id, {
@@ -140,6 +150,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 	}
 	for (const record of taClients.values()) {
 		if (record.removedAt || clients.has(record.clientId)) continue;
+		if (areAllHidden(record.data.therapists)) continue;
 		add(record.clientId, {
 			key: "client",
 			category: "taOnly",
@@ -172,7 +183,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 
 		if (!record || record.removedAt) {
 			const npi = appointment.evaluatorNpi;
-			if (appointment.cancelled) continue;
+			if (appointment.cancelled || isHidden(npi)) continue;
 			add(appointment.clientId, {
 				key: appointment.id,
 				category: exportedEvaluators.has(npi) ? "emrOnly" : "noExport",
@@ -184,6 +195,9 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 		}
 
 		const ta = readTaAppointment(record);
+		// TherapyAppointment's evaluator decides, so an appointment it moved from an
+		// archived evaluator to a current one is still listed.
+		if (isHidden(ta.evaluatorNpi)) continue;
 		if (appointment.cancelled && ta.cancelled) continue;
 		const fields = differences(appointment, ta, evaluatorName);
 		if (record.clientId !== appointment.clientId) {
@@ -206,6 +220,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 		if (record.removedAt || emrAppointments.has(record.id)) continue;
 		const ta = readTaAppointment(record);
 		if (ta.cancelled || isBillingEntry(ta)) continue;
+		if (isHidden(ta.evaluatorNpi)) continue;
 		if (isFilteredOut(record.id, ta.startTime)) continue;
 		add(record.clientId, {
 			key: record.id,

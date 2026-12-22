@@ -78,11 +78,16 @@ function MismatchItem({ mismatch }: { mismatch: TaMismatch }) {
 export default function TaMismatchesView() {
 	const [categories, setCategories] = useState<TaMismatchCategory[]>([]);
 	const [includeInactive, setIncludeInactive] = useState(false);
+	const [includeArchivedEvaluators, setIncludeArchivedEvaluators] =
+		useState(false);
 	const [search, setSearch] = useState("");
 	const deferredSearch = useDeferredValue(search);
 
 	const { data, isPending, isError, refetch } =
-		api.taMismatches.getAll.useQuery({ includeInactive });
+		api.taMismatches.getAll.useQuery({
+			includeInactive,
+			includeArchivedEvaluators,
+		});
 
 	// Before the category filter, so its counts stay visible when one is picked.
 	const matchingClients = useMemo(() => {
@@ -143,6 +148,16 @@ export default function TaMismatchesView() {
 					/>
 					<Label htmlFor="ta-mismatches-inactive">
 						Include inactive clients
+					</Label>
+				</div>
+				<div className="flex items-center gap-2">
+					<Switch
+						checked={includeArchivedEvaluators}
+						id="ta-mismatches-archived"
+						onCheckedChange={setIncludeArchivedEvaluators}
+					/>
+					<Label htmlFor="ta-mismatches-archived">
+						Include archived evaluators
 					</Label>
 				</div>
 			</div>

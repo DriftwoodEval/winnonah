@@ -7,6 +7,7 @@ import {
 } from "./ta-mismatches";
 
 const ACTIVE = 1;
+const ARCHIVED = 2;
 const NOT_EXPORTED = 3;
 const OTHER = 4;
 
@@ -74,12 +75,14 @@ const run = (input: Partial<TaMismatchInput>) =>
 		],
 		appointments: [],
 		evaluators: [
-			{ npi: ACTIVE, name: "Dr. Active" },
-			{ npi: NOT_EXPORTED, name: "Dr. Missing" },
-			{ npi: OTHER, name: "Dr. Other" },
+			{ npi: ACTIVE, name: "Dr. Active", archived: false },
+			{ npi: ARCHIVED, name: "Dr. Archived", archived: true },
+			{ npi: NOT_EXPORTED, name: "Dr. Missing", archived: false },
+			{ npi: OTHER, name: "Dr. Other", archived: false },
 		],
 		ignoredAppointmentIds: [],
 		includeInactive: false,
+		includeArchivedEvaluators: false,
 		...input,
 		taRecords: [...BASELINE, ...(input.taRecords ?? [])],
 	});
@@ -209,5 +212,48 @@ describe("clients", () => {
 		];
 		expect(run({ clients })).toEqual([]);
 		expect(run({ clients, includeInactive: true })).toHaveLength(1);
+	});
+});
+
+describe("archived evaluators", () => {
+	const inTa = [taClient(10)];
+	it.each<[string, Partial<TaMismatchInput>, string[]]>([
+		[
+			"appointment missing from TA",
+			{ appointments: [emr({ evaluatorNpi: ARCHIVED })], taRecords: inTa },
+			["noExport"],
+		],
+		[
+			"appointment missing from the EMR",
+			{ taRecords: [...inTa, ta({ evaluatorNpi: ARCHIVED })] },
+			["taOnly"],
+		],
+		[
+			"appointment that differs",
+			{
+				appointments: [emr({ cpt: "96136" })],
+				taRecords: [...inTa, ta({ evaluatorNpi: ARCHIVED })],
+			},
+			["different"],
+		],
+		[
+			"client removed from TA",
+			{ taRecords: [taClient(10, [ARCHIVED], new Date())] },
+			["noExport"],
+		],
+	])("hides a %s unless asked", (_, input, expected) => {
+		expect(categories(input)).toEqual([]);
+		expect(categories({ ...input, includeArchivedEvaluators: true })).toEqual(
+			expected,
+		);
+	});
+
+	it("always shows an appointment TA moved to a current evaluator", () => {
+		expect(
+			categories({
+				appointments: [emr({ evaluatorNpi: ARCHIVED })],
+				taRecords: [...inTa, ta()],
+			}),
+		).toEqual(["different"]);
 	});
 });

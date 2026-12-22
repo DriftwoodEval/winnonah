@@ -6,9 +6,9 @@ const clientPool = FAKE_CLIENTS.filter((c) => !isNotesOnlyClient(c)).slice(
 	60,
 );
 const EVALUATORS = [
-	{ npi: 1, name: "Dr. Avery Stone" },
-	{ npi: 2, name: "Dr. Morgan Lee" },
-	{ npi: 3, name: "Dr. Riley Moss" },
+	{ npi: 1, name: "Dr. Avery Stone", archived: false },
+	{ npi: 2, name: "Dr. Morgan Lee", archived: false },
+	{ npi: 3, name: "Dr. Riley Moss", archived: true },
 ];
 const START = new Date("2026-12-08T15:00:00Z");
 const END = new Date("2026-12-08T17:00:00Z");
@@ -48,7 +48,7 @@ const taAppointment = (
 	},
 });
 
-/** Dr. Riley Moss (3) has nothing in the export. Clients cycle through the kinds of mismatch. */
+/** Dr. Riley Moss (3) is archived and has nothing in the export. Clients cycle through the kinds of mismatch. */
 const taRecords = clientPool.flatMap((client, i): TaRecord[] => {
 	if (i % 3 === 2 || i % 5 === 0) return [];
 	const npi = (i % 3) + 1;
@@ -84,16 +84,20 @@ const taRecords = clientPool.flatMap((client, i): TaRecord[] => {
 });
 
 /** `taMismatches.getAll`: every kind of mismatch, from the same function the server uses. */
-export const taMismatches = (raw: unknown) => ({
-	asOf: new Date("2026-11-20T17:00:00Z"),
-	clients: findTaMismatches({
-		clients: clientPool,
-		appointments,
-		taRecords,
-		evaluators: EVALUATORS,
-		ignoredAppointmentIds: [],
-		includeInactive:
-			(raw as { includeInactive?: boolean } | undefined)?.includeInactive ??
-			false,
-	}),
-});
+export const taMismatches = (raw: unknown) => {
+	const input = raw as
+		| { includeInactive?: boolean; includeArchivedEvaluators?: boolean }
+		| undefined;
+	return {
+		asOf: new Date("2026-11-20T17:00:00Z"),
+		clients: findTaMismatches({
+			clients: clientPool,
+			appointments,
+			taRecords,
+			evaluators: EVALUATORS,
+			ignoredAppointmentIds: [],
+			includeInactive: input?.includeInactive ?? false,
+			includeArchivedEvaluators: input?.includeArchivedEvaluators ?? false,
+		}),
+	};
+};
