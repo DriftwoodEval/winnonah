@@ -8,6 +8,7 @@ import {
 	ClipboardList,
 	Clock,
 	Download,
+	FileDiff,
 	Flag,
 	FolderInput,
 	Handshake,
@@ -50,6 +51,7 @@ export type SettingsPageId =
 	| "qsuite-records"
 	| "qsuite-piecework"
 	| "downloads"
+	| "import-changes"
 	| "run-logs"
 	| "audit-log"
 	| "babynet-report";
@@ -266,6 +268,17 @@ export const SETTINGS_PAGES: SettingsPageDef[] = [
 		group: "reports-logs",
 		permission: "clients:download",
 		keywords: "billing csv export script run times summary",
+	},
+	{
+		id: "import-changes",
+		label: "Import Changes",
+		description:
+			"What each TherapyAppointment import changed, client by client.",
+		icon: FileDiff,
+		group: "reports-logs",
+		permission: "clients:download",
+		keywords:
+			"ta therapyappointment import diff changed appointments insurance contacts clients moved cancelled",
 	},
 	{
 		id: "babynet-report",

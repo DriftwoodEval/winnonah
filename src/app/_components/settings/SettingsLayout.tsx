@@ -5,6 +5,7 @@ import AssessmentTypesTable from "@components/settings/AssessmentTypesTable";
 import AuditLogTable from "@components/settings/AuditLogTable";
 import BabynetReportSettings from "@components/settings/BabynetReportSettings";
 import EiContactsSettings from "@components/settings/EiContactsSettings";
+import ImportChangesView from "@components/settings/ImportChangesView";
 import InsurancesTable from "@components/settings/InsurancesTable";
 import InterpretersSettings from "@components/settings/InterpretersSettings";
 import InvitesTable from "@components/settings/InvitesTable";
@@ -181,6 +182,8 @@ function SettingsPageBody({ id }: { id: SettingsPageId }) {
 			return <QSuiteTab section="piecework" />;
 		case "downloads":
 			return <BillingDownload />;
+		case "import-changes":
+			return <ImportChangesView />;
 		case "run-logs":
 			return <RunLogsTable />;
 		case "audit-log":

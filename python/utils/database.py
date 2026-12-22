@@ -1185,6 +1185,17 @@ MEDICAID_SHORT_NAMES = [
 # rechecks at most this many of them, oldest first, so the portal isn't hit with
 # every active client at once on the 1st. Clients never checked are not capped.
 MEDICAID_RECHECK_BATCH_SIZE = 30
+# Policy fields kept in the audit log when a policy is added or removed, enough
+# to tell which policy it was once its row is gone.
+POLICY_AUDIT_COLUMNS = (
+    "policyId",
+    "policyType",
+    "insuranceCompanyName",
+    "policyCompanyName",
+    "insuranceNumber",
+    "policyStartDate",
+    "policyEndDate",
+)
 # Policy fields that change which client or number the portal lookup uses, or
 # whether the policy counts as active. A change to any of them, or a policy
 # being added or removed, flags the client for a Medicaid recheck.
@@ -1466,7 +1477,9 @@ def sync_client_outstanding_balances(
         )
         ignored_insurances = {row["name"] for row in cursor.fetchall()}
 
-        cursor.execute(f"SELECT id, firstName, lastName FROM `{TABLE_CLIENT}`")
+        cursor.execute(
+            f"SELECT id, firstName, lastName, outstandingBalance FROM `{TABLE_CLIENT}`"
+        )
         clients = cursor.fetchall()
 
     balances = get_open_balances(billing, ignored_insurances)
@@ -1482,6 +1495,20 @@ def sync_client_outstanding_balances(
             f"UPDATE `{TABLE_CLIENT}` SET outstandingBalance = %s WHERE id = %s",
             updates,
         )
+
+    new_balance_by_id = {client_id: balance for balance, client_id in updates}
+    for client in clients:
+        old_balance = round(float(client["outstandingBalance"]), 2)
+        new_balance = round(float(new_balance_by_id.get(client["id"], 0)), 2)
+        if old_balance != new_balance:
+            record_audit_log(
+                connection,
+                "python.client.balanceUpdate",
+                client["id"],
+                "system:csv-sync",
+                "TA import",
+                detail={"outstandingBalance": {"old": old_balance, "new": new_balance}},
+            )
     connection.commit()
     logger.info(f"{len(updates)} client(s) have an outstanding balance.")
 
@@ -1829,6 +1856,23 @@ _CONTACT_IS_RESPONSIBLE = 1
 _CONTACT_IS_EMERGENCY = 2
 _CONTACT_LAST_NAME = 5
 _CONTACT_FIRST_NAME = 6
+_CONTACT_COLUMNS = (
+    "clientId",
+    "isResponsibleParty",
+    "isEmergencyContact",
+    "relationship",
+    "addedDate",
+    "lastName",
+    "firstName",
+    "middleName",
+    "address1",
+    "address2",
+    "city",
+    "state",
+    "zip",
+    "phone",
+    "email",
+)
 
 
 def _contact_person_key(row: tuple) -> tuple:
@@ -1868,6 +1912,61 @@ def dedupe_contact_rows(rows: list[tuple]) -> list[tuple]:
     return deduped
 
 
+def diff_contact_rows(
+    old_rows: list[tuple], new_rows: list[tuple]
+) -> dict[int, dict[str, list]]:
+    """Compares contact rows (in _CONTACT_COLUMNS order) person by person.
+
+    Returns, for each client with a difference, the contacts "added" and
+    "removed" (each as a column to value dict) and "updated" (the person's name
+    and the old and new value of each changed column).
+    """
+
+    def _comparable(value):
+        if isinstance(value, (date, datetime)):
+            return value.strftime("%Y-%m-%d")
+        return value or None
+
+    def _by_person(rows: list[tuple]) -> dict[tuple, dict]:
+        return {
+            _contact_person_key(row): dict(zip(_CONTACT_COLUMNS, row, strict=True))
+            for row in rows
+        }
+
+    old_by_person = _by_person(old_rows)
+    new_by_person = _by_person(new_rows)
+    diffs: dict[int, dict[str, list]] = {}
+
+    def _record(kind: str, contact: dict, entry: dict) -> None:
+        client_diff = diffs.setdefault(
+            contact["clientId"], {"added": [], "removed": [], "updated": []}
+        )
+        client_diff[kind].append(entry)
+
+    for person, contact in new_by_person.items():
+        old_contact = old_by_person.get(person)
+        if old_contact is None:
+            _record("added", contact, contact)
+            continue
+        changes = {
+            column: {"old": old_contact[column], "new": contact[column]}
+            for column in _CONTACT_COLUMNS
+            if _comparable(old_contact[column]) != _comparable(contact[column])
+        }
+        if changes:
+            name = " ".join(
+                part for part in (contact["firstName"], contact["lastName"]) if part
+            )
+            _record("updated", contact, {"name": name, "changes": changes})
+
+    for person, contact in old_by_person.items():
+        if person not in new_by_person:
+            _record("removed", contact, contact)
+
+    return diffs
+
+
+@provide_connection
 def put_client_contacts_in_db(
     contacts_df: pd.DataFrame, connection: Connection[DictCursor]
 ) -> int:
@@ -1922,21 +2021,36 @@ def put_client_contacts_in_db(
 
     client_ids = sorted({r[0] for r in rows})
     id_placeholders = ", ".join(["%s"] * len(client_ids))
-    row_placeholders = ", ".join(["%s"] * len(rows[0]))
+    row_placeholders = ", ".join(["%s"] * len(_CONTACT_COLUMNS))
+    columns = ", ".join(_CONTACT_COLUMNS)
     with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT {columns} FROM `{TABLE_CLIENT_CONTACT}` WHERE clientId IN ({id_placeholders})",
+            client_ids,
+        )
+        old_rows = [
+            tuple(row[column] for column in _CONTACT_COLUMNS)
+            for row in cursor.fetchall()
+        ]
         cursor.execute(
             f"DELETE FROM `{TABLE_CLIENT_CONTACT}` WHERE clientId IN ({id_placeholders})",
             client_ids,
         )
         cursor.executemany(
             f"""
-            INSERT INTO `{TABLE_CLIENT_CONTACT}` (
-                clientId, isResponsibleParty, isEmergencyContact, relationship,
-                addedDate, lastName, firstName, middleName,
-                address1, address2, city, state, zip, phone, email
-            ) VALUES ({row_placeholders})
+            INSERT INTO `{TABLE_CLIENT_CONTACT}` ({columns})
+            VALUES ({row_placeholders})
             """,
             rows,
+        )
+    for client_id, diff in diff_contact_rows(old_rows, rows).items():
+        record_audit_log(
+            connection,
+            "python.contacts.update",
+            client_id,
+            "system:csv-sync",
+            "TA import",
+            detail=diff,
         )
     connection.commit()
     logger.info(f"Inserted {len(rows)} contacts for {len(client_ids)} clients.")
@@ -2175,11 +2289,13 @@ def put_client_insurance_policies_in_db(
         return val
 
     policy_updates: list[tuple[int, str, dict]] = []
+    added_policies: list[dict] = []
     recheck_client_ids: set[int] = set()
     for values in values_to_insert:
         new_row = dict(zip(col_names, values, strict=True))
         existing = existing_by_policy_id.get(new_row["policyId"])
         if existing is None:
+            added_policies.append(new_row)
             recheck_client_ids.add(new_row["clientId"])
             continue
         diff = {
@@ -2204,6 +2320,15 @@ def put_client_insurance_policies_in_db(
             "TA import",
             detail={"policyId": policy_id, "changes": diff},
         )
+    for policy in added_policies:
+        record_audit_log(
+            connection,
+            "python.insurance.addPolicy",
+            policy["clientId"],
+            "system:csv-sync",
+            "TA import",
+            detail={column: policy[column] for column in POLICY_AUDIT_COLUMNS},
+        )
 
     connection.commit()
 
@@ -2220,7 +2345,8 @@ def put_client_insurance_policies_in_db(
     with connection.cursor() as cursor:
         cursor.execute(
             f"""
-            SELECT clientId, policyId FROM `{TABLE_CLIENT_INSURANCE_POLICY}`
+            SELECT clientId, {", ".join(POLICY_AUDIT_COLUMNS)}
+            FROM `{TABLE_CLIENT_INSURANCE_POLICY}`
             WHERE clientId IN ({client_id_placeholders})
               AND policyId NOT IN ({policy_id_placeholders})
             """,
@@ -2244,7 +2370,7 @@ def put_client_insurance_policies_in_db(
             policy["clientId"],
             "system:csv-sync",
             "TA import",
-            detail={"policyId": policy["policyId"]},
+            detail={column: policy[column] for column in POLICY_AUDIT_COLUMNS},
         )
     recheck_client_ids.update(policy["clientId"] for policy in stale_policies)
     if recheck_client_ids:
@@ -2276,7 +2402,7 @@ def put_client_insurance_policies_in_db(
         logger.info(f"Removed {deleted} stale insurance policies no longer in export.")
 
     changed_client_ids = {client_id for client_id, _, _ in policy_updates} | {
-        policy["clientId"] for policy in stale_policies
+        policy["clientId"] for policy in [*added_policies, *stale_policies]
     }
     return len(changed_client_ids)
 
