@@ -556,6 +556,33 @@ def move_drive_folder(folder_id: str, dest_folder_id: str) -> tuple[bool, str]:
     return True, current_name
 
 
+def get_drive_names(file_ids: list[str]) -> dict[str, str]:
+    """Look up the current names of Drive files or folders, keyed by ID.
+
+    IDs that can't be read are logged and left out of the result.
+    """
+    names: dict[str, str] = {}
+
+    def callback(request_id, response, exception):
+        if exception:
+            logger.warning(f"Could not read Drive name for {request_id}: {exception}")
+        else:
+            names[request_id] = response["name"]
+
+    service = get_drive_service()
+    unique_ids = list(dict.fromkeys(file_ids))
+    # Drive accepts at most 100 calls per batch request.
+    for start in range(0, len(unique_ids), 100):
+        batch = service.new_batch_http_request(callback=callback)
+        for file_id in unique_ids[start : start + 100]:
+            batch.add(
+                service.files().get(fileId=file_id, fields="name"),
+                request_id=file_id,
+            )
+        batch.execute()
+    return names
+
+
 def rename_drive_folder(folder_id: str, new_name: str) -> None:
     """Rename a Drive folder (e.g. a client folder)."""
     service = get_drive_service()

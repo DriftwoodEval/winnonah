@@ -3425,22 +3425,29 @@ def get_most_recent_non_billing_evaluator_npi(
 
 
 @provide_connection
-def get_appointments_needing_folder_move(
+def get_upcoming_appointments_for_client_folders(
     connection: Connection[DictCursor],
 ) -> list[dict]:
-    """Find clients whose Drive folder needs to move to a (new) evaluator's folder.
+    """Find the upcoming appointment that decides each client's Drive folder and its name.
 
     A client is skipped (not returned) if they have more than one future
     non-cancelled, non-rescheduled, non-billing-only, non-placeholder appointment,
     since it's then ambiguous which evaluator's folder the client's folder should
-    move to. A client is otherwise only returned if that appointment's evaluator
-    differs from `client.driveFolderEvaluatorNpi`, i.e. the folder hasn't already
-    been moved for that evaluator. There's no lead-time window: the folder moves as
-    soon as we learn of the qualifying future appointment, not some fixed interval
-    before it happens. Past appointments never trigger a move.
+    move to. `needs_move` is 1 when the folder hasn't already been moved for that
+    appointment's evaluator and eval/non-eval target, per
+    `client.driveFolderEvaluatorNpi` and `client.driveFolderIsEval`. There's no
+    lead-time window: a client is returned as soon as we learn of the qualifying
+    future appointment. Past appointments are never returned.
     """
     sql = f"""
-        SELECT * FROM (
+        SELECT
+            t.*,
+            (
+                drive_folder_evaluator_npi IS NULL
+                OR drive_folder_evaluator_npi != evaluator_npi
+                OR drive_folder_is_eval != target_is_eval
+            ) AS needs_move
+        FROM (
             SELECT
                 a.clientId AS client_id,
                 a.evaluatorNpi AS evaluator_npi,
@@ -3471,11 +3478,6 @@ def get_appointments_needing_folder_move(
               AND a.placeholder = 0
         ) t
         WHERE appt_count = 1
-          AND (
-              drive_folder_evaluator_npi IS NULL
-              OR drive_folder_evaluator_npi != evaluator_npi
-              OR drive_folder_is_eval != target_is_eval
-          )
     """
     with connection.cursor() as cursor:
         cursor.execute(sql, (now_utc().replace(tzinfo=None),))
