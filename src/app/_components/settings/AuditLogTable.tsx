@@ -211,7 +211,7 @@ export default function AuditLogTable() {
 		const summary =
 			expandedRows.has(row.id) || !hasDetail(row)
 				? null
-				: summarizeDetail(row.detail);
+				: summarizeDetail(row.action, row.detail);
 		return (
 			<>
 				<span className="font-medium" title={row.action}>
@@ -231,7 +231,7 @@ export default function AuditLogTable() {
 			{!row.success && row.errorMessage && (
 				<p className="text-sm text-destructive">{row.errorMessage}</p>
 			)}
-			<AuditDetail detail={row.detail} />
+			<AuditDetail action={row.action} detail={row.detail} />
 		</div>
 	);
 
