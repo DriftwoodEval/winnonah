@@ -1,11 +1,8 @@
 "use client";
 
 import { Redact } from "@components/redaction/Redact";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import { Badge } from "@ui/badge";
-import { Skeleton } from "@ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@ui/toggle-group";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
 	IMPORT_CHANGE_CATEGORIES,
 	type ImportChange,
@@ -13,6 +10,7 @@ import {
 	type ImportChangeKind,
 	type ImportFieldChange,
 } from "~/lib/import-changes";
+import { CardList, CategoryFilter } from "./CardList";
 
 const KIND_BADGES: Record<
 	ImportChangeKind,
@@ -93,8 +91,7 @@ function ChangeItem({ change, time }: { change: ImportChange; time?: string }) {
 	);
 }
 
-/** Buttons that narrow the list to some kinds of change. None picked shows all. */
-export function CategoryFilter({
+export function ChangeCategoryFilter({
 	changes,
 	value,
 	onChange,
@@ -105,23 +102,13 @@ export function CategoryFilter({
 	onChange: (value: ImportChangeCategory[]) => void;
 }) {
 	return (
-		<ToggleGroup
-			aria-label="Show only these kinds of change"
-			className="flex-wrap"
-			onValueChange={onChange}
-			type="multiple"
+		<CategoryFilter
+			categories={IMPORT_CHANGE_CATEGORIES}
+			items={changes}
+			label="Show only these kinds of change"
+			onChange={onChange}
 			value={value}
-			variant="outline"
-		>
-			{IMPORT_CHANGE_CATEGORIES.map(({ id, label }) => (
-				<ToggleGroupItem key={id} value={id}>
-					{label}
-					<span className="text-muted-foreground tabular-nums">
-						{changes.filter((change) => change.category === id).length}
-					</span>
-				</ToggleGroupItem>
-			))}
-		</ToggleGroup>
+		/>
 	);
 }
 
@@ -141,7 +128,7 @@ export function filterByCategory<T extends { changes: ImportChange[] }>(
 		.filter((item) => item.changes.length > 0);
 }
 
-export type ChangeCard = {
+type ChangeCard = {
 	key: string;
 	heading: ReactNode;
 	changes: (ImportChange & { time?: string })[];
@@ -149,60 +136,18 @@ export type ChangeCard = {
 
 /** A scrolling list of cards, each a heading and the changes under it. */
 export function ChangeCardList({ cards }: { cards: ChangeCard[] }) {
-	const scrollRef = useRef<HTMLDivElement>(null);
-	const virtualizer = useVirtualizer({
-		count: cards.length,
-		getScrollElement: () => scrollRef.current,
-		getItemKey: (index) => cards[index]?.key ?? index,
-		estimateSize: () => 140,
-		overscan: 5,
-	});
-
 	return (
-		<div
-			className="h-[calc(100dvh-20rem)] min-h-96 overflow-y-auto"
-			ref={scrollRef}
-		>
-			<div className="relative" style={{ height: virtualizer.getTotalSize() }}>
-				{virtualizer.getVirtualItems().map((item) => {
-					const card = cards[item.index];
-					if (!card) return null;
-					return (
-						<div
-							className="absolute top-0 left-0 w-full pb-3"
-							data-index={item.index}
-							key={item.key}
-							ref={virtualizer.measureElement}
-							style={{ transform: `translateY(${item.start}px)` }}
-						>
-							<div className="space-y-3 rounded-lg border bg-card p-4 text-sm">
-								<div className="flex flex-wrap items-center justify-between gap-2 text-base font-semibold">
-									{card.heading}
-								</div>
-								{card.changes.map((change) => (
-									<ChangeItem
-										change={change}
-										key={`${change.time}-${change.key}`}
-										time={change.time}
-									/>
-								))}
-							</div>
-						</div>
-					);
-				})}
-			</div>
-		</div>
-	);
-}
-
-const SKELETON_ROWS = ["a", "b", "c", "d"];
-
-export function ChangeCardSkeletons() {
-	return (
-		<div className="space-y-3">
-			{SKELETON_ROWS.map((key) => (
-				<Skeleton className="h-28 w-full rounded-lg" key={key} />
-			))}
-		</div>
+		<CardList
+			cards={cards.map(({ changes, ...card }) => ({
+				...card,
+				body: changes.map((change) => (
+					<ChangeItem
+						change={change}
+						key={`${change.time}-${change.key}`}
+						time={change.time}
+					/>
+				)),
+			}))}
+		/>
 	);
 }

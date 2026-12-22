@@ -30,11 +30,11 @@ import {
 	localDateToDateOnly,
 } from "~/lib/utils";
 import { api } from "~/trpc/react";
+import { CardSkeletons } from "./CardList";
 import { ClientImportHistory } from "./ClientImportHistory";
 import {
-	CategoryFilter,
 	ChangeCardList,
-	ChangeCardSkeletons,
+	ChangeCategoryFilter,
 	filterByCategory,
 } from "./ImportChangeCards";
 
@@ -242,7 +242,7 @@ function ImportBrowser({
 				</div>
 			</div>
 
-			<CategoryFilter
+			<ChangeCategoryFilter
 				changes={matchingClients.flatMap((client) => client.changes)}
 				onChange={setCategories}
 				value={categories}
@@ -256,7 +256,7 @@ function ImportBrowser({
 			)}
 
 			{isPending ? (
-				<ChangeCardSkeletons />
+				<CardSkeletons />
 			) : isError ? (
 				<ErrorState onRetry={refetch} />
 			) : runs.length === 0 ? (

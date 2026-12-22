@@ -126,6 +126,7 @@ import {
 	reminderReplyLogs,
 	SCRIPT_RUN_INFO,
 } from "./data/settings";
+import { taMismatches } from "./data/taMismatches";
 import {
 	DURATION_DEFAULTS,
 	listAppointments,
@@ -278,6 +279,7 @@ export const FIXTURES: Fixtures = {
 	"auditLog.getDistinctUsers": AUDIT_USERS,
 	"importChanges.getDay": importChangesDay,
 	"importChanges.getClient": importChangesClient,
+	"taMismatches.getAll": taMismatches,
 	"runLogs.listApps": LOG_APPS,
 	"runLogs.listRuns": listRuns,
 	"runLogs.listLines": listLines,

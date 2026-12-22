@@ -271,14 +271,14 @@ export const SETTINGS_PAGES: SettingsPageDef[] = [
 	},
 	{
 		id: "import-changes",
-		label: "Import Changes",
+		label: "TA Import",
 		description:
-			"What each TherapyAppointment import changed, client by client.",
+			"What each TherapyAppointment import changed, and what doesn't match right now.",
 		icon: FileDiff,
 		group: "reports-logs",
 		permission: "clients:download",
 		keywords:
-			"ta therapyappointment import diff changed appointments insurance contacts clients moved cancelled",
+			"ta therapyappointment import diff changed appointments insurance contacts clients moved cancelled mismatches compare missing removed out of sync",
 	},
 	{
 		id: "babynet-report",

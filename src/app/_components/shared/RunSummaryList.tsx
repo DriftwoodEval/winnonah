@@ -15,7 +15,7 @@ const RUN_LABELS: Record<string, string> = {
 	appointment_sync: "Appointment Sync",
 };
 
-/** Runs whose changes are listed on the Import Changes settings page. */
+/** Runs whose changes are listed on the TA Import settings page. */
 const IMPORT_CHANGE_RUNS = new Set(["import_from_ta", "appointment_sync"]);
 
 type CountField = Exclude<keyof RunSummary, "errors">;

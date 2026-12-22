@@ -10,6 +10,7 @@ import { pyConfigRouter } from "./routers/admin/py-config";
 import { rolesRouter } from "./routers/admin/roles";
 import { runLogsRouter } from "./routers/admin/runLogs";
 import { systemRouter } from "./routers/admin/system";
+import { taMismatchesRouter } from "./routers/admin/taMismatches";
 import { taskRouter } from "./routers/admin/tasks";
 import { userRouter } from "./routers/admin/users";
 import { adminReviewRouter } from "./routers/clients/adminReview";
@@ -48,6 +49,7 @@ export const appRouter = createTRPCRouter({
 	auditLog: auditLogRouter,
 	runLogs: runLogsRouter,
 	importChanges: importChangesRouter,
+	taMismatches: taMismatchesRouter,
 	babynetReport: babynetReportRouter,
 	evaluatorDashboard: evaluatorDashboardRouter,
 	clients: clientRouter,
