@@ -9,10 +9,10 @@ import { useState } from "react";
 import type { ImportChangeCategory } from "~/lib/import-changes";
 import { formatInBusinessTime } from "~/lib/utils";
 import { api } from "~/trpc/react";
+import { CardSkeletons } from "./CardList";
 import {
-	CategoryFilter,
 	ChangeCardList,
-	ChangeCardSkeletons,
+	ChangeCategoryFilter,
 	filterByCategory,
 } from "./ImportChangeCards";
 
@@ -71,14 +71,14 @@ export function ClientImportHistory({
 				</h3>
 			</div>
 
-			<CategoryFilter
+			<ChangeCategoryFilter
 				changes={imports.flatMap((entry) => entry.changes)}
 				onChange={setCategories}
 				value={categories}
 			/>
 
 			{isPending ? (
-				<ChangeCardSkeletons />
+				<CardSkeletons />
 			) : isError ? (
 				<ErrorState onRetry={refetch} />
 			) : cards.length === 0 ? (

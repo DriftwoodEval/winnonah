@@ -1027,6 +1027,7 @@ def prepare_appointments_from_csv(
 
         # Appointments before this date predate Google Calendar usage and will never
         # have a matching GCal event. Silently skip rather than require manual ignore list entries.
+        # FIRST_IMPORTED_DAY in src/lib/ta-mismatches.ts must be the same date.
         if start_time.date() < date(2025, 7, 1):
             indices_to_drop.add(idx)
             continue

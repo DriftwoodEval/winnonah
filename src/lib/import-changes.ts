@@ -225,7 +225,7 @@ const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/;
 const APPOINTMENT_TIME = "MMM d, yyyy h:mm a";
 
 /** Python logs appointment times as UTC with no offset, e.g. "2027-01-05 15:00:00". */
-function parseUtc(value: unknown): Date | null {
+export function parseUtc(value: unknown): Date | null {
 	if (typeof value !== "string" || !UTC_TIMESTAMP.test(value)) return null;
 	return new Date(`${value.slice(0, 19).replace(" ", "T")}Z`);
 }
@@ -402,7 +402,10 @@ function describeContacts(
 	return [...wholeContacts, ...updated];
 }
 
-function appointmentTitle(startTime: Date | null, daEval: unknown): string {
+export function appointmentTitle(
+	startTime: Date | null,
+	daEval: unknown,
+): string {
 	const when = startTime && formatInBusinessTime(startTime, APPOINTMENT_TIME);
 	const type = daEval === "DAEVAL" ? "DA+Eval" : daEval;
 	return [type ? String(type) : "Appointment", when].filter(Boolean).join(", ");

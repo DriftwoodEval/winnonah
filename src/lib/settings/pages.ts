@@ -11,6 +11,7 @@ import {
 	FileDiff,
 	Flag,
 	FolderInput,
+	GitCompare,
 	Handshake,
 	History,
 	IdCard,
@@ -52,6 +53,7 @@ export type SettingsPageId =
 	| "qsuite-piecework"
 	| "downloads"
 	| "import-changes"
+	| "ta-mismatches"
 	| "run-logs"
 	| "audit-log"
 	| "babynet-report";
@@ -279,6 +281,17 @@ export const SETTINGS_PAGES: SettingsPageDef[] = [
 		permission: "clients:download",
 		keywords:
 			"ta therapyappointment import diff changed appointments insurance contacts clients moved cancelled",
+	},
+	{
+		id: "ta-mismatches",
+		label: "TA Mismatches",
+		description:
+			"Clients and appointments that don't match TherapyAppointment right now.",
+		icon: GitCompare,
+		group: "reports-logs",
+		permission: "clients:download",
+		keywords:
+			"ta therapyappointment compare difference missing removed appointments clients out of sync",
 	},
 	{
 		id: "babynet-report",

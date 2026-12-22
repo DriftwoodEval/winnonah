@@ -18,6 +18,7 @@ import QuestionnaireRemindersSettings from "@components/settings/QuestionnaireRe
 import QuestionnaireRulesTable from "@components/settings/QuestionnaireRulesTable";
 import RolesTable from "@components/settings/RolesTable";
 import RunLogsTable from "@components/settings/RunLogsTable";
+import TaMismatchesView from "@components/settings/TaMismatchesView";
 import WorkSummaryDefaultsSection from "@components/settings/WorkSummaryDefaultsSection";
 import { Button } from "@ui/button";
 import {
@@ -184,6 +185,8 @@ function SettingsPageBody({ id }: { id: SettingsPageId }) {
 			return <BillingDownload />;
 		case "import-changes":
 			return <ImportChangesView />;
+		case "ta-mismatches":
+			return <TaMismatchesView />;
 		case "run-logs":
 			return <RunLogsTable />;
 		case "audit-log":
