@@ -19,6 +19,7 @@ import utils.location
 import utils.medicaid
 import utils.quo
 import utils.referrals
+import utils.ta_records
 import utils.therapyappointment
 from utils.constants import TABLE_APPOINTMENT, TABLE_EVALUATOR
 from utils.fax_close import (
@@ -296,6 +297,11 @@ def import_from_ta(
 
         appointment_sync_config = utils.config.load_appointment_sync_config()
         utils.appointments.insert_appointments_with_gcal(appointment_sync_config)
+
+        try:
+            utils.ta_records.record_ta_changes()
+        except Exception:
+            logger.exception("Failed to record what changed in TherapyAppointment")
 
 
 def sync_outstanding_balances(conn) -> bool:

@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from utils.therapyappointment import DownloadFailedError, _combine_files
@@ -12,9 +13,10 @@ class TestCombineFiles:
         (download_dir / "clients-appointments_123.csv").write_text(
             "CLIENT_ID,NAME\n1,Test\n"
         )
-        (download_dir / "dataExport-demographic.csv").write_text(
-            "CLIENT_ID,FIRSTNAME\n1,Test\n"
-        )
+        for npi in (123, 456):
+            (download_dir / f"dataExport-demographic_{npi}.csv").write_text(
+                "CLIENT_ID,FIRSTNAME\n1,Test\n"
+            )
         (download_dir / "dataExport-insurance.csv").write_text(
             "CLIENT_ID,POLICY_TYPE\n1,PPO\n"
         )
@@ -23,7 +25,8 @@ class TestCombineFiles:
 
         input_dir = tmp_path / "temp" / "input"
         assert (input_dir / "clients-appointments.csv").exists()
-        assert (input_dir / "clients-demographic.csv").exists()
+        clients_df = pd.read_csv(input_dir / "clients-demographic.csv")
+        assert set(clients_df["THERAPIST_NPI"]) == {123, 456}
         assert (input_dir / "clients-insurance.csv").exists()
 
     def test_raises_and_keeps_old_file_when_a_required_file_fails_to_download(

@@ -1,3 +1,4 @@
+import { partition } from "es-toolkit/array";
 import { omit } from "es-toolkit/object";
 import { z } from "zod";
 import {
@@ -11,6 +12,7 @@ export const IMPORT_CHANGE_CATEGORIES = [
 	{ id: "appointment", label: "Appointments" },
 	{ id: "insurance", label: "Insurance" },
 	{ id: "contact", label: "Contacts" },
+	{ id: "ta", label: "TA only" },
 ] as const;
 
 export type ImportChangeCategory =
@@ -32,9 +34,12 @@ export type ImportChange = {
 	kind: ImportChangeKind;
 	title: string;
 	fields: ImportFieldChange[];
+	/** How the EMR compares, for a change in TherapyAppointment the import did not make. */
+	note?: string;
 };
 
 export type ImportAuditRow = { id: number; action: string; detail: unknown };
+type AppointmentRow = ImportAuditRow & { detail: Record<string, unknown> };
 
 /** Current data that turns the ids stored in the audit log into names. */
 export type ImportChangeLookups = {
@@ -45,7 +50,7 @@ export type ImportChangeLookups = {
 	offices: Map<string, string>;
 };
 
-/** Audit log actions that describe data the TherapyAppointment import changed. */
+/** Audit log actions that describe what an import changed, or found changed in TherapyAppointment. */
 export const IMPORT_CHANGE_ACTIONS = [
 	"python.client.create",
 	"python.client.update",
@@ -60,6 +65,12 @@ export const IMPORT_CHANGE_ACTIONS = [
 	"python.appointments.uncancel",
 	"python.appointments.update",
 	"python.appointments.placeholder_replaced",
+	"python.client.removedInTa",
+	"python.client.returnedInTa",
+	"python.appointments.addedInTa",
+	"python.appointments.changedInTa",
+	"python.appointments.removedInTa",
+	"python.appointments.returnedInTa",
 ];
 
 /** Ids of placeholders staff book in the app. They share the import's audit log actions. */
@@ -72,6 +83,17 @@ const changesSchema = z.record(
 type Changes = z.infer<typeof changesSchema>;
 
 const recordSchema = z.record(z.string(), z.unknown());
+
+const taClientSchema = z.object({ inEmr: z.boolean() });
+
+const taAppointmentSchema = z.looseObject({
+	startTime: z.string().nullable(),
+	inEmr: z.boolean(),
+	cancelledInEmr: z.boolean(),
+	changes: changesSchema.default({}),
+	/** Changed fields where the EMR still has a different value from TherapyAppointment. */
+	emrDiffersOn: z.array(z.string()).default([]),
+});
 
 const policyUpdateSchema = z.object({
 	policyId: z.string(),
@@ -387,12 +409,123 @@ function appointmentTitle(startTime: Date | null, daEval: unknown): string {
 }
 
 /**
+ * An appointment's changed fields. A moved appointment always gets a new end
+ * time, which is only worth showing when the length changed too.
+ */
+function appointmentFields(
+	changes: Changes,
+	lookups: ImportChangeLookups,
+): ImportFieldChange[] {
+	const { startTime, endTime } = changes;
+	const duration = (side: "old" | "new") =>
+		(parseUtc(endTime?.[side])?.getTime() ?? 0) -
+		(parseUtc(startTime?.[side])?.getTime() ?? 0);
+	const sameLength =
+		startTime && endTime && duration("old") === duration("new");
+	return changedFields(
+		sameLength ? omit(changes, ["endTime"]) : changes,
+		APPOINTMENT_FIELDS,
+		lookups,
+	);
+}
+
+/** Names of the appointment fields the import itself changed in one run. */
+function appliedFields(rows: AppointmentRow[]): Set<string> {
+	const applied = new Set<string>();
+	for (const { action, detail } of rows) {
+		if (action === "python.appointments.reschedule") applied.add("startTime");
+		if (
+			action === "python.appointments.cancel" ||
+			action === "python.appointments.uncancel"
+		) {
+			applied.add("cancelled");
+		}
+		const parsed = changesSchema.safeParse(detail.changes);
+		if (parsed.success) {
+			for (const field of Object.keys(parsed.data)) applied.add(field);
+		}
+	}
+	return applied;
+}
+
+/**
+ * A change found in TherapyAppointment, leaving out whatever the import applied
+ * to the EMR in the same run, since that is already listed as its own change.
+ */
+function describeTaAppointment(
+	row: AppointmentRow,
+	importRows: AppointmentRow[],
+	lookups: ImportChangeLookups,
+): ImportChange[] {
+	const parsed = taAppointmentSchema.safeParse(row.detail);
+	if (!parsed.success) return [];
+	const { data: detail } = parsed;
+	const daEval = lookups.appointments.get(String(detail.appointmentId))?.daEval;
+	const change = {
+		key: `${row.id}`,
+		category: "ta" as const,
+		title: appointmentTitle(parseUtc(detail.startTime), daEval),
+	};
+
+	if (row.action === "python.appointments.changedInTa") {
+		const applied = appliedFields(importRows);
+		const changes: Changes = omit(detail.changes, [...applied]);
+		if (Object.keys(changes).length === 0) return [];
+		const emrDiffers = detail.emrDiffersOn.some((field) => field in changes);
+		let kind: ImportChangeKind = "updated";
+		if (changes.startTime) kind = "moved";
+		if (changes.cancelled) {
+			kind = changes.cancelled.new ? "cancelled" : "restored";
+		}
+		let note = "The EMR already matched";
+		if (!detail.inEmr) note = "Not in the EMR";
+		else if (emrDiffers) note = "The EMR was not updated";
+		return [
+			{ ...change, kind, fields: appointmentFields(changes, lookups), note },
+		];
+	}
+
+	const labels = omit(APPOINTMENT_FIELDS, ["startTime", "endTime", "daEval"]);
+	if (row.action === "python.appointments.removedInTa") {
+		let note = "It was never in the EMR";
+		if (detail.cancelledInEmr) note = "Cancelled in the EMR";
+		else if (detail.inEmr) note = "Still scheduled in the EMR";
+		return [
+			{
+				...change,
+				kind: "removed",
+				fields: recordFields(detail, labels, "from", lookups),
+				note,
+			},
+		];
+	}
+
+	const wasImported = importRows.some(
+		(r) => r.action === "python.appointments.create",
+	);
+	if (wasImported) return [];
+	const returned = row.action === "python.appointments.returnedInTa";
+	return [
+		{
+			...change,
+			kind: returned ? "restored" : "added",
+			title: detail.cancelled ? `${change.title} (cancelled)` : change.title,
+			// A field list shows both sides of a change, except on an added or removed item.
+			fields: returned ? [] : recordFields(detail, labels, "to", lookups),
+			note: detail.inEmr
+				? "The EMR already had it"
+				: "Not imported into the EMR",
+		},
+	];
+}
+
+/**
  * All of one appointment's audit rows from one run as a single change. A move
  * is logged as separate rows for the new start time and the other fields.
  */
 function describeAppointment(
 	appointmentId: string,
-	rows: { action: string; detail: Record<string, unknown> }[],
+	rows: AppointmentRow[],
 	lookups: ImportChangeLookups,
 ): ImportChange[] {
 	const key = `appointment-${appointmentId}`;
@@ -435,16 +568,7 @@ function describeAppointment(
 		}
 	}
 
-	// A moved appointment always gets a new end time. It is only worth showing
-	// when the length changed too.
-	if (changes.startTime && changes.endTime) {
-		const duration = (side: "old" | "new") =>
-			(parseUtc(changes.endTime?.[side])?.getTime() ?? 0) -
-			(parseUtc(changes.startTime?.[side])?.getTime() ?? 0);
-		if (duration("old") === duration("new")) delete changes.endTime;
-	}
-
-	const fields = changedFields(changes, APPOINTMENT_FIELDS, lookups);
+	const fields = appointmentFields(changes, lookups);
 	if (kind === "updated" && fields.length === 0) return [];
 	return [
 		{
@@ -481,6 +605,23 @@ function describeRow(
 					fields: [],
 				},
 			];
+		case "python.client.removedInTa":
+		case "python.client.returnedInTa": {
+			const parsed = taClientSchema.safeParse(row.detail);
+			if (!parsed.success) return [];
+			const removed = row.action === "python.client.removedInTa";
+			const inEmrNote = removed ? "Still in the EMR" : "Also in the EMR";
+			return [
+				{
+					key: `${row.id}`,
+					category: "ta",
+					kind: removed ? "removed" : "restored",
+					title: removed ? "Client removed" : "Client is back",
+					fields: [],
+					note: parsed.data.inEmr ? inEmrNote : "Not in the EMR",
+				},
+			];
+		}
 		case "python.client.update":
 		case "python.client.balanceUpdate":
 			return describeClientUpdate(row, lookups);
@@ -519,26 +660,28 @@ export function describeImportChanges(
 	rows: ImportAuditRow[],
 	lookups: ImportChangeLookups,
 ): ImportChange[] {
-	const appointmentRows = new Map<
-		string,
-		{ action: string; detail: Record<string, unknown> }[]
-	>();
+	const appointmentRows = new Map<string, AppointmentRow[]>();
 	const result: ImportChange[] = [];
 	for (const row of rows) {
 		const appointmentId = importedAppointmentId(row);
 		if (appointmentId) {
 			const group = appointmentRows.get(appointmentId) ?? [];
-			group.push({
-				action: row.action,
-				detail: recordSchema.parse(row.detail),
-			});
+			group.push({ ...row, detail: recordSchema.parse(row.detail) });
 			appointmentRows.set(appointmentId, group);
 		} else {
 			result.push(...describeRow(row, lookups));
 		}
 	}
 	for (const [appointmentId, group] of appointmentRows) {
-		result.push(...describeAppointment(appointmentId, group, lookups));
+		const [taRows, importRows] = partition(group, (row) =>
+			row.action.endsWith("InTa"),
+		);
+		if (importRows.length > 0) {
+			result.push(...describeAppointment(appointmentId, importRows, lookups));
+		}
+		for (const row of taRows) {
+			result.push(...describeTaAppointment(row, importRows, lookups));
+		}
 	}
 	return result;
 }
