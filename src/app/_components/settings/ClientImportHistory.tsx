@@ -49,7 +49,7 @@ export function ClientImportHistory({
 							onOpenImport(formatInBusinessTime(startedAt, "yyyy-MM-dd"), runId)
 						}
 						size="sm"
-						variant="ghost"
+						variant="outline"
 					>
 						Whole import
 					</Button>

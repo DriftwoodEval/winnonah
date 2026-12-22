@@ -65,6 +65,8 @@ Each box is one client, with everything that doesn't match for them. The EMR sid
 - **Different**: both have the appointment, but the time, evaluator, CPT code or status isn't the same. The two versions are shown side by side.
 - **Evaluator missing from TA**: the last import got nothing from TherapyAppointment for this evaluator, so their clients and appointments can't be checked. The download may have failed, or they may no longer be in TherapyAppointment's staff list.
 
+Each line also says what last made the two sides differ and the date, such as **Removed from TA**, **Changed in TA** or **Cancelled in the EMR**. TherapyAppointment doesn't say when something was changed, so its dates are the day an import first saw the change. **Date not recorded** means there is no record of it, usually because it happened before the EMR started comparing imports.
+
 ### Narrowing the list
 
 - Only active clients are listed to start with. Turn on **Include inactive clients** to see everyone.

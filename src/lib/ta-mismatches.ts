@@ -19,8 +19,10 @@ export type TaMismatch = {
 	title: string;
 	/** Evaluator, CPT code and anything else that helps place the record. */
 	description?: string;
-	/** Fields with a different value on each side. */
-	fields: { label: string; emr: string; ta: string }[];
+	/** Fields with a different value on each side, by their name in ta_record. */
+	fields: { name: string; label: string; emr: string; ta: string }[];
+	/** What last made the two sides differ and when, or null when that isn't recorded. */
+	change: { label: string; at: Date } | null;
 };
 
 export type ClientMismatches = {
@@ -146,6 +148,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 			category: isExported ? "client" : "noExport",
 			title: "Client is not in TherapyAppointment",
 			fields: [],
+			change: removedFromTa(record),
 		});
 	}
 	for (const record of taClients.values()) {
@@ -156,6 +159,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 			category: "taOnly",
 			title: "Client is not in the EMR",
 			fields: [],
+			change: null,
 		});
 	}
 
@@ -190,6 +194,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 				title,
 				description: describe(npi, appointment.cpt),
 				fields: [],
+				change: removedFromTa(record),
 			});
 			continue;
 		}
@@ -202,6 +207,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 		const fields = differences(appointment, ta, evaluatorName);
 		if (record.clientId !== appointment.clientId) {
 			fields.push({
+				name: "clientId",
 				label: "Client",
 				emr: clients.get(appointment.clientId)?.fullName ?? "Unknown",
 				ta: clients.get(record.clientId)?.fullName ?? `ID ${record.clientId}`,
@@ -213,6 +219,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 			category: "different",
 			title,
 			fields,
+			change: null,
 		});
 	}
 
@@ -233,12 +240,18 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 				.filter(Boolean)
 				.join(", "),
 			fields: [],
+			change: null,
 		});
 	}
 
 	return [...result.values()].sort((a, b) =>
 		a.fullName.localeCompare(b.fullName),
 	);
+}
+
+function removedFromTa(record: TaRecord | undefined): TaMismatch["change"] {
+	if (!record?.removedAt) return null;
+	return { label: "Removed from TA", at: record.removedAt };
 }
 
 type TaAppointment = ReturnType<typeof readTaAppointment>;
@@ -271,6 +284,7 @@ function differences(
 ): TaMismatch["fields"] {
 	const fields: TaMismatch["fields"] = [];
 	const compare = <T>(
+		name: string,
 		label: string,
 		emrValue: T,
 		taValue: T | null,
@@ -278,16 +292,23 @@ function differences(
 	) => {
 		if (taValue === null) return;
 		const [emrText, taText] = [format(emrValue), format(taValue)];
-		if (emrText !== taText) fields.push({ label, emr: emrText, ta: taText });
+		if (emrText !== taText)
+			fields.push({ name, label, emr: emrText, ta: taText });
 	};
 	const time = (value: Date) => formatInBusinessTime(value, TIME_FORMAT);
-	compare("Status", emr.cancelled, ta.cancelled, (off) =>
+	compare("cancelled", "Status", emr.cancelled, ta.cancelled, (off) =>
 		off ? "Cancelled" : "Scheduled",
 	);
-	compare("Start", emr.startTime, ta.startTime, time);
-	compare("End", emr.endTime, ta.endTime, time);
-	compare("Evaluator", emr.evaluatorNpi, ta.evaluatorNpi, evaluatorName);
-	compare("CPT code", emr.cpt ?? "N/A", ta.cpt, (cpt) =>
+	compare("startTime", "Start", emr.startTime, ta.startTime, time);
+	compare("endTime", "End", emr.endTime, ta.endTime, time);
+	compare(
+		"evaluatorNpi",
+		"Evaluator",
+		emr.evaluatorNpi,
+		ta.evaluatorNpi,
+		evaluatorName,
+	);
+	compare("cpt", "CPT code", emr.cpt ?? "N/A", ta.cpt, (cpt) =>
 		cpt === "N/A" ? "None" : cpt,
 	);
 	return fields;
