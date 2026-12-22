@@ -1,3 +1,4 @@
+import { addMismatchDates } from "~/lib/ta-mismatch-dates";
 import { findTaMismatches, type TaRecord } from "~/lib/ta-mismatches";
 import { FAKE_CLIENTS, isNotesOnlyClient } from "./clients";
 
@@ -83,6 +84,20 @@ const taRecords = clientPool.flatMap((client, i): TaRecord[] => {
 	];
 });
 
+/** The change in TherapyAppointment behind each client whose appointment differs. */
+const auditRows = clientPool.flatMap((client, i) =>
+	i % 5 === 1
+		? [
+				{
+					action: "python.appointments.changedInTa",
+					clientId: client.id,
+					detail: { appointmentId: `a${i}`, changes: { startTime: {} } },
+					createdAt: new Date("2026-11-18T17:00:00Z"),
+				},
+			]
+		: [],
+);
+
 /** `taMismatches.getAll`: every kind of mismatch, from the same function the server uses. */
 export const taMismatches = (raw: unknown) => {
 	const input = raw as
@@ -90,14 +105,17 @@ export const taMismatches = (raw: unknown) => {
 		| undefined;
 	return {
 		asOf: new Date("2026-11-20T17:00:00Z"),
-		clients: findTaMismatches({
-			clients: clientPool,
-			appointments,
-			taRecords,
-			evaluators: EVALUATORS,
-			ignoredAppointmentIds: [],
-			includeInactive: input?.includeInactive ?? false,
-			includeArchivedEvaluators: input?.includeArchivedEvaluators ?? false,
-		}),
+		clients: addMismatchDates(
+			findTaMismatches({
+				clients: clientPool,
+				appointments,
+				taRecords,
+				evaluators: EVALUATORS,
+				ignoredAppointmentIds: [],
+				includeInactive: input?.includeInactive ?? false,
+				includeArchivedEvaluators: input?.includeArchivedEvaluators ?? false,
+			}),
+			auditRows,
+		),
 	};
 };

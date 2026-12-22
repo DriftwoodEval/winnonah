@@ -49,6 +49,11 @@ function MismatchItem({ mismatch }: { mismatch: TaMismatch }) {
 				{mismatch.description && (
 					<span className="text-muted-foreground">{mismatch.description}</span>
 				)}
+				<span className="text-xs text-muted-foreground">
+					{mismatch.change
+						? `${mismatch.change.label} ${formatInBusinessTime(mismatch.change.at, "MMM d, yyyy")}`
+						: "Date not recorded"}
+				</span>
 			</div>
 			{mismatch.fields.length > 0 && (
 				<div className="grid max-w-3xl grid-cols-[5rem_1fr_1fr] gap-x-4 gap-y-1">

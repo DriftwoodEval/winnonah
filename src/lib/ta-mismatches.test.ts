@@ -141,14 +141,20 @@ describe("appointments", () => {
 			],
 		});
 		expect(client?.mismatches[0]?.fields).toEqual([
-			{ label: "Status", emr: "Scheduled", ta: "Cancelled" },
+			{ name: "cancelled", label: "Status", emr: "Scheduled", ta: "Cancelled" },
 			{
+				name: "startTime",
 				label: "Start",
 				emr: "Jan 5, 2027 10:00 AM",
 				ta: "Jan 5, 2027 11:00 AM",
 			},
-			{ label: "Evaluator", emr: "Dr. Active", ta: "Dr. Other" },
-			{ label: "CPT code", emr: "None", ta: "90791" },
+			{
+				name: "evaluatorNpi",
+				label: "Evaluator",
+				emr: "Dr. Active",
+				ta: "Dr. Other",
+			},
+			{ name: "cpt", label: "CPT code", emr: "None", ta: "90791" },
 		]);
 	});
 
@@ -181,6 +187,16 @@ describe("appointments", () => {
 			).toEqual([]);
 		},
 	);
+});
+
+it("dates an appointment and client removed from TA", () => {
+	const removedAt = new Date("2027-01-02T12:00:00Z");
+	const [client] = run({
+		appointments: [emr()],
+		taRecords: [taClient(10, [ACTIVE], removedAt), ta({}, { removedAt })],
+	});
+	const change = { label: "Removed from TA", at: removedAt };
+	expect(client?.mismatches.map((m) => m.change)).toEqual([change, change]);
 });
 
 describe("clients", () => {

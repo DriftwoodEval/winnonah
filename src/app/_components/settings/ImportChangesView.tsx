@@ -154,7 +154,7 @@ function ImportBrowser({
 						onPickClient({ id: client.clientId, fullName: client.fullName })
 					}
 					size="sm"
-					variant="ghost"
+					variant="outline"
 				>
 					All imports
 				</Button>

@@ -1,12 +1,14 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { TEST_NAMES } from "~/lib/constants";
+import { addMismatchDates, TA_MISMATCH_ACTIONS } from "~/lib/ta-mismatch-dates";
 import { findTaMismatches } from "~/lib/ta-mismatches";
 import { isNotesOnlyClientId } from "~/lib/utils";
 import { appointmentSyncConfigSchema } from "~/lib/validations/config";
 import { createTRPCRouter, permissionProcedure } from "~/server/api/trpc";
 import {
 	appointments,
+	auditLogs,
 	clients,
 	evaluators,
 	pythonConfig,
@@ -100,24 +102,48 @@ export const taMismatchesRouter = createTRPCRouter({
 				syncConfig?.data,
 			);
 
+			const mismatches = findTaMismatches({
+				clients: clientRows.filter((client) => !skippedIds.has(client.id)),
+				appointments: appointmentRows
+					.filter((row) => !skippedIds.has(row.clientId))
+					.map(({ rescheduled, ...row }) => ({
+						...row,
+						cancelled: row.cancelled || rescheduled,
+					})),
+				taRecords: taRows,
+				evaluators: evaluatorRows,
+				ignoredAppointmentIds: parsedConfig.success
+					? parsedConfig.data.ignored_appointment_ids
+					: [],
+				includeInactive: input.includeInactive,
+				includeArchivedEvaluators: input.includeArchivedEvaluators,
+			});
+			const auditRows =
+				mismatches.length === 0
+					? []
+					: await ctx.db
+							.select({
+								action: auditLogs.action,
+								clientId: auditLogs.clientId,
+								detail: auditLogs.detail,
+								createdAt: auditLogs.createdAt,
+							})
+							.from(auditLogs)
+							.where(
+								and(
+									inArray(auditLogs.action, TA_MISMATCH_ACTIONS),
+									inArray(
+										auditLogs.clientId,
+										mismatches.map((client) => client.clientId),
+									),
+									eq(auditLogs.success, true),
+								),
+							)
+							.orderBy(asc(auditLogs.id));
+
 			return {
 				asOf: latestImport?.startedAt ?? null,
-				clients: findTaMismatches({
-					clients: clientRows.filter((client) => !skippedIds.has(client.id)),
-					appointments: appointmentRows
-						.filter((row) => !skippedIds.has(row.clientId))
-						.map(({ rescheduled, ...row }) => ({
-							...row,
-							cancelled: row.cancelled || rescheduled,
-						})),
-					taRecords: taRows,
-					evaluators: evaluatorRows,
-					ignoredAppointmentIds: parsedConfig.success
-						? parsedConfig.data.ignored_appointment_ids
-						: [],
-					includeInactive: input.includeInactive,
-					includeArchivedEvaluators: input.includeArchivedEvaluators,
-				}),
+				clients: addMismatchDates(mismatches, auditRows),
 			};
 		}),
 });
