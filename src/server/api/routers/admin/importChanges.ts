@@ -1,6 +1,6 @@
-import { addDays } from "date-fns";
+import { addDays, subDays } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
-import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { groupBy } from "es-toolkit/array";
 import { z } from "zod";
 import { BUSINESS_TIMEZONE } from "~/lib/constants";
@@ -39,6 +39,14 @@ type ClientChanges = {
 	hash: string | null;
 	fullName: string;
 	changes: (ImportChange & { runId: number })[];
+};
+
+type ImportWithChanges = {
+	key: string;
+	/** Null for changes logged before the first import the app has a record of. */
+	runId: number | null;
+	startedAt: Date;
+	changes: ImportChange[];
 };
 
 /** An import on another day, with the business day it started on. */
@@ -225,5 +233,73 @@ export const importChangesRouter = createTRPCRouter({
 			result.sort((a, b) => a.fullName.localeCompare(b.fullName));
 
 			return { ...page, clients: result };
+		}),
+
+	/** Everything the imports have changed for one client, newest import first. */
+	getClient: permissionProcedure("clients:download")
+		.input(z.object({ clientId: z.number() }))
+		.query(async ({ ctx, input }) => {
+			const rows = await ctx.db
+				.select({
+					id: auditLogs.id,
+					createdAt: auditLogs.createdAt,
+					action: auditLogs.action,
+					detail: auditLogs.detail,
+				})
+				.from(auditLogs)
+				.where(
+					and(
+						eq(auditLogs.clientId, input.clientId),
+						eq(auditLogs.userId, IMPORT_ACTOR),
+						inArray(auditLogs.action, IMPORT_CHANGE_ACTIONS),
+					),
+				)
+				.orderBy(asc(auditLogs.id));
+			const firstRow = rows[0];
+			const lastRow = rows.at(-1);
+			if (!firstRow || !lastRow) return [];
+
+			const [runs, lookups] = await Promise.all([
+				ctx.db.query.tasks.findMany({
+					columns: { id: true, startedAt: true },
+					where: and(
+						eq(tasks.type, IMPORT_TASK_TYPE),
+						// A day earlier, to include the run the first row belongs to.
+						gte(tasks.startedAt, subDays(firstRow.createdAt, 1)),
+						lte(tasks.startedAt, lastRow.createdAt),
+					),
+					orderBy: [asc(tasks.startedAt), asc(tasks.id)],
+				}),
+				loadLookups(ctx.db, rows, [input.clientId]),
+			]);
+
+			const groups = new Map<
+				string,
+				Omit<ImportWithChanges, "changes"> & { rows: ImportAuditRow[] }
+			>();
+			for (const row of rows) {
+				const run = runs.findLast((r) => r.startedAt <= row.createdAt);
+				const key = run
+					? `run-${run.id}`
+					: `day-${formatInBusinessTime(row.createdAt, "yyyy-MM-dd")}`;
+				const group = groups.get(key) ?? {
+					key,
+					runId: run?.id ?? null,
+					startedAt: run?.startedAt ?? row.createdAt,
+					rows: [],
+				};
+				group.rows.push(row);
+				groups.set(key, group);
+			}
+
+			return [...groups.values()]
+				.map(
+					({ rows: groupRows, ...group }): ImportWithChanges => ({
+						...group,
+						changes: describeImportChanges(groupRows, lookups),
+					}),
+				)
+				.filter((group) => group.changes.length > 0)
+				.reverse();
 		}),
 });

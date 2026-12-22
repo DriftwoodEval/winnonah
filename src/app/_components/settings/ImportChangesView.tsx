@@ -1,11 +1,10 @@
 "use client";
 
 import { ClientHoverCard } from "@components/client/ClientHoverCard";
+import { ClientSearchAndAdd } from "@components/clients/ClientSearchAndAdd";
 import { Redact } from "@components/redaction/Redact";
 import { EmptyState } from "@components/shared/EmptyState";
 import { ErrorState } from "@components/shared/ErrorState";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
 import { DatePicker } from "@ui/date-picker";
 import { Input } from "@ui/input";
@@ -16,195 +15,76 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@ui/select";
-import { Skeleton } from "@ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@ui/toggle-group";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import {
-	type ComponentProps,
-	useDeferredValue,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
 	fuzzyNameRowMatches,
 	nameSearchWords,
 } from "~/lib/clients/name-search";
-import {
-	IMPORT_CHANGE_CATEGORIES,
-	type ImportChange,
-	type ImportChangeCategory,
-	type ImportChangeKind,
-	type ImportFieldChange,
-} from "~/lib/import-changes";
+import type { ImportChangeCategory } from "~/lib/import-changes";
 import {
 	dateOnlyToLocalDate,
 	formatDateOnlyMedium,
 	formatInBusinessTime,
 	localDateToDateOnly,
 } from "~/lib/utils";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { api } from "~/trpc/react";
+import { ClientImportHistory } from "./ClientImportHistory";
+import {
+	CategoryFilter,
+	ChangeCardList,
+	ChangeCardSkeletons,
+	filterByCategory,
+} from "./ImportChangeCards";
 
-type ClientChanges =
-	RouterOutputs["importChanges"]["getDay"]["clients"][number];
-
-const SKELETON_ROWS = ["a", "b", "c", "d"];
-
-const KIND_BADGES: Record<
-	ImportChangeKind,
-	{ label: string; variant: ComponentProps<typeof Badge>["variant"] }
-> = {
-	added: { label: "Added", variant: "success" },
-	removed: { label: "Removed", variant: "destructive" },
-	updated: { label: "Changed", variant: "info" },
-	moved: { label: "Moved", variant: "warning" },
-	cancelled: { label: "Cancelled", variant: "destructive" },
-	restored: { label: "Restored", variant: "success" },
+type ImportSelection = {
+	/** Undefined shows the day of the latest import. */
+	date: string | undefined;
+	/** "latest" is the last import of the day, "all" is every import of the day. */
+	run: number | "latest" | "all";
 };
-
-function FieldValue({
-	kind,
-	field,
-}: {
-	kind: ImportChangeKind;
-	field: ImportFieldChange;
-}) {
-	// Something added or removed as a whole has one value per field, not a before and after.
-	if (kind === "added" || kind === "removed") {
-		return <Redact>{field.to ?? field.from ?? ""}</Redact>;
-	}
-	return (
-		<span className="flex flex-wrap items-baseline gap-x-2">
-			<span className="text-muted-foreground line-through">
-				{field.from === null ? "None" : <Redact>{field.from}</Redact>}
-			</span>
-			<span aria-hidden className="text-muted-foreground">
-				→
-			</span>
-			{field.to === null ? (
-				<span className="text-muted-foreground">None</span>
-			) : (
-				<Redact>{field.to}</Redact>
-			)}
-		</span>
-	);
-}
-
-function ChangeItem({ change, time }: { change: ImportChange; time?: string }) {
-	const badge = KIND_BADGES[change.kind];
-	return (
-		<div className="space-y-1">
-			<div className="flex flex-wrap items-center gap-2">
-				<Badge variant={badge.variant}>{badge.label}</Badge>
-				<span className="font-medium">
-					{change.category === "contact" ? (
-						<>
-							Contact: <Redact>{change.title}</Redact>
-						</>
-					) : (
-						change.title
-					)}
-				</span>
-				{time && <span className="text-xs text-muted-foreground">{time}</span>}
-			</div>
-			{change.fields.length > 0 && (
-				<dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[11rem_1fr]">
-					{change.fields.map((field) => (
-						<div className="contents" key={field.label}>
-							<dt className="text-muted-foreground">{field.label}</dt>
-							<dd className="mb-1 min-w-0 break-words whitespace-pre-wrap sm:mb-0">
-								<FieldValue field={field} kind={change.kind} />
-							</dd>
-						</div>
-					))}
-				</dl>
-			)}
-		</div>
-	);
-}
-
-function ClientCard({
-	client,
-	runTimes,
-}: {
-	client: ClientChanges;
-	/** Import time by run id, shown on each change when several imports are listed together. */
-	runTimes: Map<number, string> | null;
-}) {
-	return (
-		<div className="space-y-3 rounded-lg border bg-card p-4 text-sm">
-			<div className="text-base font-semibold">
-				{client.hash ? (
-					<Link className="hover:underline" href={`/clients/${client.hash}`}>
-						<ClientHoverCard clientHash={client.hash}>
-							<Redact>{client.fullName}</Redact>
-						</ClientHoverCard>
-					</Link>
-				) : (
-					client.fullName
-				)}
-			</div>
-			{client.changes.map((change) => (
-				<ChangeItem
-					change={change}
-					key={`${change.runId}-${change.key}`}
-					time={runTimes?.get(change.runId)}
-				/>
-			))}
-		</div>
-	);
-}
-
-function ClientChangesList({
-	clients,
-	runTimes,
-}: {
-	clients: ClientChanges[];
-	runTimes: Map<number, string> | null;
-}) {
-	const scrollRef = useRef<HTMLDivElement>(null);
-	const virtualizer = useVirtualizer({
-		count: clients.length,
-		getScrollElement: () => scrollRef.current,
-		getItemKey: (index) => clients[index]?.clientId ?? index,
-		estimateSize: () => 140,
-		overscan: 5,
-	});
-
-	return (
-		<div
-			className="h-[calc(100dvh-20rem)] min-h-96 overflow-y-auto"
-			ref={scrollRef}
-		>
-			<div className="relative" style={{ height: virtualizer.getTotalSize() }}>
-				{virtualizer.getVirtualItems().map((item) => {
-					const client = clients[item.index];
-					if (!client) return null;
-					return (
-						<div
-							className="absolute top-0 left-0 w-full pb-3"
-							data-index={item.index}
-							key={item.key}
-							ref={virtualizer.measureElement}
-							style={{ transform: `translateY(${item.start}px)` }}
-						>
-							<ClientCard client={client} runTimes={runTimes} />
-						</div>
-					);
-				})}
-			</div>
-		</div>
-	);
-}
+type PickedClient = { id: number; fullName: string };
 
 export default function ImportChangesView() {
-	// Undefined shows the day of the latest import.
-	const [selectedDate, setSelectedDate] = useState<string | undefined>();
-	// "latest" is the last import of the day, "all" is every import of the day.
-	const [selectedRun, setSelectedRun] = useState<number | "latest" | "all">(
-		"latest",
+	const [selection, setSelection] = useState<ImportSelection>({
+		date: undefined,
+		run: "latest",
+	});
+	const [client, setClient] = useState<PickedClient | null>(null);
+
+	if (client) {
+		return (
+			<ClientImportHistory
+				client={client}
+				onBack={() => setClient(null)}
+				onOpenImport={(date, run) => {
+					setSelection({ date, run });
+					setClient(null);
+				}}
+			/>
+		);
+	}
+	return (
+		<ImportBrowser
+			onPickClient={setClient}
+			onSelect={setSelection}
+			selection={selection}
+		/>
 	);
+}
+
+/** One import, or one day of them, with a card per client. */
+function ImportBrowser({
+	selection,
+	onSelect,
+	onPickClient,
+}: {
+	selection: ImportSelection;
+	onSelect: (selection: ImportSelection) => void;
+	onPickClient: (client: PickedClient) => void;
+}) {
+	const { date: selectedDate, run: selectedRun } = selection;
 	const [categories, setCategories] = useState<ImportChangeCategory[]>([]);
 	const [search, setSearch] = useState("");
 	const deferredSearch = useDeferredValue(search);
@@ -230,8 +110,7 @@ export default function ImportChangesView() {
 
 	const goToRun = (run: { id: number; date?: string } | null | undefined) => {
 		if (!run) return;
-		setSelectedDate(run.date ?? date);
-		setSelectedRun(run.id);
+		onSelect({ date: run.date ?? date, run: run.id });
 	};
 
 	// Clients matching the run and name filters, before the category filter, so
@@ -248,24 +127,8 @@ export default function ImportChangesView() {
 			}));
 	}, [data, deferredSearch, runId]);
 
-	const countFor = (category: ImportChangeCategory) =>
-		matchingClients.reduce(
-			(count, client) =>
-				count + client.changes.filter((c) => c.category === category).length,
-			0,
-		);
-
 	const visibleClients = useMemo(
-		() =>
-			matchingClients
-				.map((client) => ({
-					...client,
-					changes: client.changes.filter(
-						(change) =>
-							categories.length === 0 || categories.includes(change.category),
-					),
-				}))
-				.filter((client) => client.changes.length > 0),
+		() => filterByCategory(matchingClients, categories),
 		[matchingClients, categories],
 	);
 
@@ -273,6 +136,35 @@ export default function ImportChangesView() {
 		formatInBusinessTime(run.startedAt, "h:mm a");
 	const runTimes =
 		runId === null ? new Map(runs.map((run) => [run.id, runTime(run)])) : null;
+	const cards = visibleClients.map((client) => ({
+		key: String(client.clientId),
+		heading: (
+			<>
+				{client.hash ? (
+					<Link className="hover:underline" href={`/clients/${client.hash}`}>
+						<ClientHoverCard clientHash={client.hash}>
+							<Redact>{client.fullName}</Redact>
+						</ClientHoverCard>
+					</Link>
+				) : (
+					client.fullName
+				)}
+				<Button
+					onClick={() =>
+						onPickClient({ id: client.clientId, fullName: client.fullName })
+					}
+					size="sm"
+					variant="ghost"
+				>
+					All imports
+				</Button>
+			</>
+		),
+		changes: client.changes.map((change) => ({
+			...change,
+			time: runTimes?.get(change.runId),
+		})),
+	}));
 	const failedRuns = runs.filter(
 		(run) => run.status === "failed" && (runId === null || run.id === runId),
 	);
@@ -293,10 +185,9 @@ export default function ImportChangesView() {
 					<DatePicker
 						date={dateOnlyToLocalDate(date)}
 						id="import-changes-date"
-						setDate={(next) => {
-							setSelectedDate(localDateToDateOnly(next));
-							setSelectedRun("all");
-						}}
+						setDate={(next) =>
+							onSelect({ date: localDateToDateOnly(next), run: "all" })
+						}
 						size="default"
 						triggerClassName="w-full max-w-none sm:w-[160px]"
 					/>
@@ -313,7 +204,7 @@ export default function ImportChangesView() {
 				{runs.length > 0 && (
 					<Select
 						onValueChange={(value) =>
-							setSelectedRun(value === "all" ? "all" : Number(value))
+							onSelect({ date, run: value === "all" ? "all" : Number(value) })
 						}
 						value={runId === null ? "all" : String(runId)}
 					>
@@ -333,31 +224,29 @@ export default function ImportChangesView() {
 					</Select>
 				)}
 				<Input
-					aria-label="Search by client name"
+					aria-label="Filter this list by name"
 					className="w-full sm:w-[240px]"
 					onChange={(e) => setSearch(e.target.value)}
-					placeholder="Search by client name..."
+					placeholder="Filter this list by name..."
 					value={search}
 				/>
+				<div className="w-full sm:w-[280px]">
+					<ClientSearchAndAdd
+						addButtonLabel="Show"
+						floating
+						onAdd={(c) => onPickClient({ id: c.id, fullName: c.fullName })}
+						placeholder="Find a client in every import..."
+						status="all"
+						type="real"
+					/>
+				</div>
 			</div>
 
-			<ToggleGroup
-				aria-label="Show only these kinds of change"
-				className="flex-wrap"
-				onValueChange={(value: ImportChangeCategory[]) => setCategories(value)}
-				type="multiple"
+			<CategoryFilter
+				changes={matchingClients.flatMap((client) => client.changes)}
+				onChange={setCategories}
 				value={categories}
-				variant="outline"
-			>
-				{IMPORT_CHANGE_CATEGORIES.map(({ id, label }) => (
-					<ToggleGroupItem key={id} value={id}>
-						{label}
-						<span className="text-muted-foreground tabular-nums">
-							{countFor(id)}
-						</span>
-					</ToggleGroupItem>
-				))}
-			</ToggleGroup>
+			/>
 
 			{failedRuns.length > 0 && (
 				<p className="text-sm text-warning">
@@ -367,11 +256,7 @@ export default function ImportChangesView() {
 			)}
 
 			{isPending ? (
-				<div className="space-y-3">
-					{SKELETON_ROWS.map((key) => (
-						<Skeleton className="h-28 w-full rounded-lg" key={key} />
-					))}
-				</div>
+				<ChangeCardSkeletons />
 			) : isError ? (
 				<ErrorState onRetry={refetch} />
 			) : runs.length === 0 ? (
@@ -391,7 +276,7 @@ export default function ImportChangesView() {
 						{visibleClients.length}{" "}
 						{visibleClients.length === 1 ? "client" : "clients"} with changes
 					</p>
-					<ClientChangesList clients={visibleClients} runTimes={runTimes} />
+					<ChangeCardList cards={cards} />
 				</>
 			)}
 		</div>

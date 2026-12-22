@@ -189,3 +189,16 @@ export const importChangesDay = (raw: unknown) => {
 		clients: [],
 	};
 };
+
+/** `importChanges.getClient`: every scenario in turn, one import a day, then one with no run on record. */
+export const importChangesClient = SCENARIOS.map((rows, i) => ({
+	key: `history-${i}`,
+	runId: i === SCENARIOS.length - 1 ? null : 502 - i,
+	startedAt: new Date(
+		new Date(`${DATE}T17:00:00.000Z`).getTime() - i * 86_400_000,
+	),
+	changes: describeImportChanges(
+		rows.map((row, id) => ({ ...row, id })),
+		LOOKUPS,
+	),
+}));
