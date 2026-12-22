@@ -59,7 +59,10 @@ function ChangeItem({ change, time }: { change: ImportChange; time?: string }) {
 	return (
 		<div className="space-y-1">
 			<div className="flex flex-wrap items-center gap-2">
-				<Badge variant={badge.variant}>{badge.label}</Badge>
+				<Badge variant={badge.variant}>
+					{badge.label}
+					{change.category === "ta" && " in TA"}
+				</Badge>
 				<span className="font-medium">
 					{change.category === "contact" ? (
 						<>
@@ -69,6 +72,9 @@ function ChangeItem({ change, time }: { change: ImportChange; time?: string }) {
 						change.title
 					)}
 				</span>
+				{change.note && (
+					<span className="text-xs text-muted-foreground">{change.note}</span>
+				)}
 				{time && <span className="text-xs text-muted-foreground">{time}</span>}
 			</div>
 			{change.fields.length > 0 && (

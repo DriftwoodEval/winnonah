@@ -207,6 +207,8 @@ def _download_data(driver: WebDriver, npi: str):
                     downloaded,
                     f"temp/downloads/clients-appointments_{npi}.csv",
                 )
+            elif data_title == "Clients":
+                downloaded.rename(DOWNLOAD_DIR / f"dataExport-demographic_{npi}.csv")
             return True
         except (NoSuchElementException, TimeoutException):
             logger.error(f"Could not find {data_title} Download button")
@@ -303,7 +305,7 @@ def _combine_files():
             df.to_csv(output_file, index=False, encoding="utf-8")
             written_files.add(output_file.name)
 
-    def _add_npi_and_merge(pattern: str, output_file: Path):
+    def _add_npi_and_merge(pattern: str, output_file: Path, npi_column: str):
         files = list(DOWNLOAD_DIR.glob(pattern))
         if not files:
             return
@@ -318,7 +320,7 @@ def _combine_files():
                 df = pd.read_csv(file, encoding="latin1", dtype=str)
 
             df = df.dropna(how="all")
-            df["NPI"] = npi
+            df[npi_column] = npi
             df_list.append(df)
 
         if df_list:
@@ -329,10 +331,12 @@ def _combine_files():
     _add_npi_and_merge(
         "clients-appointments_*.csv",
         INPUT_DIR / "clients-appointments.csv",
+        "NPI",
     )
-    _read_and_concat_files(
+    _add_npi_and_merge(
         "dataExport-demographic*.csv",
         INPUT_DIR / "clients-demographic.csv",
+        "THERAPIST_NPI",
     )
 
     _read_and_concat_files(

@@ -104,6 +104,35 @@ const SCENARIOS: Omit<ImportAuditRow, "id">[][] = [
 	],
 	[{ action: "python.client.update", detail: { status: change(1, false) } }],
 	[
+		{ action: "python.client.removedInTa", detail: { inEmr: true } },
+		{
+			action: "python.appointments.removedInTa",
+			detail: {
+				appointmentId: "a3",
+				startTime: "2026-12-08T18:00:00",
+				endTime: "2026-12-08T20:00:00",
+				evaluatorNpi: 2,
+				cpt: "96136",
+				cancelled: false,
+				inEmr: true,
+				cancelledInEmr: false,
+			},
+		},
+		{
+			action: "python.appointments.changedInTa",
+			detail: {
+				appointmentId: "a2",
+				startTime: "2026-12-04T15:00:00",
+				inEmr: true,
+				cancelledInEmr: false,
+				changes: {
+					startTime: change("2026-12-03T15:00:00", "2026-12-04T15:00:00"),
+				},
+				emrDiffersOn: ["startTime"],
+			},
+		},
+	],
+	[
 		{
 			action: "python.contacts.update",
 			detail: {

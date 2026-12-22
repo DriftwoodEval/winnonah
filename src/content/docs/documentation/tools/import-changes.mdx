@@ -17,15 +17,27 @@ The page opens on the latest import. Each box is one client, with everything tha
 - **Appointments**: appointments that were added, moved, cancelled or restored, and changes to things like the evaluator or location. A placeholder that was replaced by the real appointment shows as removed.
 - **Insurance**: policies that were added, removed or edited, including prior auth dates.
 - **Contacts**: people who were added, removed or edited on the client's contact list.
+- **TA only**: things that changed in TherapyAppointment that the import did not change in the EMR. See below.
 
 Clients with no changes are not listed.
+
+## Changes made only in TherapyAppointment
+
+The import never deletes a client or appointment from the EMR, and it skips some appointments, such as ones it can't find on a calendar. Each import is also compared with the one before it, so you can still see when TherapyAppointment changed. These are labeled "in TA", like **Removed in TA** or **Moved in TA**, with a note about the EMR:
+
+- **Still in the EMR** or **Still scheduled in the EMR**: TherapyAppointment no longer has it, but the EMR does. If it should be gone, someone needs to cancel or deactivate it.
+- **The EMR was not updated**: the EMR still has the old information, or something else.
+- **The EMR already matched**: someone had already made the same change in the EMR.
+- **Not imported into the EMR** or **Not in the EMR**: the import skipped the appointment.
+
+If a therapist's download from TherapyAppointment fails, nothing of theirs is reported as removed until their download works again. The same goes for a therapist who is no longer in TherapyAppointment's staff list.
 
 ## Finding a change
 
 - Use the left and right arrows to page through imports, one at a time.
 - Use the date box to jump to a day. If more than one import ran that day you see all of them together, with the time of the import next to each change. Use the import menu to see just one.
 - Type in **Filter this list by name** to narrow what is on screen.
-- Click **Client info**, **Appointments**, **Insurance** or **Contacts** to show only that kind of change. You can pick more than one. The number on each button is how many changes there are.
+- Click **Client info**, **Appointments**, **Insurance**, **Contacts** or **TA only** to show only that kind of change. You can pick more than one. The number on each button is how many changes there are.
 
 ## Seeing one client's whole history
 
@@ -33,6 +45,7 @@ Type a name in **Find a client in every import** and click **Show**, or click **
 
 ## What is not shown
 
+- Anything removed from TherapyAppointment before the EMR started comparing imports. The first import after this was added only sets the starting point.
 - Changes staff make in the EMR itself.
 - Added insurance policies, contact changes and balance changes from before December 22, 2026. Policies removed before then show without the company name.
 - Changes to an insurance company's own phone number, website or address.

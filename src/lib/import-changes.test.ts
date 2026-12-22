@@ -21,6 +21,102 @@ const describeRows = (...rows: Omit<ImportAuditRow, "id">[]) =>
 		lookups,
 	);
 
+/** An audit row for a change found in TherapyAppointment. */
+const taRow = (kind: string, detail: Record<string, unknown> = {}) => ({
+	action: `python.appointments.${kind}InTa`,
+	detail: {
+		appointmentId: "a1",
+		startTime: "2027-01-05T15:00:00",
+		endTime: "2027-01-05T17:00:00",
+		evaluatorNpi: 1,
+		cpt: "90791",
+		cancelled: false,
+		inEmr: true,
+		cancelledInEmr: false,
+		...detail,
+	},
+});
+const move = {
+	startTime: { old: "2027-01-04T15:00:00", new: "2027-01-05T15:00:00" },
+	endTime: { old: "2027-01-04T17:00:00", new: "2027-01-05T17:00:00" },
+};
+
+describe("changes found in TherapyAppointment", () => {
+	it.each([
+		[{}, "Still scheduled in the EMR"],
+		[{ cancelledInEmr: true }, "Cancelled in the EMR"],
+		[{ inEmr: false }, "It was never in the EMR"],
+	])("shows a removed appointment with EMR state %o", (detail, note) => {
+		expect(describeRows(taRow("removed", detail))).toMatchObject([
+			{
+				category: "ta",
+				kind: "removed",
+				title: "DA+Eval, Jan 5, 2027 10:00 AM",
+				note,
+			},
+		]);
+	});
+
+	it.each([
+		[{ emrDiffersOn: ["startTime", "endTime"] }, "The EMR was not updated"],
+		[{}, "The EMR already matched"],
+		[{ inEmr: false }, "Not in the EMR"],
+	])("shows a move the import did not make, %o", (detail, note) => {
+		const changes = describeRows(
+			taRow("changed", { changes: move, ...detail }),
+		);
+		expect(changes).toMatchObject([{ kind: "moved", note }]);
+		expect(changes[0]?.fields.map((f) => f.label)).toEqual(["Start"]);
+	});
+
+	it("lists only the fields the import did not apply itself", () => {
+		const changes = describeRows(
+			{
+				action: "python.appointments.reschedule",
+				detail: {
+					appointmentId: "a1",
+					oldStartTime: "2027-01-04T15:00:00",
+					newStartTime: "2027-01-05T15:00:00",
+				},
+			},
+			{
+				action: "python.appointments.update",
+				detail: { appointmentId: "a1", changes: { endTime: move.endTime } },
+			},
+			taRow("changed", {
+				changes: { ...move, evaluatorNpi: { old: 1, new: 2 } },
+				emrDiffersOn: ["evaluatorNpi"],
+			}),
+		);
+		expect(changes.map((c) => [c.category, c.kind])).toEqual([
+			["appointment", "moved"],
+			["ta", "updated"],
+		]);
+		expect(changes[1]?.fields.map((f) => f.label)).toEqual(["Evaluator"]);
+	});
+
+	it("leaves out a new appointment the import added", () => {
+		const added = taRow("added");
+		expect(describeRows(added)).toHaveLength(1);
+		const changes = describeRows(
+			{ action: "python.appointments.create", detail: added.detail },
+			added,
+		);
+		expect(changes.map((c) => c.category)).toEqual(["appointment"]);
+	});
+
+	it("shows a removed client", () => {
+		expect(
+			describeRows({
+				action: "python.client.removedInTa",
+				detail: { inEmr: true },
+			}),
+		).toMatchObject([
+			{ category: "ta", title: "Client removed", note: "Still in the EMR" },
+		]);
+	});
+});
+
 describe("describeImportChanges", () => {
 	it("labels client fields and drops ones staff do not see", () => {
 		const [change, ...rest] = describeRows({

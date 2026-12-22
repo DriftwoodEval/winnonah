@@ -2084,6 +2084,28 @@ export const auditLogs = createTable(
 	],
 );
 
+/**
+ * What TherapyAppointment last exported for each client and appointment, kept
+ * by the Python import so the next export can be compared with it. Separate from
+ * the EMR's own tables because the import does not apply everything in TA, and
+ * never removes a client or appointment that TA drops.
+ */
+export const taRecords = createTable(
+	"ta_record",
+	(d) => ({
+		kind: d.mysqlEnum(["client", "appointment"]).notNull(),
+		id: d.varchar({ length: 255 }).notNull(),
+		clientId: d.int().notNull(),
+		data: d
+			.json("data")
+			.$type<{ therapists: number[]; fields: Record<string, unknown> }>()
+			.notNull(),
+		// Set while the record is missing from TherapyAppointment.
+		removedAt: d.timestamp(),
+	}),
+	(t) => [primaryKey({ columns: [t.kind, t.id] })],
+);
+
 export const auditLogRelations = relations(auditLogs, ({ one }) => ({
 	user: one(users, {
 		fields: [auditLogs.userId],
