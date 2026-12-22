@@ -5,7 +5,6 @@ import AssessmentTypesTable from "@components/settings/AssessmentTypesTable";
 import AuditLogTable from "@components/settings/AuditLogTable";
 import BabynetReportSettings from "@components/settings/BabynetReportSettings";
 import EiContactsSettings from "@components/settings/EiContactsSettings";
-import ImportChangesView from "@components/settings/ImportChangesView";
 import InsurancesTable from "@components/settings/InsurancesTable";
 import InterpretersSettings from "@components/settings/InterpretersSettings";
 import InvitesTable from "@components/settings/InvitesTable";
@@ -18,7 +17,7 @@ import QuestionnaireRemindersSettings from "@components/settings/QuestionnaireRe
 import QuestionnaireRulesTable from "@components/settings/QuestionnaireRulesTable";
 import RolesTable from "@components/settings/RolesTable";
 import RunLogsTable from "@components/settings/RunLogsTable";
-import TaMismatchesView from "@components/settings/TaMismatchesView";
+import TaImportPage from "@components/settings/TaImportPage";
 import WorkSummaryDefaultsSection from "@components/settings/WorkSummaryDefaultsSection";
 import { Button } from "@ui/button";
 import {
@@ -184,9 +183,7 @@ function SettingsPageBody({ id }: { id: SettingsPageId }) {
 		case "downloads":
 			return <BillingDownload />;
 		case "import-changes":
-			return <ImportChangesView />;
-		case "ta-mismatches":
-			return <TaMismatchesView />;
+			return <TaImportPage />;
 		case "run-logs":
 			return <RunLogsTable />;
 		case "audit-log":

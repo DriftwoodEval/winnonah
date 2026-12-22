@@ -1,17 +1,22 @@
 ---
-title: Import Changes
+title: TA Import
 ---
 
-<big>See what changed in the EMR each time it imported from TherapyAppointment: which clients, which appointments, and what the old and new values are.</big>
+<big>See what each import from TherapyAppointment changed, and which clients and appointments don't match TherapyAppointment right now.</big>
 
-Open **Settings**, then **Import Changes** under Reports & Logs. You need the permission to download client CSVs to see it.
+Open **Settings**, then **TA Import** under Reports & Logs. You need the permission to download client CSVs to see it.
 
 > [!TIP]
 > To find **Settings**, click your profile picture in the top right corner, then click *Settings*.
 
-## Reading the page
+The page has two tabs:
 
-The page opens on the latest import. Each box is one client, with everything that import changed for them. The old value is crossed out and the new value is next to it. "None" means the field was blank.
+- **Import Changes**: what changed and when, one import at a time.
+- **Mismatches**: everything that is different between the EMR and TherapyAppointment right now, including past appointments.
+
+## Import Changes
+
+This tab opens on the latest import. Each box is one client, with everything that import changed for them. The old value is crossed out and the new value is next to it. "None" means the field was blank.
 
 - **Client info**: new clients, clients who were deactivated or reactivated, edits such as a new address, phone number or email, and changes to the outstanding balance.
 - **Appointments**: appointments that were added, moved, cancelled or restored, and changes to things like the evaluator or location. A placeholder that was replaced by the real appointment shows as removed.
@@ -21,7 +26,7 @@ The page opens on the latest import. Each box is one client, with everything tha
 
 Clients with no changes are not listed.
 
-## Changes made only in TherapyAppointment
+### Changes made only in TherapyAppointment
 
 The import never deletes a client or appointment from the EMR, and it skips some appointments, such as ones it can't find on a calendar. Each import is also compared with the one before it, so you can still see when TherapyAppointment changed. These are labeled "in TA", like **Removed in TA** or **Moved in TA**, with a note about the EMR:
 
@@ -32,20 +37,45 @@ The import never deletes a client or appointment from the EMR, and it skips some
 
 If a therapist's download from TherapyAppointment fails, nothing of theirs is reported as removed until their download works again. The same goes for a therapist who is no longer in TherapyAppointment's staff list.
 
-## Finding a change
+### Finding a change
 
 - Use the left and right arrows to page through imports, one at a time.
 - Use the date box to jump to a day. If more than one import ran that day you see all of them together, with the time of the import next to each change. Use the import menu to see just one.
 - Type in **Filter this list by name** to narrow what is on screen.
 - Click **Client info**, **Appointments**, **Insurance**, **Contacts** or **TA only** to show only that kind of change. You can pick more than one. The number on each button is how many changes there are.
 
-## Seeing one client's whole history
+### Seeing one client's whole history
 
 Type a name in **Find a client in every import** and click **Show**, or click **All imports** on a client's box. You see everything imports have changed for that client, newest first, with one box per import. Click **Whole import** on a box to see what else that import changed, or **Imports** at the top to go back.
 
-## What is not shown
+### What is not shown
 
 - Anything removed from TherapyAppointment before the EMR started comparing imports. The first import after this was added only sets the starting point.
 - Changes staff make in the EMR itself.
 - Added insurance policies, contact changes and balance changes from before December 22, 2026. Policies removed before then show without the company name.
 - Changes to an insurance company's own phone number, website or address.
+
+## Mismatches
+
+Each box is one client, with everything that doesn't match for them. The EMR side is live, so a mismatch you fix in the EMR is gone when you reload the page. The TherapyAppointment side is from the last import, and the page says when that ran. A fix you make in TherapyAppointment shows after the next import.
+
+- **Client not in TA**: the EMR has the client, but TherapyAppointment doesn't.
+- **Appointment not in TA**: the EMR has the appointment as scheduled, but TherapyAppointment doesn't have it.
+- **Not in EMR**: TherapyAppointment has a client or appointment that the EMR doesn't. Usually the import skipped it, for example because it isn't on a calendar.
+- **Different**: both have the appointment, but the time, evaluator, CPT code or status isn't the same. The two versions are shown side by side.
+- **Evaluator missing from TA**: the last import got nothing from TherapyAppointment for this evaluator, so their clients and appointments can't be checked. The download may have failed, or they may no longer be in TherapyAppointment's staff list.
+
+### Narrowing the list
+
+- Only active clients are listed to start with. Turn on **Include inactive clients** to see everyone.
+- Archived evaluators' appointments are hidden to start with, along with clients who only had archived evaluators. Turn on **Include archived evaluators** to see them. Many will be listed as **Evaluator missing from TA**. An appointment TherapyAppointment has moved from an archived evaluator to a current one is always listed.
+- Click one or more of the buttons to show only those kinds of mismatch.
+- Type in the search box to find a client by name.
+
+### What is left out
+
+- Appointments the import skips on purpose: ones on the Appointment Sync ignore list, and ones before July 2025.
+- Billing-only entries, such as report writing (96130) or anything shorter than 30 minutes.
+- An appointment that is cancelled or rescheduled on one side and doesn't exist on the other.
+- Placeholders and notes-only clients, which are never in TherapyAppointment.
+- Client info such as addresses, insurance and contacts, which each import copies from TherapyAppointment.
