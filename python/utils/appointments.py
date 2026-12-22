@@ -10,7 +10,12 @@ from typing import Any, Literal, cast
 import pandas as pd
 from dateutil import parser
 from dateutil.relativedelta import relativedelta
-from driftwood_common.timezone import business_to_utc, now_business, now_utc
+from driftwood_common.timezone import (
+    business_to_utc,
+    now_business,
+    now_utc,
+    utc_to_business,
+)
 from googleapiclient.errors import HttpError
 from loguru import logger
 
@@ -60,7 +65,7 @@ from utils.task_tracker import track_task
 
 DAEvalType = Literal["EVAL", "DA", "DAEVAL"]
 
-_FOLDER_DATE_PREFIX_RE = re.compile(r"^\d{4}\s+")
+_FOLDER_DATE_PREFIX_RE = re.compile(r"^(?:\d{8}|\d{4})\s+")
 _FOLDER_TAG_RE = re.compile(r"\s+(?:MOVE TO 00[01]|ADD DA&BIOPSYCH)$")
 
 
@@ -74,13 +79,13 @@ def build_client_folder_name(
 ) -> str:
     """Compute a client's Drive folder name for a qualifying upcoming appointment.
 
-    Prepends the appointment date and appends tags: MOVE TO 000 for a DA-only,
+    Prepends the appointment's business-local date (YYYYMMDD) and appends tags: MOVE TO 000 for a DA-only,
     non-ADHD appointment, or MOVE TO 001 for DAEVAL, EVAL, or an ADHD DA, but only
     when the evaluator doesn't write their own reports. Andrew's clients also get
     ADD DA&BIOPSYCH appended, regardless of that flag, except for EVAL appointments.
 
-    Strips any date prefix and tags this function previously applied, so calling
-    it again on an already-tagged name is idempotent.
+    Strips any existing date prefix (YYYYMMDD, or the MMDD found on older folders)
+    and tags first, so calling it again on an already-tagged name is idempotent.
     """
     base_name = _FOLDER_DATE_PREFIX_RE.sub("", current_name)
     while match := _FOLDER_TAG_RE.search(base_name):
@@ -97,7 +102,7 @@ def build_client_folder_name(
     if "andrew" in evaluator_name.lower() and da_eval != "EVAL":
         tags.append("ADD DA&BIOPSYCH")
 
-    date_str = appointment_start_time.strftime("%m%d")
+    date_str = utc_to_business(appointment_start_time).strftime("%Y%m%d")
     return " ".join([date_str, base_name, *tags])
 
 
