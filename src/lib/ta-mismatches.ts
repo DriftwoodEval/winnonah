@@ -66,8 +66,8 @@ export type TaMismatchInput = {
 	/** Without placeholders, which never exist in TherapyAppointment. */
 	appointments: EmrAppointment[];
 	taRecords: TaRecord[];
-	evaluators: { npi: number; name: string; archived: boolean }[];
-	/** Appointments staff told the sync to ignore. */
+	evaluators: { npi: number; name: string }[];
+	/** Appointments staff told the sync to ignore. They are left out here too. */
 	ignoredAppointmentIds: string[];
 	includeInactive: boolean;
 };
@@ -77,18 +77,20 @@ export type TaMismatchInput = {
  * calendars it matches against. Same day as in python/utils/appointments.py.
  */
 const FIRST_IMPORTED_DAY = "2025-07-01";
+/** The import treats anything shorter as an insurance billing entry, not a visit. */
+const MIN_VISIT_MS = 30 * 60 * 1000;
+/** CPT code for writing the report, which the import also treats as billing. */
+const REPORT_CPT = "96130";
 const TIME_FORMAT = "MMM d, yyyy h:mm a";
 
 /**
  * Everything that differs between the EMR and TherapyAppointment's last
  * export, by client. An appointment that is off on one side and absent from the
- * other counts as matching, and archived evaluators are left out.
+ * other counts as matching. Appointments the import filters out are skipped.
  */
 export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
-	const evaluators = new Map(input.evaluators.map((e) => [e.npi, e]));
-	const isArchived = (npi: number) => evaluators.get(npi)?.archived ?? false;
-	const evaluatorName = (npi: number) =>
-		evaluators.get(npi)?.name ?? `NPI ${npi}`;
+	const evaluators = new Map(input.evaluators.map((e) => [e.npi, e.name]));
+	const evaluatorName = (npi: number) => evaluators.get(npi) ?? `NPI ${npi}`;
 
 	const recordsOf = (kind: TaRecord["kind"]) =>
 		new Map(
@@ -127,7 +129,6 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 		const npis =
 			record?.data.therapists ??
 			(appointmentsByClient[client.id] ?? []).map((a) => a.evaluatorNpi);
-		if (npis.length > 0 && npis.every(isArchived)) continue;
 		const isExported =
 			npis.length === 0 || npis.some((npi) => exportedEvaluators.has(npi));
 		add(client.id, {
@@ -139,8 +140,6 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 	}
 	for (const record of taClients.values()) {
 		if (record.removedAt || clients.has(record.clientId)) continue;
-		const { therapists } = record.data;
-		if (therapists.length > 0 && therapists.every(isArchived)) continue;
 		add(record.clientId, {
 			key: "client",
 			category: "taOnly",
@@ -152,12 +151,20 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 	const emrAppointments = new Map(input.appointments.map((a) => [a.id, a]));
 	const ignored = new Set(input.ignoredAppointmentIds);
 
+	const isFilteredOut = (id: string, startTime: Date | null) =>
+		ignored.has(id) ||
+		(startTime !== null &&
+			formatInBusinessTime(startTime, "yyyy-MM-dd") < FIRST_IMPORTED_DAY);
+
 	for (const appointment of taAppointments.size > 0 ? input.appointments : []) {
+		if (
+			appointment.billingOnly ||
+			isFilteredOut(appointment.id, appointment.startTime)
+		) {
+			continue;
+		}
 		const record = taAppointments.get(appointment.id);
-		const title = appointmentTitle(
-			appointment.startTime,
-			appointment.billingOnly ? "Billing entry" : appointment.daEval,
-		);
+		const title = appointmentTitle(appointment.startTime, appointment.daEval);
 		const describe = (npi: number, cpt: unknown) =>
 			[evaluatorName(npi), cpt]
 				.filter((part) => part && part !== "N/A")
@@ -165,7 +172,7 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 
 		if (!record || record.removedAt) {
 			const npi = appointment.evaluatorNpi;
-			if (appointment.cancelled || isArchived(npi)) continue;
+			if (appointment.cancelled) continue;
 			add(appointment.clientId, {
 				key: appointment.id,
 				category: exportedEvaluators.has(npi) ? "emrOnly" : "noExport",
@@ -177,7 +184,6 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 		}
 
 		const ta = readTaAppointment(record);
-		if (ta.evaluatorNpi !== null && isArchived(ta.evaluatorNpi)) continue;
 		if (appointment.cancelled && ta.cancelled) continue;
 		const fields = differences(appointment, ta, evaluatorName);
 		if (record.clientId !== appointment.clientId) {
@@ -199,17 +205,8 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 	for (const record of taAppointments.values()) {
 		if (record.removedAt || emrAppointments.has(record.id)) continue;
 		const ta = readTaAppointment(record);
-		if (ta.cancelled) continue;
-		if (ta.evaluatorNpi !== null && isArchived(ta.evaluatorNpi)) continue;
-		let reason: string | null = null;
-		if (ignored.has(record.id)) {
-			reason = "On the sync's ignore list";
-		} else if (
-			ta.startTime &&
-			formatInBusinessTime(ta.startTime, "yyyy-MM-dd") < FIRST_IMPORTED_DAY
-		) {
-			reason = "Too old to be imported";
-		}
+		if (ta.cancelled || isBillingEntry(ta)) continue;
+		if (isFilteredOut(record.id, ta.startTime)) continue;
 		add(record.clientId, {
 			key: record.id,
 			category: "taOnly",
@@ -217,7 +214,6 @@ export function findTaMismatches(input: TaMismatchInput): ClientMismatches[] {
 			description: [
 				ta.evaluatorNpi !== null && evaluatorName(ta.evaluatorNpi),
 				ta.cpt !== "N/A" && ta.cpt,
-				reason,
 			]
 				.filter(Boolean)
 				.join(", "),
@@ -241,6 +237,15 @@ function readTaAppointment({ data: { fields } }: TaRecord) {
 		cpt: typeof fields.cpt === "string" ? fields.cpt : "N/A",
 		cancelled: fields.cancelled === true,
 	};
+}
+
+/** Whether the import would store this as billing-only, going by the row alone. */
+function isBillingEntry({ startTime, endTime, cpt }: TaAppointment): boolean {
+	const isShort =
+		startTime !== null &&
+		endTime !== null &&
+		endTime.getTime() - startTime.getTime() < MIN_VISIT_MS;
+	return isShort || cpt.includes(REPORT_CPT);
 }
 
 /** Fields that differ. One TherapyAppointment left blank is not compared. */

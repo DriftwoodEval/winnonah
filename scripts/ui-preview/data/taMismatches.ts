@@ -6,9 +6,9 @@ const clientPool = FAKE_CLIENTS.filter((c) => !isNotesOnlyClient(c)).slice(
 	60,
 );
 const EVALUATORS = [
-	{ npi: 1, name: "Dr. Avery Stone", archived: false },
-	{ npi: 2, name: "Dr. Morgan Lee", archived: false },
-	{ npi: 3, name: "Dr. Riley Moss", archived: false },
+	{ npi: 1, name: "Dr. Avery Stone" },
+	{ npi: 2, name: "Dr. Morgan Lee" },
+	{ npi: 3, name: "Dr. Riley Moss" },
 ];
 const START = new Date("2026-12-08T15:00:00Z");
 const END = new Date("2026-12-08T17:00:00Z");
@@ -75,8 +75,8 @@ const taRecords = clientPool.flatMap((client, i): TaRecord[] => {
 		...(i % 5 === 2
 			? [
 					taAppointment(`old${i}`, client.id, npi, {
-						startTime: "2025-03-04T15:00:00",
-						cpt: "96130",
+						startTime: "2025-09-04T15:00:00",
+						cpt: "96136",
 					}),
 				]
 			: []),

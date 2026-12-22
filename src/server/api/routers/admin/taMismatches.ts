@@ -63,7 +63,6 @@ export const taMismatchesRouter = createTRPCRouter({
 					.select({
 						npi: evaluators.npi,
 						name: evaluators.providerName,
-						archived: evaluators.archived,
 					})
 					.from(evaluators),
 				ctx.db.query.pythonConfig.findFirst({

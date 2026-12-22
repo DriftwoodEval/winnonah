@@ -7,7 +7,6 @@ import {
 } from "./ta-mismatches";
 
 const ACTIVE = 1;
-const ARCHIVED = 2;
 const NOT_EXPORTED = 3;
 const OTHER = 4;
 
@@ -75,10 +74,9 @@ const run = (input: Partial<TaMismatchInput>) =>
 		],
 		appointments: [],
 		evaluators: [
-			{ npi: ACTIVE, name: "Dr. Active", archived: false },
-			{ npi: ARCHIVED, name: "Dr. Archived", archived: true },
-			{ npi: NOT_EXPORTED, name: "Dr. Missing", archived: false },
-			{ npi: OTHER, name: "Dr. Other", archived: false },
+			{ npi: ACTIVE, name: "Dr. Active" },
+			{ npi: NOT_EXPORTED, name: "Dr. Missing" },
+			{ npi: OTHER, name: "Dr. Other" },
 		],
 		ignoredAppointmentIds: [],
 		includeInactive: false,
@@ -109,8 +107,8 @@ describe("appointments", () => {
 			[],
 		],
 		[
-			"old and missing from TA",
-			[emr({ startTime: new Date("2024-01-05T15:00:00Z") })],
+			"in the past and missing from TA",
+			[emr({ startTime: new Date("2025-07-01T15:00:00Z") })],
 			[],
 			["emrOnly"],
 		],
@@ -119,24 +117,6 @@ describe("appointments", () => {
 			[emr({ evaluatorNpi: NOT_EXPORTED })],
 			[],
 			["noExport"],
-		],
-		[
-			"missing from TA, archived evaluator",
-			[emr({ evaluatorNpi: ARCHIVED })],
-			[],
-			[],
-		],
-		[
-			"missing from the EMR, archived evaluator",
-			[],
-			[ta({ evaluatorNpi: ARCHIVED })],
-			[],
-		],
-		[
-			"moved off an archived evaluator in TA only",
-			[emr({ evaluatorNpi: ARCHIVED })],
-			[ta()],
-			["different"],
 		],
 	])("%s", (_, appointments, records, expected) => {
 		expect(
@@ -169,20 +149,35 @@ describe("appointments", () => {
 		]);
 	});
 
-	it("says why the import skipped an appointment", () => {
-		const [client] = run({
-			taRecords: [
-				...inTa,
-				ta({}, { id: "ignored" }),
-				ta({ startTime: "2025-06-30T15:00:00" }, { id: "old" }),
-			],
-			ignoredAppointmentIds: ["ignored"],
-		});
-		expect(client?.mismatches.map((m) => m.description)).toEqual([
-			"Dr. Active, 90791, On the sync's ignore list",
-			"Dr. Active, 90791, Too old to be imported",
-		]);
-	});
+	it.each<[string, Partial<EmrAppointment>, Record<string, unknown>]>([
+		[
+			"before July 2025",
+			{ startTime: new Date("2025-06-30T15:00:00Z") },
+			{ startTime: "2025-06-30T15:00:00" },
+		],
+		["billing-only", { billingOnly: true }, { endTime: "2027-01-05T15:15:00" }],
+		["a report CPT code", { billingOnly: true }, { cpt: "96130" }],
+		["on the ignore list", { id: "ignored" }, {}],
+	])(
+		"skips an appointment on either side that is %s",
+		(_, emrFields, taFields) => {
+			const id = emrFields.id ?? "a1";
+			const ignoredAppointmentIds = ["ignored"];
+			expect(
+				categories({
+					appointments: [emr(emrFields)],
+					taRecords: inTa,
+					ignoredAppointmentIds,
+				}),
+			).toEqual([]);
+			expect(
+				categories({
+					taRecords: [...inTa, ta(taFields, { id })],
+					ignoredAppointmentIds,
+				}),
+			).toEqual([]);
+		},
+	);
 });
 
 describe("clients", () => {
@@ -192,11 +187,10 @@ describe("clients", () => {
 	it.each<[string, Partial<TaMismatchInput>, string[]]>([
 		["never in TA", {}, ["client"]],
 		["removed from TA", { taRecords: removed([ACTIVE]) }, ["client"]],
-		["last with an archived evaluator", { taRecords: removed([ARCHIVED]) }, []],
 		[
-			"only ever seen by an archived evaluator",
-			{ appointments: [emr({ evaluatorNpi: ARCHIVED })] },
-			[],
+			"only ever seen by an evaluator who was not downloaded",
+			{ appointments: [emr({ evaluatorNpi: NOT_EXPORTED })] },
+			["noExport", "noExport"],
 		],
 		[
 			"with an evaluator who was not downloaded",

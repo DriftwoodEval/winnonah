@@ -2,7 +2,7 @@
 title: TA Mismatches
 ---
 
-<big>See every client and appointment that doesn't match between the EMR and TherapyAppointment right now, however old it is.</big>
+<big>See every client and appointment that doesn't match between the EMR and TherapyAppointment right now, including past appointments.</big>
 
 Open **Settings**, then **TA Mismatches** under Reports & Logs. You need the permission to download client CSVs to see it.
 
@@ -14,9 +14,9 @@ Each box is one client, with everything that doesn't match for them. The EMR sid
 
 - **Client not in TA**: the EMR has the client, but TherapyAppointment doesn't.
 - **Appointment not in TA**: the EMR has the appointment as scheduled, but TherapyAppointment doesn't have it.
-- **Not in EMR**: TherapyAppointment has a client or appointment that the EMR doesn't. Usually the import skipped it, for example because it isn't on a calendar. It says so if the appointment is on the sync's ignore list or is too old to be imported (before July 2025).
+- **Not in EMR**: TherapyAppointment has a client or appointment that the EMR doesn't. Usually the import skipped it, for example because it isn't on a calendar.
 - **Different**: both have the appointment, but the time, evaluator, CPT code or status isn't the same. The two versions are shown side by side.
-- **Evaluator missing from TA**: the last import got nothing from TherapyAppointment for this evaluator, so their clients and appointments can't be checked. The download may have failed, or they may no longer be in TherapyAppointment's staff list.
+- **Evaluator missing from TA**: the last import got nothing from TherapyAppointment for this evaluator, so their clients and appointments can't be checked. The download may have failed, or they may no longer be in TherapyAppointment's staff list, which is common for archived evaluators.
 
 ## Narrowing the list
 
@@ -26,7 +26,8 @@ Each box is one client, with everything that doesn't match for them. The EMR sid
 
 ## What is left out
 
-- Appointments with an archived evaluator, and clients who only had archived evaluators.
+- Appointments the import skips on purpose: ones on the Appointment Sync ignore list, and ones before July 2025.
+- Billing-only entries, such as report writing (96130) or anything shorter than 30 minutes.
 - An appointment that is cancelled or rescheduled on one side and doesn't exist on the other.
 - Placeholders and notes-only clients, which are never in TherapyAppointment.
 - Client info such as addresses, insurance and contacts, which each import copies from TherapyAppointment.
