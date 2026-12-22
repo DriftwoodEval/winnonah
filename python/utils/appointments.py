@@ -24,7 +24,6 @@ from utils.database import (
     compute_and_store_assessment_snapshot,
     delete_superseded_placeholder,
     get_all_evaluators_npi_map,
-    get_appointments_needing_folder_move,
     get_archived_evaluator_npis,
     get_client_id_to_asd_adhd_map,
     get_client_id_to_dob_map,
@@ -36,6 +35,7 @@ from utils.database import (
     get_npi_to_name_map,
     get_questionnaire_rules_with_in_person,
     get_sync_report_date,
+    get_upcoming_appointments_for_client_folders,
     put_appointment_in_db,
     put_in_person_assessments_in_db,
     reconcile_pool_report_queue_state,
@@ -49,6 +49,7 @@ from utils.google import (
     clear_planned_office_events,
     delete_calendar_event,
     drive_folder_link,
+    get_drive_names,
     google_authenticate,
     list_subfolders,
     move_drive_folder,
@@ -65,7 +66,7 @@ from utils.task_tracker import track_task
 
 DAEvalType = Literal["EVAL", "DA", "DAEVAL"]
 
-_FOLDER_DATE_PREFIX_RE = re.compile(r"^(?:\d{8}|\d{4})\s+")
+_FOLDER_DATE_PREFIX_RE = re.compile(r"^(\d{8}|\d{4})\s+")
 _FOLDER_TAG_RE = re.compile(r"\s+(?:MOVE TO 00[01]|ADD DA&BIOPSYCH)$")
 
 
@@ -104,6 +105,18 @@ def build_client_folder_name(
 
     date_str = utc_to_business(appointment_start_time).strftime("%Y%m%d")
     return " ".join([date_str, base_name, *tags])
+
+
+def folder_name_has_date(current_name: str, appointment_start_time: datetime) -> bool:
+    """Whether a client folder's date prefix matches the appointment's date.
+
+    An MMDD prefix, found on older folders, counts when the month and day match.
+    """
+    match = _FOLDER_DATE_PREFIX_RE.match(current_name)
+    if not match:
+        return False
+    appointment_date = utc_to_business(appointment_start_time).strftime("%Y%m%d")
+    return match.group(1) in (appointment_date, appointment_date[4:])
 
 
 class SyncReporter:
@@ -1619,6 +1632,47 @@ def _find_letter_range_subfolder(
     return None
 
 
+def _client_folder_name_for_row(current_name: str, row: dict[str, Any]) -> str:
+    """Build the folder name for a row of get_upcoming_appointments_for_client_folders."""
+    return build_client_folder_name(
+        current_name,
+        row["appointment_start_time"],
+        row["da_eval"],
+        row["asd_adhd"],
+        row["evaluator_name"],
+        row["writes_own_reports"],
+    )
+
+
+def _rename_client_folders_with_outdated_dates(rows: list[dict[str, Any]]) -> None:
+    """Rename folders whose date prefix doesn't match the client's upcoming appointment.
+
+    Covers a reschedule, or a new appointment with the evaluator whose folder the
+    client is already in. A folder with the right date is left alone, so tags staff
+    have removed or edited by hand stay that way.
+    """
+    rows = [row for row in rows if row["client_drive_id"] not in (None, "", "N/A")]
+    if not rows:
+        return
+    current_names = get_drive_names([row["client_drive_id"] for row in rows])
+
+    for row in rows:
+        drive_id = row["client_drive_id"]
+        current_name = current_names.get(drive_id)
+        if current_name is None or folder_name_has_date(
+            current_name, row["appointment_start_time"]
+        ):
+            continue
+        client_label = f"{row['client_name']} (ID: {row['client_id']})"
+        try:
+            rename_drive_folder(
+                drive_id, _client_folder_name_for_row(current_name, row)
+            )
+            logger.info(f"Updated Drive folder name for {client_label}.")
+        except Exception:
+            logger.exception(f"{client_label}: failed to rename Drive folder")
+
+
 def move_client_folders_for_upcoming_appointments() -> None:
     """Move each client's Drive folder into their evaluator's folder as soon as we
     learn of a qualifying future appointment.
@@ -1631,9 +1685,15 @@ def move_client_folders_for_upcoming_appointments() -> None:
     letter-range subfolders (e.g. "A - H") covers the client's first name. A
     client's folder is moved once per evaluator/folder pair: it's skipped once
     already moved there, and moved again if the evaluator changes or the
-    appointment type crosses the eval/non-eval boundary.
+    appointment type crosses the eval/non-eval boundary. Folders that don't need to
+    move are still renamed when their date no longer matches the appointment.
     """
-    candidates = get_appointments_needing_folder_move()
+    rows = get_upcoming_appointments_for_client_folders()
+    _rename_client_folders_with_outdated_dates(
+        [row for row in rows if not row["needs_move"]]
+    )
+
+    candidates = [row for row in rows if row["needs_move"]]
     if not candidates:
         logger.debug("No client Drive folders need moving.")
         return
@@ -1724,14 +1784,7 @@ def move_client_folders_for_upcoming_appointments() -> None:
                         f"Drive folder for {client_name} (ID: {client_id}) already in {evaluator_name}'s folder."
                     )
 
-                new_name = build_client_folder_name(
-                    current_name,
-                    row["appointment_start_time"],
-                    row["da_eval"],
-                    row["asd_adhd"],
-                    evaluator_name,
-                    row["writes_own_reports"],
-                )
+                new_name = _client_folder_name_for_row(current_name, row)
                 if new_name != current_name:
                     rename_drive_folder(client_drive_id, new_name)
 
