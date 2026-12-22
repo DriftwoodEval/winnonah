@@ -1,5 +1,6 @@
 import { auditLogRouter } from "./routers/admin/auditLog";
 import { googleRouter } from "./routers/admin/google";
+import { importChangesRouter } from "./routers/admin/importChanges";
 import { insuranceRouter } from "./routers/admin/insurance";
 import { issueReportRouter } from "./routers/admin/issueReport";
 import { listDismissalsRouter } from "./routers/admin/listDismissals";
@@ -46,6 +47,7 @@ export const appRouter = createTRPCRouter({
 	appointments: appointmentRouter,
 	auditLog: auditLogRouter,
 	runLogs: runLogsRouter,
+	importChanges: importChangesRouter,
 	babynetReport: babynetReportRouter,
 	evaluatorDashboard: evaluatorDashboardRouter,
 	clients: clientRouter,

@@ -15,6 +15,9 @@ const RUN_LABELS: Record<string, string> = {
 	appointment_sync: "Appointment Sync",
 };
 
+/** Runs whose changes are listed on the Import Changes settings page. */
+const IMPORT_CHANGE_RUNS = new Set(["import_from_ta", "appointment_sync"]);
+
 type CountField = Exclude<keyof RunSummary, "errors">;
 
 const COUNT_FIELDS: { key: CountField; label: string }[] = [
@@ -45,6 +48,14 @@ export default function RunSummaryList() {
 					<div className="flex items-baseline justify-between gap-2">
 						<span className="text-sm font-medium">
 							{RUN_LABELS[type] ?? type}
+							{IMPORT_CHANGE_RUNS.has(type) && (
+								<Link
+									className="ml-2 text-xs font-normal text-primary underline-offset-4 hover:underline"
+									href="/settings?page=import-changes"
+								>
+									View changes
+								</Link>
+							)}
 						</span>
 						<span className="text-xs text-muted-foreground">
 							{task

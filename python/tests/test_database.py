@@ -1,6 +1,7 @@
 import asyncio
 import datetime as dt
 import json
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -18,6 +19,7 @@ from utils.database import (
     _set_date_cache,
     activate_reactivation_admin_review,
     dedupe_contact_rows,
+    diff_contact_rows,
     enable_due_admin_review_reminders,
     filter_clients_with_changed_address,
     get_medicaid_clients_with_ids,
@@ -29,9 +31,11 @@ from utils.database import (
     mark_posteval_pending_questionnaires,
     provide_connection,
     put_appointment_in_db,
+    put_client_contacts_in_db,
     put_client_insurance_policies_in_db,
     put_clients_in_db,
     set_referral_fax_date,
+    sync_client_outstanding_balances,
     update_client_medicaid_eligibility,
 )
 
@@ -507,6 +511,15 @@ class _RoutingCursor:
         return self._pending[0] if self._pending else None
 
 
+def _audit_entries(cursor) -> list[tuple]:
+    """(action, client_id, detail) of every audit log row written."""
+    return [
+        (params[2], params[3], json.loads(params[4]))
+        for query, params in cursor.executed
+        if "INSERT INTO `emr_audit_log`" in query
+    ]
+
+
 class TestPutClientInsurancePoliciesInDb:
     def _routes(self, existing_policy_row):
         return [
@@ -516,7 +529,7 @@ class TestPutClientInsurancePoliciesInDb:
                 "FROM `emr_client_insurance_policy` WHERE policyId IN",
                 [existing_policy_row],
             ),
-            ("SELECT clientId, policyId FROM `emr_client_insurance_policy`", []),
+            ("AND policyId NOT IN", []),
         ]
 
     def _policy_df(self, **overrides):
@@ -670,8 +683,8 @@ class TestPutClientInsurancePoliciesInDb:
     def test_removed_policy_flags_client_for_recheck(self):
         routes = self._routes(self._existing())
         routes[-1] = (
-            "SELECT clientId, policyId FROM `emr_client_insurance_policy`",
-            [{"clientId": 1, "policyId": "gone"}],
+            "AND policyId NOT IN",
+            [_DefaultNoneDict({"clientId": 1, "policyId": "gone"})],
         )
         cursor = _RoutingCursor(routes)
 
@@ -680,6 +693,46 @@ class TestPutClientInsurancePoliciesInDb:
         )
 
         assert self._recheck_flags(cursor) == [[1]]
+
+    def test_added_policy_is_audited_and_counted(self):
+        routes = [r for r in self._routes(None) if "policyId IN" not in r[0]]
+        cursor = _RoutingCursor(routes)
+
+        changed = put_client_insurance_policies_in_db(
+            self._policy_df(INSURANCE_COMPANYNAME="Aetna"),
+            connection=FakeConnection(cursor),
+        )
+
+        assert changed == 1
+        [(action, client_id, detail)] = _audit_entries(cursor)
+        assert (action, client_id) == ("python.insurance.addPolicy", 1)
+        assert detail["policyId"] == "p1"
+        assert detail["insuranceCompanyName"] == "Aetna"
+        assert detail["policyEndDate"] == "2025-01-01"
+
+    def test_removed_policy_audit_keeps_what_the_policy_was(self):
+        routes = self._routes(self._existing())
+        routes[-1] = (
+            "AND policyId NOT IN",
+            [
+                _DefaultNoneDict(
+                    {
+                        "clientId": 1,
+                        "policyId": "gone",
+                        "insuranceCompanyName": "Aetna",
+                    }
+                )
+            ],
+        )
+        cursor = _RoutingCursor(routes)
+
+        put_client_insurance_policies_in_db(
+            self._policy_df(), connection=FakeConnection(cursor)
+        )
+
+        [(action, client_id, detail)] = _audit_entries(cursor)
+        assert (action, client_id) == ("python.insurance.removeStalePolicy", 1)
+        assert detail["insuranceCompanyName"] == "Aetna"
 
     def test_no_audit_log_for_superseded_duplicate_policy_rows(self):
         """The export can contain multiple rows for the same POLICY_ID (one per
@@ -1406,6 +1459,102 @@ def test_dedupe_contact_rows_keeps_different_people_and_clients():
     bob = _contact(first="Bob")
     other_client = _contact(client_id=2)
     assert len(dedupe_contact_rows([ann, bob, other_client])) == 3
+
+
+def test_diff_contact_rows_ignores_how_the_database_returns_values():
+    old = _contact(resp=1, emerg=0, added=dt.date(2024, 1, 1), email=None)
+    new = _contact(resp=True, emerg=False, added="2024-01-01", email="")
+    assert diff_contact_rows([old], [new]) == {}
+
+
+def test_diff_contact_rows_reports_added_removed_and_updated():
+    old = [_contact(phone="(843) 555-0100"), _contact(first="Bob")]
+    new = [
+        _contact(phone="(843) 555-0199"),
+        _contact(first="Cy", rel="Father"),
+        _contact(client_id=2),
+    ]
+    diffs = diff_contact_rows(old, new)
+
+    assert diffs[1]["updated"] == [
+        {
+            "name": "Ann Smith",
+            "changes": {"phone": {"old": "(843) 555-0100", "new": "(843) 555-0199"}},
+        }
+    ]
+    assert [c["firstName"] for c in diffs[1]["removed"]] == ["Bob"]
+    assert [c["relationship"] for c in diffs[1]["added"]] == ["Father"]
+    assert len(diffs[2]["added"]) == 1
+
+
+def test_put_client_contacts_audits_only_changed_clients():
+    columns = [
+        "clientId", "isResponsibleParty", "isEmergencyContact", "relationship",
+        "addedDate", "lastName", "firstName", "middleName", "address1", "address2",
+        "city", "state", "zip", "phone", "email",
+    ]  # fmt: skip
+    cursor = _RoutingCursor(
+        [
+            ("SELECT id FROM `emr_client`", [{"id": 1}, {"id": 2}]),
+            (
+                "SELECT clientId, isResponsibleParty",
+                [
+                    dict(zip(columns, _contact(), strict=True)),
+                    dict(zip(columns, _contact(client_id=2), strict=True)),
+                ],
+            ),
+        ]
+    )
+    contacts = pd.DataFrame(
+        [
+            {
+                "CLIENT_ID": "1",
+                "CONTACT_FIRSTNAME": "Ann",
+                "CONTACT_LASTNAME": "Smith",
+            },
+            {
+                "CLIENT_ID": "2",
+                "CONTACT_FIRSTNAME": "Ann",
+                "CONTACT_LASTNAME": "Smith",
+                "EMAIL": "ann@example.com",
+            },
+        ]
+    )
+
+    put_client_contacts_in_db(contacts, connection=FakeConnection(cursor))
+
+    [(action, client_id, detail)] = _audit_entries(cursor)
+    assert (action, client_id) == ("python.contacts.update", 2)
+    assert detail["updated"][0]["changes"] == {
+        "email": {"old": None, "new": "ann@example.com"}
+    }
+
+
+def test_balance_sync_audits_only_changed_balances():
+    cursor = _RoutingCursor(
+        [
+            ("i.ignoreBalance = 1", []),
+            (
+                "SELECT id, firstName, lastName, outstandingBalance",
+                [
+                    {"id": 1, "firstName": "Jane", "lastName": "Doe", "outstandingBalance": 35},
+                    {"id": 2, "firstName": "John", "lastName": "Roe", "outstandingBalance": 20},
+                ],
+            ),
+        ]
+    )  # fmt: skip
+    with patch("utils.database.get_open_balances", return_value={"jane doe": 35.0}):
+        sync_client_outstanding_balances(
+            pd.DataFrame(), connection=cast(Any, FakeConnection(cursor))
+        )
+
+    assert _audit_entries(cursor) == [
+        (
+            "python.client.balanceUpdate",
+            2,
+            {"outstandingBalance": {"old": 20.0, "new": 0.0}},
+        )
+    ]
 
 
 class TestEnableDueAdminReviewReminders:

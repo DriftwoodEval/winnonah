@@ -1,5 +1,6 @@
 import { Redact } from "@components/redaction/Redact";
 import { Badge } from "@ui/badge";
+import { withExplicitOffsets } from "~/lib/audit-timestamps";
 import { formatInBusinessTime } from "~/lib/utils";
 
 type JsonObject = Record<string, unknown>;
@@ -238,10 +239,18 @@ function unpackJson(value: unknown): unknown {
 	return value;
 }
 
+/** A stored detail ready to display: nested JSON unpacked and every timestamp an explicit instant. */
+function prepareDetail(action: string, detail: unknown): unknown {
+	return withExplicitOffsets(action, unpackJson(detail));
+}
+
 /** One-line preview of a detail payload, shown while its row is collapsed. */
-export function summarizeDetail(rawDetail: unknown): string | null {
+export function summarizeDetail(
+	action: string,
+	rawDetail: unknown,
+): string | null {
 	if (rawDetail === null || rawDetail === undefined) return null;
-	const detail = unpackJson(rawDetail);
+	const detail = prepareDetail(action, rawDetail);
 	if (!isObject(detail)) return String(detail);
 	return Object.entries(detail)
 		.map(([key, value]) => `${labelFor(key)}: ${previewValue(value, key)}`)
@@ -264,13 +273,19 @@ function previewValue(value: unknown, field?: string): string {
 }
 
 /** The full detail payload as labelled fields instead of raw JSON. */
-export function AuditDetail({ detail }: { detail: unknown }) {
+export function AuditDetail({
+	action,
+	detail,
+}: {
+	action: string;
+	detail: unknown;
+}) {
 	if (detail === null || detail === undefined) {
 		return <p className="text-muted-foreground">No extra detail recorded.</p>;
 	}
 	return (
 		<div className="text-sm">
-			<ValueView value={unpackJson(detail)} />
+			<ValueView value={prepareDetail(action, detail)} />
 		</div>
 	);
 }

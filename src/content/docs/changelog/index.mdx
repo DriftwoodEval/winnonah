@@ -4,9 +4,16 @@ title: Changelog
 
 ## 2026-12-22
 
+**New**
+- A new Import Changes page in Settings, under Reports & Logs, shows what each TherapyAppointment import changed, client by client: new, deactivated and reactivated clients, edited client info, appointments that were added, moved or cancelled, and insurance and balance changes, with the old and new values side by side. Page through imports with the arrows, jump to a day, search for a client, or show only one kind of change. Past imports are there too. Added insurance policies, contact changes and balance changes are only recorded from today on. It is open to anyone who can see Settings > Downloads.
+
 **Improved**
+- The Run Summary's TherapyAppointment Import and Appointment Sync sections now link to Import Changes. "Insurance changed" now also counts clients who gained a new policy.
 - When a client's Drive folder is moved to their evaluator, the date at the front of the folder name now includes the year, like 20270114 instead of 0114. Folders already named with the right month and day keep the short date.
 - The date and tags on a client's Drive folder now update when their appointment is rescheduled or they get a new appointment with the same evaluator, such as an evaluation after a DA. Before, the name only changed when the folder moved.
+
+**Fixed**
+- Appointment times in the Audit Log details now show in Eastern time. Times recorded by the TherapyAppointment import used to show several hours late, and other times could shift on a computer set to another time zone.
 
 ## 2026-12-17
 

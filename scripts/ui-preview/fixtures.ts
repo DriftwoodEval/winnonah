@@ -38,6 +38,7 @@ import {
 	uniqueLanguages,
 } from "./data/directory";
 import { getAppointments as evaluatorDashboardAppointments } from "./data/evaluatorDashboard";
+import { importChangesDay } from "./data/importChanges";
 import { insurancePolicies } from "./data/insurancePolicies";
 import {
 	INSURANCE_CLIENT_NAMES,
@@ -275,6 +276,7 @@ export const FIXTURES: Fixtures = {
 	"auditLog.list": auditList,
 	"auditLog.getActionNames": AUDIT_ACTION_NAMES,
 	"auditLog.getDistinctUsers": AUDIT_USERS,
+	"importChanges.getDay": importChangesDay,
 	"runLogs.listApps": LOG_APPS,
 	"runLogs.listRuns": listRuns,
 	"runLogs.listLines": listLines,
