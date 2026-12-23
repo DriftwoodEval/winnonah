@@ -1,5 +1,4 @@
 import { logger } from "~/lib/logger";
-import { getNoTextHoliday } from "~/lib/no-text-holidays";
 
 const MAX_RATE_LIMIT_RETRIES = 3;
 
@@ -293,11 +292,6 @@ export async function sendMessage(
 	message: string,
 	userId?: string,
 ) {
-	const holiday = getNoTextHoliday();
-	if (holiday) {
-		throw new Error(`Texts are not sent on ${holiday}.`);
-	}
-
 	const response = await timedFetch(
 		"https://api.quo.com/v1/messages",
 		"Send Quo message",

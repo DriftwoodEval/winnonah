@@ -25,8 +25,16 @@ class TestReminderSendSms:
 
         assert message_id == "msg1"
         quo.send_text.assert_called_once_with(
-            "See you soon", "+18435551234", mark_done=True
+            "See you soon", "+18435551234", mark_done=True, allow_on_holiday=False
         )
+
+    def test_replies_are_allowed_on_holidays(self):
+        quo = _quo(send_result={"id": "msg1"})
+        with patch.object(appointment_reminders, "get_quo_client", return_value=quo):
+            asyncio.run(
+                appointment_reminders.send_sms("+18435551234", "Thanks", is_reply=True)
+            )
+        assert quo.send_text.call_args.kwargs["allow_on_holiday"] is True
 
     def test_returns_none_when_quo_returns_no_data(self):
         quo = _quo(send_result=None)
@@ -87,19 +95,7 @@ class TestHolidays:
             asyncio.run(appointment_reminders.process_reminders(connection=connection))
         connection.cursor.assert_not_called()
 
-    def test_greeter_does_not_reply(self):
-        with (
-            patch.object(
-                greeter_proxy, "current_no_text_holiday", return_value="Easter"
-            ),
-            patch.object(greeter_proxy, "is_known_user") as is_known_user,
-            patch.object(greeter_proxy, "send_sms") as send_sms,
-        ):
-            asyncio.run(greeter_proxy.process_message("+18435551234"))
-        is_known_user.assert_not_called()
-        send_sms.assert_not_called()
-
-    def test_confirmation_is_recorded_without_a_reply(self):
+    def test_confirmation_reply_is_sent_as_a_reply(self):
         context = {
             "appointment_id": "a1",
             "clientId": 1,
@@ -115,11 +111,6 @@ class TestHolidays:
         cursor.fetchone.side_effect = [context, None]
         with (
             patch.object(
-                appointment_reminders,
-                "current_no_text_holiday",
-                return_value="Christmas Day",
-            ),
-            patch.object(
                 appointment_reminders, "should_handle_reply", return_value=True
             ),
             patch.object(appointment_reminders, "send_sms") as send_sms,
@@ -129,7 +120,7 @@ class TestHolidays:
                     "+18435551234", "yes", "msg2", None, connection=connection
                 )
             )
-        send_sms.assert_not_called()
+        send_sms.assert_called_once_with("+18435551234", "Thanks!", is_reply=True)
         queries = [call.args[0] for call in cursor.execute.call_args_list]
         assert any("INSERT INTO" in q and "isConfirmation" in q for q in queries)
         assert any("confirmedAt" in q and "UPDATE" in q for q in queries)
@@ -141,7 +132,9 @@ class TestGreeterSendSms:
         with patch.object(greeter_proxy, "get_quo_client", return_value=quo):
             asyncio.run(greeter_proxy.send_sms("+18435551234", "Hello"))
 
-        quo.send_text.assert_called_once_with("Hello", "+18435551234")
+        quo.send_text.assert_called_once_with(
+            "Hello", "+18435551234", allow_on_holiday=True
+        )
 
     def test_reraises_send_failures(self):
         quo = _quo()

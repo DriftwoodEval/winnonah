@@ -326,13 +326,15 @@ class QuoClient:
         from_number: str | None = None,
         user_blame: str | None = None,
         mark_done: bool = False,
+        allow_on_holiday: bool = False,
     ) -> dict | None:
         """Sends text. Retries on network errors. Fails fast on payment errors.
 
-        Raises NoTextHolidayError on a no-text holiday, whatever the caller.
+        Raises NoTextHolidayError on a no-text holiday unless
+        `allow_on_holiday` is set, which is for replies to someone who texted us.
         """
         holiday = current_no_text_holiday(self.business_timezone)
-        if holiday:
+        if holiday and not allow_on_holiday:
             raise NoTextHolidayError(holiday)
 
         sender = from_number or self.main_number or self._phone_number_id

@@ -1,6 +1,6 @@
-"""Holidays on which the practice sends no texts at all.
+"""Holidays on which the practice starts no automated texts.
 
-Mirrored in the web app in src/lib/no-text-holidays.ts. Keep the two in step.
+Replies to someone who texted us, and texts staff send by hand, still go out.
 """
 
 from datetime import date, timedelta

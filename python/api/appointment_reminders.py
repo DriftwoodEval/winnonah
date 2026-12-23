@@ -460,7 +460,7 @@ def get_reminder_preview(
 async def process_reminders(connection: Connection[DictCursor]) -> None:
     holiday = current_no_text_holiday()
     if holiday:
-        logger.info(f"No texts are sent on {holiday}, skipping reminders.")
+        logger.info(f"Reminders are not sent on {holiday}, skipping.")
         return
 
     if is_within_quiet_window():
@@ -983,16 +983,11 @@ async def handle_incoming_reply(
             )
 
             confirmation_reply_text = None
-            holiday = current_no_text_holiday()
-            if holiday:
-                logger.info(
-                    f"No texts are sent on {holiday}, recording the confirmation without replying."
-                )
-            elif context["confirmationReply"]:
+            if context["confirmationReply"]:
                 confirmation_reply_text = format_message(
                     context["confirmationReply"], context
                 )
-                await send_sms(phone_number, confirmation_reply_text)
+                await send_sms(phone_number, confirmation_reply_text, is_reply=True)
                 logger.info(f"Sent confirmation reply to {phone_number}.")
 
             cursor.execute(
@@ -1201,10 +1196,15 @@ async def reminder_cron():
         await asyncio.sleep(900)
 
 
-async def send_sms(to: str, body: str) -> str | None:
+async def send_sms(to: str, body: str, *, is_reply: bool = False) -> str | None:
+    """Sends a text. Only replies go out on a no-text holiday."""
     try:
         data = await asyncio.to_thread(
-            get_quo_client().send_text, body, to, mark_done=True
+            get_quo_client().send_text,
+            body,
+            to,
+            mark_done=True,
+            allow_on_holiday=is_reply,
         )
         return (data or {}).get("id")
     except requests.HTTPError as e:

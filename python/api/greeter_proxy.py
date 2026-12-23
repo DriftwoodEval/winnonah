@@ -3,7 +3,6 @@ import os
 from datetime import datetime
 from typing import Annotated
 
-from driftwood_common.holidays import current_no_text_holiday
 from driftwood_common.quo_client import QuoClient
 from driftwood_common.timezone import now_business
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
@@ -35,9 +34,12 @@ def get_quo_client() -> QuoClient:
 
 
 async def send_sms(to: str, body: str) -> None:
+    """Replies to someone who texted the greeter line, holidays included."""
     logger.debug(f"Sending SMS to {to} from {OPENPHONE_GREETER_NUMBER_ID}: {body!r}")
     try:
-        await asyncio.to_thread(get_quo_client().send_text, body, to)
+        await asyncio.to_thread(
+            get_quo_client().send_text, body, to, allow_on_holiday=True
+        )
         logger.info(f"SMS sent to {to}")
     except Exception as e:
         logger.error(f"Failed to send SMS to {to}: {e}")
@@ -107,10 +109,6 @@ def lookup_phone_by_first_name(first_name: str) -> str | None:
 async def process_message(sender_phone: str) -> None:
     """Reply to sender with today's schedule."""
     logger.info(f"Processing message from {sender_phone}")
-    holiday = current_no_text_holiday()
-    if holiday:
-        logger.info(f"No texts are sent on {holiday}, not replying.")
-        return
     if not await asyncio.to_thread(is_known_user, sender_phone):
         logger.warning(f"Ignoring message from unknown number {sender_phone}")
         return

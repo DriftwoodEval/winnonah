@@ -155,7 +155,7 @@ class TestSendText:
             client.send_text("Hello", number)
         session.post.assert_not_called()
 
-    def test_nothing_is_sent_on_a_no_text_holiday(self, monkeypatch):
+    def test_only_allowed_texts_are_sent_on_a_no_text_holiday(self, monkeypatch):
         monkeypatch.setattr(
             "driftwood_common.quo_client.current_no_text_holiday",
             lambda _tz: "Christmas Day",
@@ -164,6 +164,10 @@ class TestSendText:
         with pytest.raises(NoTextHolidayError, match="Christmas Day"):
             client.send_text("Hello", "8435550100")
         session.post.assert_not_called()
+
+        session.post.return_value.status_code = 200
+        client.send_text("Hello", "8435550100", allow_on_holiday=True)
+        session.post.assert_called_once()
 
     def test_insufficient_credits_is_raised_without_retrying(self):
         client, session = make_client()
