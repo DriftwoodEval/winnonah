@@ -216,6 +216,27 @@ def adjust_for_holiday(
     return adjusted, True
 
 
+def _is_outdated_by_holiday(appt: dict, template: dict, send_day: date) -> bool:
+    """Whether a holiday held this reminder until its wording is wrong.
+
+    An N-day-ahead reminder ("appointment tomorrow") is outdated once the
+    appointment is fewer than N calendar days away. `send_day` is the
+    business-local day it would go out. Offsets under 24h have N = 0, so they
+    never become outdated.
+    """
+    offset_hours = template["sendOffsetHours"]
+    start = appt["startTime"]
+    days_left = (utc_to_business(start).date() - send_day).days
+    if days_left >= offset_hours // 24:
+        return False
+
+    due_day = utc_to_business(start - timedelta(hours=offset_hours)).date()
+    days_waited = (send_day - due_day).days
+    return any(
+        no_text_holiday(due_day + timedelta(days=n)) for n in range(days_waited + 1)
+    )
+
+
 def _compute_age_years(dob: date | datetime | None) -> int | None:
     """Age in whole years as of business-local today, or None if dob is missing."""
     if dob is None:
@@ -404,6 +425,9 @@ def get_reminder_preview(
             )
             # Reminders are never sent once the appointment has started.
             if holiday_adjusted and scheduled_for > start_time:
+                continue
+            send_day = max(adjusted_business.date(), now_business().date())
+            if _is_outdated_by_holiday(appt, template, send_day):
                 continue
 
             is_overdue = scheduled_for <= now
@@ -658,6 +682,19 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                     if template.get("isNoReplyFollowUp")
                     else [a for a in raw_appointments if _matches_template(a, template)]
                 )
+
+                today = now_business().date()
+                current_appointments = [
+                    a
+                    for a in pending_appointments
+                    if not _is_outdated_by_holiday(a, template, today)
+                ]
+                outdated_count = len(pending_appointments) - len(current_appointments)
+                if outdated_count:
+                    logger.info(
+                        f"Template [{template_name}]: skipped {outdated_count} appointment(s) because a holiday held the reminder past the day it describes."
+                    )
+                pending_appointments = current_appointments
 
                 is_standard = not template.get(
                     "isNoReplyFollowUp"

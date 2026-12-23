@@ -95,6 +95,51 @@ class TestHolidays:
             asyncio.run(appointment_reminders.process_reminders(connection=connection))
         connection.cursor.assert_not_called()
 
+    @pytest.mark.parametrize(
+        ("start_day", "expected_sends"),
+        [
+            (27, 0),  # "tomorrow" came due on Thanksgiving, now it is today
+            (28, 1),  # "tomorrow" is still true
+        ],
+    )
+    def test_day_after_holiday_skips_outdated_reminders(
+        self, start_day, expected_sends
+    ):
+        template = {
+            "id": 1,
+            "name": "Day before",
+            "sendOffsetHours": 24,
+            "triggerDaEval": "EVAL",
+            "messageTemplate": "Your appointment is TOMORROW",
+        }
+        appointment = {
+            "id": "a1",
+            "clientId": 1,
+            "daEval": "EVAL",
+            "phoneNumber": "8435551234",
+            "startTime": datetime(2026, 11, start_day, 14, 0),
+        }
+        connection = MagicMock()
+        cursor = connection.cursor.return_value.__enter__.return_value
+        cursor.fetchall.side_effect = [[template], [appointment]]
+        cursor.fetchone.return_value = {"count": 0}
+        morning = datetime(2026, 11, 27, 8, 0)
+        with (
+            patch.object(
+                appointment_reminders, "current_no_text_holiday", return_value=None
+            ),
+            patch.object(
+                appointment_reminders, "is_within_quiet_window", return_value=False
+            ),
+            patch.object(appointment_reminders, "now_business", return_value=morning),
+            patch.object(appointment_reminders, "track_task"),
+            patch.object(
+                appointment_reminders, "send_sms", return_value="msg1"
+            ) as send_sms,
+        ):
+            asyncio.run(appointment_reminders.process_reminders(connection=connection))
+        assert send_sms.call_count == expected_sends
+
     def test_confirmation_reply_is_sent_as_a_reply(self):
         context = {
             "appointment_id": "a1",

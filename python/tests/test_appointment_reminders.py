@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -10,6 +10,7 @@ from api.appointment_reminders import (
     _channel,
     _compute_age_years,
     _fix_stale_event_id,
+    _is_outdated_by_holiday,
     _matches_template,
     _office_fields,
     _reminder_destination,
@@ -256,6 +257,37 @@ class TestAdjustForHoliday:
     )
     def test_moves_holiday_sends_to_the_next_morning(self, dt, settings, expected):
         assert adjust_for_holiday(dt, settings) == expected
+
+
+def eastern(*args) -> datetime:
+    """A business-local time as the naive UTC datetime the database returns."""
+    return business_to_utc(datetime(*args)).replace(tzinfo=None)
+
+
+class TestIsOutdatedByHoliday:
+    @pytest.mark.parametrize(
+        ("start", "offset_hours", "send_day", "expected"),
+        [
+            # "Tomorrow", due Thanksgiving, would go out the day of the appointment.
+            (eastern(2026, 11, 27, 15), 24, date(2026, 11, 27), True),
+            # "In two days", due Thanksgiving, would go out one day before.
+            (eastern(2026, 11, 28, 15), 48, date(2026, 11, 27), True),
+            # It stays skipped on later days.
+            (eastern(2026, 12, 3, 15), 168, date(2026, 11, 30), True),
+            # Quiet hours pushed it into the holiday.
+            (eastern(2026, 11, 27, 22), 48, date(2026, 11, 27), True),
+            # "Tomorrow", due the day after the holiday, is on time.
+            (eastern(2026, 11, 28, 15), 24, date(2026, 11, 27), False),
+            # A same-day reminder is still right the next morning.
+            (eastern(2026, 11, 27, 11), 12, date(2026, 11, 27), False),
+            # Late for a reason other than a holiday.
+            (eastern(2026, 11, 13, 15), 24, date(2026, 11, 13), False),
+        ],
+    )
+    def test_is_outdated(self, start, offset_hours, send_day, expected):
+        appt = make_appt(startTime=start)
+        template = make_template(sendOffsetHours=offset_hours)
+        assert _is_outdated_by_holiday(appt, template, send_day) is expected
 
 
 class TestMatchesTemplate:
