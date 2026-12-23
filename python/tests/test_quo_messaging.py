@@ -76,6 +76,65 @@ class TestShouldHandleReply:
         assert self._handle(quo) is True
 
 
+class TestHolidays:
+    def test_reminder_cycle_stops_before_touching_the_database(self):
+        connection = MagicMock()
+        with patch.object(
+            appointment_reminders,
+            "current_no_text_holiday",
+            return_value="Christmas Day",
+        ):
+            asyncio.run(appointment_reminders.process_reminders(connection=connection))
+        connection.cursor.assert_not_called()
+
+    def test_greeter_does_not_reply(self):
+        with (
+            patch.object(
+                greeter_proxy, "current_no_text_holiday", return_value="Easter"
+            ),
+            patch.object(greeter_proxy, "is_known_user") as is_known_user,
+            patch.object(greeter_proxy, "send_sms") as send_sms,
+        ):
+            asyncio.run(greeter_proxy.process_message("+18435551234"))
+        is_known_user.assert_not_called()
+        send_sms.assert_not_called()
+
+    def test_confirmation_is_recorded_without_a_reply(self):
+        context = {
+            "appointment_id": "a1",
+            "clientId": 1,
+            "fullName": "Test Client",
+            "startTime": datetime(2026, 12, 28, 14, 0),
+            "confirmationReply": "Thanks!",
+            "lastReminderSentAt": datetime(2026, 12, 24, 14, 0),
+            "calendarEventId": None,
+        }
+        connection = MagicMock()
+        cursor = connection.cursor.return_value.__enter__.return_value
+        # The appointment, then no earlier reply on record.
+        cursor.fetchone.side_effect = [context, None]
+        with (
+            patch.object(
+                appointment_reminders,
+                "current_no_text_holiday",
+                return_value="Christmas Day",
+            ),
+            patch.object(
+                appointment_reminders, "should_handle_reply", return_value=True
+            ),
+            patch.object(appointment_reminders, "send_sms") as send_sms,
+        ):
+            asyncio.run(
+                appointment_reminders.handle_incoming_reply(
+                    "+18435551234", "yes", "msg2", None, connection=connection
+                )
+            )
+        send_sms.assert_not_called()
+        queries = [call.args[0] for call in cursor.execute.call_args_list]
+        assert any("INSERT INTO" in q and "isConfirmation" in q for q in queries)
+        assert any("confirmedAt" in q and "UPDATE" in q for q in queries)
+
+
 class TestGreeterSendSms:
     def test_sends_through_the_greeter_line(self):
         quo = _quo()

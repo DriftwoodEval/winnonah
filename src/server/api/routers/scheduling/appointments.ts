@@ -757,6 +757,7 @@ export const appointmentRouter = createTRPCRouter({
 				pending: {
 					scheduledFor: string;
 					quietAdjusted: boolean;
+					holidayAdjusted: boolean;
 					templateName: string;
 					condition: string | null;
 					messageTemplate: string;

@@ -3,6 +3,7 @@ import os
 from datetime import datetime
 from typing import Annotated
 
+from driftwood_common.holidays import current_no_text_holiday
 from driftwood_common.quo_client import QuoClient
 from driftwood_common.timezone import now_business
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
@@ -106,6 +107,10 @@ def lookup_phone_by_first_name(first_name: str) -> str | None:
 async def process_message(sender_phone: str) -> None:
     """Reply to sender with today's schedule."""
     logger.info(f"Processing message from {sender_phone}")
+    holiday = current_no_text_holiday()
+    if holiday:
+        logger.info(f"No texts are sent on {holiday}, not replying.")
+        return
     if not await asyncio.to_thread(is_known_user, sender_phone):
         logger.warning(f"Ignoring message from unknown number {sender_phone}")
         return

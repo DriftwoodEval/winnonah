@@ -114,7 +114,8 @@ export default function ReminderSettings() {
 				<CardHeader>
 					<CardTitle>Quiet Time</CardTitle>
 					<CardDescription>
-						Reminders will not be sent during these hours.
+						Reminders will not be sent during these hours. No texts are sent at
+						all on Christmas Day, Easter, or Thanksgiving.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">

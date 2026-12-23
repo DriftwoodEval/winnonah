@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 import requests
+from driftwood_common.holidays import current_no_text_holiday, no_text_holiday
 from driftwood_common.log_format import json_log_format
 from driftwood_common.quo import fill_placeholders
 from driftwood_common.quo_client import QuoClient
@@ -199,6 +200,22 @@ def adjust_for_quiet_window(
     return result, True
 
 
+def adjust_for_holiday(
+    dt: datetime,
+    quiet_settings: dict | None,
+) -> tuple[datetime, bool]:
+    """Moves a business-local send time off a no-text holiday, to the first
+    moment outside quiet hours on the following day."""
+    if not no_text_holiday(dt):
+        return dt, False
+
+    next_midnight = (dt + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    adjusted, _ = adjust_for_quiet_window(next_midnight, quiet_settings)
+    return adjusted, True
+
+
 def _compute_age_years(dob: date | datetime | None) -> int | None:
     """Age in whole years as of business-local today, or None if dob is missing."""
     if dob is None:
@@ -377,11 +394,18 @@ def get_reminder_preview(
             adjusted_business, quiet_adjusted = adjust_for_quiet_window(
                 utc_to_business(raw_scheduled), quiet_settings
             )
+            adjusted_business, holiday_adjusted = adjust_for_holiday(
+                adjusted_business, quiet_settings
+            )
             scheduled_for = (
                 business_to_utc(adjusted_business).replace(tzinfo=None)
-                if quiet_adjusted
+                if quiet_adjusted or holiday_adjusted
                 else raw_scheduled
             )
+            # Reminders are never sent once the appointment has started.
+            if holiday_adjusted and scheduled_for > start_time:
+                continue
+
             is_overdue = scheduled_for <= now
 
             appointment_is_past = start_time <= now
@@ -407,6 +431,7 @@ def get_reminder_preview(
                 {
                     "scheduledFor": _to_utc_iso(scheduled_for),
                     "quietAdjusted": quiet_adjusted,
+                    "holidayAdjusted": holiday_adjusted,
                     "templateName": template["name"],
                     "condition": condition,
                     "messageTemplate": template["messageTemplate"],
@@ -433,6 +458,11 @@ def get_reminder_preview(
 
 @provide_connection
 async def process_reminders(connection: Connection[DictCursor]) -> None:
+    holiday = current_no_text_holiday()
+    if holiday:
+        logger.info(f"No texts are sent on {holiday}, skipping reminders.")
+        return
+
     if is_within_quiet_window():
         logger.info("Within quiet window, skipping reminders.")
         return
@@ -953,7 +983,12 @@ async def handle_incoming_reply(
             )
 
             confirmation_reply_text = None
-            if context["confirmationReply"]:
+            holiday = current_no_text_holiday()
+            if holiday:
+                logger.info(
+                    f"No texts are sent on {holiday}, recording the confirmation without replying."
+                )
+            elif context["confirmationReply"]:
                 confirmation_reply_text = format_message(
                     context["confirmationReply"], context
                 )

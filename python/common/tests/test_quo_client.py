@@ -3,6 +3,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import requests
+from driftwood_common.holidays import NoTextHolidayError
 from driftwood_common.quo import InvalidPhoneNumberError
 from driftwood_common.quo_client import (
     NotEnoughCreditsError,
@@ -28,6 +29,14 @@ def no_rate_limit(monkeypatch):
 def no_retry_backoff(monkeypatch):
     """Skip tenacity backoff sleeps so retry paths run instantly."""
     monkeypatch.setattr("tenacity.nap.time.sleep", lambda _: None)
+
+
+@pytest.fixture(autouse=True)
+def not_a_holiday(monkeypatch):
+    """Keep send tests passing when the suite runs on a no-text holiday."""
+    monkeypatch.setattr(
+        "driftwood_common.quo_client.current_no_text_holiday", lambda _tz: None
+    )
 
 
 def make_client(**overrides) -> tuple[QuoClient, MagicMock]:
@@ -144,6 +153,16 @@ class TestSendText:
         client, session = make_client()
         with pytest.raises(InvalidPhoneNumberError):
             client.send_text("Hello", number)
+        session.post.assert_not_called()
+
+    def test_nothing_is_sent_on_a_no_text_holiday(self, monkeypatch):
+        monkeypatch.setattr(
+            "driftwood_common.quo_client.current_no_text_holiday",
+            lambda _tz: "Christmas Day",
+        )
+        client, session = make_client()
+        with pytest.raises(NoTextHolidayError, match="Christmas Day"):
+            client.send_text("Hello", "8435550100")
         session.post.assert_not_called()
 
     def test_insufficient_credits_is_raised_without_retrying(self):

@@ -13,6 +13,7 @@ from api.appointment_reminders import (
     _matches_template,
     _office_fields,
     _reminder_destination,
+    adjust_for_holiday,
     adjust_for_quiet_window,
     format_message,
     get_reminder_preview,
@@ -228,6 +229,33 @@ def make_template(**overrides):
     }
     base.update(overrides)
     return base
+
+
+OVERNIGHT_QUIET_HOURS = {
+    "quietWindowStart": timedelta(hours=20),
+    "quietWindowEnd": timedelta(hours=8),
+}
+
+
+class TestAdjustForHoliday:
+    @pytest.mark.parametrize(
+        ("dt", "settings", "expected"),
+        [
+            (
+                datetime(2026, 12, 24, 15),
+                OVERNIGHT_QUIET_HOURS,
+                (datetime(2026, 12, 24, 15), False),
+            ),
+            (
+                datetime(2026, 12, 25, 9),
+                OVERNIGHT_QUIET_HOURS,
+                (datetime(2026, 12, 26, 8), True),
+            ),
+            (datetime(2026, 12, 25, 9), None, (datetime(2026, 12, 26), True)),
+        ],
+    )
+    def test_moves_holiday_sends_to_the_next_morning(self, dt, settings, expected):
+        assert adjust_for_holiday(dt, settings) == expected
 
 
 class TestMatchesTemplate:
