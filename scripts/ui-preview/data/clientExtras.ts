@@ -111,6 +111,7 @@ export const reminderTimeline = () => ({
 		{
 			scheduledFor: new Date(NOW.getTime() - 2 * HOUR),
 			quietAdjusted: true,
+			holidayAdjusted: false,
 			templateName: "Two days out",
 			condition: null,
 			messageTemplate: "$CLIENT_FNAME's appointment is in two days $LOCATION.",
@@ -119,6 +120,7 @@ export const reminderTimeline = () => ({
 		{
 			scheduledFor: new Date(NOW.getTime() + 24 * HOUR),
 			quietAdjusted: false,
+			holidayAdjusted: false,
 			templateName: "Day before",
 			condition: "Only if forms are incomplete",
 			messageTemplate: "$CLIENT_FNAME's appointment is tomorrow $LOCATION.",

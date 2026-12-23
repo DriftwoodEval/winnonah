@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 import requests
+from driftwood_common.holidays import current_no_text_holiday, no_text_holiday
 from driftwood_common.log_format import json_log_format
 from driftwood_common.quo import fill_placeholders
 from driftwood_common.quo_client import QuoClient
@@ -199,6 +200,43 @@ def adjust_for_quiet_window(
     return result, True
 
 
+def adjust_for_holiday(
+    dt: datetime,
+    quiet_settings: dict | None,
+) -> tuple[datetime, bool]:
+    """Moves a business-local send time off a no-text holiday, to the first
+    moment outside quiet hours on the following day."""
+    if not no_text_holiday(dt):
+        return dt, False
+
+    next_midnight = (dt + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    adjusted, _ = adjust_for_quiet_window(next_midnight, quiet_settings)
+    return adjusted, True
+
+
+def _is_outdated_by_holiday(appt: dict, template: dict, send_day: date) -> bool:
+    """Whether a holiday held this reminder until its wording is wrong.
+
+    An N-day-ahead reminder ("appointment tomorrow") is outdated once the
+    appointment is fewer than N calendar days away. `send_day` is the
+    business-local day it would go out. Offsets under 24h have N = 0, so they
+    never become outdated.
+    """
+    offset_hours = template["sendOffsetHours"]
+    start = appt["startTime"]
+    days_left = (utc_to_business(start).date() - send_day).days
+    if days_left >= offset_hours // 24:
+        return False
+
+    due_day = utc_to_business(start - timedelta(hours=offset_hours)).date()
+    days_waited = (send_day - due_day).days
+    return any(
+        no_text_holiday(due_day + timedelta(days=n)) for n in range(days_waited + 1)
+    )
+
+
 def _compute_age_years(dob: date | datetime | None) -> int | None:
     """Age in whole years as of business-local today, or None if dob is missing."""
     if dob is None:
@@ -377,11 +415,21 @@ def get_reminder_preview(
             adjusted_business, quiet_adjusted = adjust_for_quiet_window(
                 utc_to_business(raw_scheduled), quiet_settings
             )
+            adjusted_business, holiday_adjusted = adjust_for_holiday(
+                adjusted_business, quiet_settings
+            )
             scheduled_for = (
                 business_to_utc(adjusted_business).replace(tzinfo=None)
-                if quiet_adjusted
+                if quiet_adjusted or holiday_adjusted
                 else raw_scheduled
             )
+            # Reminders are never sent once the appointment has started.
+            if holiday_adjusted and scheduled_for > start_time:
+                continue
+            send_day = max(adjusted_business.date(), now_business().date())
+            if _is_outdated_by_holiday(appt, template, send_day):
+                continue
+
             is_overdue = scheduled_for <= now
 
             appointment_is_past = start_time <= now
@@ -407,6 +455,7 @@ def get_reminder_preview(
                 {
                     "scheduledFor": _to_utc_iso(scheduled_for),
                     "quietAdjusted": quiet_adjusted,
+                    "holidayAdjusted": holiday_adjusted,
                     "templateName": template["name"],
                     "condition": condition,
                     "messageTemplate": template["messageTemplate"],
@@ -433,6 +482,11 @@ def get_reminder_preview(
 
 @provide_connection
 async def process_reminders(connection: Connection[DictCursor]) -> None:
+    holiday = current_no_text_holiday()
+    if holiday:
+        logger.info(f"Reminders are not sent on {holiday}, skipping.")
+        return
+
     if is_within_quiet_window():
         logger.info("Within quiet window, skipping reminders.")
         return
@@ -628,6 +682,19 @@ async def process_reminders(connection: Connection[DictCursor]) -> None:
                     if template.get("isNoReplyFollowUp")
                     else [a for a in raw_appointments if _matches_template(a, template)]
                 )
+
+                today = now_business().date()
+                current_appointments = [
+                    a
+                    for a in pending_appointments
+                    if not _is_outdated_by_holiday(a, template, today)
+                ]
+                outdated_count = len(pending_appointments) - len(current_appointments)
+                if outdated_count:
+                    logger.info(
+                        f"Template [{template_name}]: skipped {outdated_count} appointment(s) because a holiday held the reminder past the day it describes."
+                    )
+                pending_appointments = current_appointments
 
                 is_standard = not template.get(
                     "isNoReplyFollowUp"
@@ -957,7 +1024,7 @@ async def handle_incoming_reply(
                 confirmation_reply_text = format_message(
                     context["confirmationReply"], context
                 )
-                await send_sms(phone_number, confirmation_reply_text)
+                await send_sms(phone_number, confirmation_reply_text, is_reply=True)
                 logger.info(f"Sent confirmation reply to {phone_number}.")
 
             cursor.execute(
@@ -1166,10 +1233,15 @@ async def reminder_cron():
         await asyncio.sleep(900)
 
 
-async def send_sms(to: str, body: str) -> str | None:
+async def send_sms(to: str, body: str, *, is_reply: bool = False) -> str | None:
+    """Sends a text. Only replies go out on a no-text holiday."""
     try:
         data = await asyncio.to_thread(
-            get_quo_client().send_text, body, to, mark_done=True
+            get_quo_client().send_text,
+            body,
+            to,
+            mark_done=True,
+            allow_on_holiday=is_reply,
         )
         return (data or {}).get("id")
     except requests.HTTPError as e:

@@ -128,9 +128,11 @@ export function AppointmentReminderTimeline({
 									{item.condition && (
 										<span className="ml-1 font-normal">({item.condition})</span>
 									)}
-									{item.quietAdjusted && (
+									{(item.holidayAdjusted || item.quietAdjusted) && (
 										<span className="ml-1 font-normal italic">
-											(adj. for quiet hours)
+											{item.holidayAdjusted
+												? "(adj. for holiday)"
+												: "(adj. for quiet hours)"}
 										</span>
 									)}
 								</>

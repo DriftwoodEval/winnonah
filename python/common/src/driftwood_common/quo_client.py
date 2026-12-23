@@ -23,6 +23,7 @@ from tenacity import (
 )
 
 from driftwood_common.constants import BUSINESS_TIMEZONE
+from driftwood_common.holidays import NoTextHolidayError, current_no_text_holiday
 from driftwood_common.quo import (
     API_BASE,
     InvalidPhoneNumberError,
@@ -325,8 +326,17 @@ class QuoClient:
         from_number: str | None = None,
         user_blame: str | None = None,
         mark_done: bool = False,
+        allow_on_holiday: bool = False,
     ) -> dict | None:
-        """Sends text. Retries on network errors. Fails fast on payment errors."""
+        """Sends text. Retries on network errors. Fails fast on payment errors.
+
+        Raises NoTextHolidayError on a no-text holiday unless
+        `allow_on_holiday` is set, which is for replies to someone who texted us.
+        """
+        holiday = current_no_text_holiday(self.business_timezone)
+        if holiday and not allow_on_holiday:
+            raise NoTextHolidayError(holiday)
+
         sender = from_number or self.main_number or self._phone_number_id
         if sender is None:
             raise ValueError("No from_number given and the client has no sending line")

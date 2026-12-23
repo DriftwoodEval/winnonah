@@ -34,9 +34,12 @@ def get_quo_client() -> QuoClient:
 
 
 async def send_sms(to: str, body: str) -> None:
+    """Replies to someone who texted the greeter line, holidays included."""
     logger.debug(f"Sending SMS to {to} from {OPENPHONE_GREETER_NUMBER_ID}: {body!r}")
     try:
-        await asyncio.to_thread(get_quo_client().send_text, body, to)
+        await asyncio.to_thread(
+            get_quo_client().send_text, body, to, allow_on_holiday=True
+        )
         logger.info(f"SMS sent to {to}")
     except Exception as e:
         logger.error(f"Failed to send SMS to {to}: {e}")
