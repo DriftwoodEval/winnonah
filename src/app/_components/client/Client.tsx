@@ -618,11 +618,11 @@ export function Client({
 										/>
 									)}
 
+									<ClientNoteEditor clientId={client.id} readOnly={readOnly} />
+
 									{!isNotesOnlyClientId(client.id) && (
 										<ClientReports clientId={client.id} />
 									)}
-
-									<ClientNoteEditor clientId={client.id} readOnly={readOnly} />
 
 									{isNotesOnlyClientId(client.id) && (
 										<div className="flex w-full items-center justify-between rounded-md border p-3">
