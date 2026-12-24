@@ -219,7 +219,10 @@ export function ReportsLegend() {
 export function useReportMutations() {
 	const utils = api.useUtils();
 	const options = {
-		onSuccess: () => void utils.reports.list.invalidate(),
+		onSuccess: () => {
+			void utils.reports.list.invalidate();
+			void utils.reports.getByClientId.invalidate();
+		},
 		onError: (e: { message: string }) =>
 			toast.error("Failed", { description: e.message }),
 	};

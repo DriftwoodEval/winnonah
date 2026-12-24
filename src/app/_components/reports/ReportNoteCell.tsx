@@ -72,6 +72,7 @@ export function ReportNoteCell({
 	const setNote = api.reports.setNote.useMutation({
 		onSuccess: () => {
 			void utils.reports.list.invalidate();
+			void utils.reports.getByClientId.invalidate();
 			void utils.reports.noteHistory.invalidate({ id: reportId });
 		},
 		onError: (e) => toast.error("Failed", { description: e.message }),

@@ -119,7 +119,7 @@ function EvalLine({ r }: { r: Report }) {
 
 // A checkbox that says what it sets. Users without the permission for that
 // checkbox see a badge when it is checked and nothing otherwise.
-function LabeledCheckbox({
+export function LabeledCheckbox({
 	report: r,
 	field,
 	label,
@@ -209,26 +209,97 @@ export function SectionReportCard({
 }
 
 /**
+ * When the writer finished, with the buttons that move a report along: writer
+ * done, approve, and undoing either. Shows only what the user may do.
+ */
+export function ReportProgressActions({ report: r }: { report: Report }) {
+	const { markComplete, approve, unapprove } = useReportMutations();
+	const perms = useReportPermissions();
+	const canEditWriting = r.isMine || perms.editAny;
+	const canChangeApproval = perms.approve && !r.archivedAt;
+
+	return (
+		<div className="flex flex-wrap items-center gap-2 empty:hidden">
+			{r.writerCompletedAt && (
+				<span className="text-xs">
+					Writer done {formatReportDate(r.writerCompletedAt)}
+				</span>
+			)}
+			{canEditWriting && (
+				<Button
+					onClick={() =>
+						markComplete.mutate({ id: r.id, complete: !r.writerCompletedAt })
+					}
+					size="xs"
+					variant={r.writerCompletedAt ? "ghost" : "default"}
+				>
+					{r.writerCompletedAt ? "Undo" : "Mark writer done"}
+				</Button>
+			)}
+			{canChangeApproval && canApprove(r) && (
+				<Button onClick={() => approve.mutate({ id: r.id })} size="xs">
+					Approve
+				</Button>
+			)}
+			{canChangeApproval && r.status === "approved" && (
+				<Button
+					onClick={() => unapprove.mutate({ id: r.id })}
+					size="xs"
+					variant="ghost"
+				>
+					Undo approval
+				</Button>
+			)}
+		</div>
+	);
+}
+
+/** Archives a report, or restores an archived one. Approvers only. */
+export function ReportArchiveButton({ report: r }: { report: Report }) {
+	const { archive, unarchive } = useReportMutations();
+	const perms = useReportPermissions();
+	if (!perms.approve) return null;
+
+	return (
+		<div className="flex justify-end">
+			{r.archivedAt ? (
+				<Button
+					onClick={() => unarchive.mutate({ id: r.id })}
+					size="xs"
+					variant="ghost"
+				>
+					Restore
+				</Button>
+			) : (
+				<Button
+					onClick={() => archive.mutate({ id: r.id })}
+					size="xs"
+					variant="destructive"
+				>
+					Archive
+				</Button>
+			)}
+		</div>
+	);
+}
+
+/**
  * A report on the Reports page at narrow widths, with everything the table
  * columns show. In select mode the whole card toggles selection.
  */
 export function ReportCard({
 	report: r,
-	tab,
 	billingFields,
 	selectMode,
 	selected,
 	onToggleSelect,
 }: {
 	report: Report;
-	tab: "active" | "archived";
 	billingFields: { key: BillingField; label: string }[];
 	selectMode: boolean;
 	selected: boolean;
 	onToggleSelect: () => void;
 }) {
-	const { markComplete, approve, unapprove, archive, unarchive } =
-		useReportMutations();
 	const perms = useReportPermissions();
 	const canEditWriting = r.isMine || perms.editAny;
 	const dim = !r.clientActive && "opacity-50";
@@ -268,49 +339,7 @@ export function ReportCard({
 					{r.claimedAt ? formatReportDate(r.claimedAt) : "-"}
 				</Field>
 			</div>
-			<div className="flex flex-wrap items-center gap-2">
-				{r.writerCompletedAt ? (
-					<>
-						<span className="text-xs">
-							Writer done {formatReportDate(r.writerCompletedAt)}
-						</span>
-						{canEditWriting && (
-							<Button
-								onClick={() =>
-									markComplete.mutate({ id: r.id, complete: false })
-								}
-								size="xs"
-								variant="ghost"
-							>
-								Undo
-							</Button>
-						)}
-					</>
-				) : (
-					canEditWriting && (
-						<Button
-							onClick={() => markComplete.mutate({ id: r.id, complete: true })}
-							size="xs"
-						>
-							Mark writer done
-						</Button>
-					)
-				)}
-				{perms.approve && tab === "active" && canApprove(r) && (
-					<Button onClick={() => approve.mutate({ id: r.id })} size="xs">
-						Approve
-					</Button>
-				)}
-				{perms.approve && tab === "active" && r.status === "approved" && (
-					<Button
-						onClick={() => unapprove.mutate({ id: r.id })}
-						size="xs"
-						variant="ghost"
-					>
-						Undo approval
-					</Button>
-				)}
-			</div>
+			<ReportProgressActions report={r} />
 			<div className="flex flex-wrap gap-x-4 gap-y-1">
 				{billingFields.map((f) => (
 					<LabeledCheckbox
@@ -322,27 +351,7 @@ export function ReportCard({
 				))}
 			</div>
 			<ReportNoteCell canEdit={canEditWriting} note={r.notes} reportId={r.id} />
-			{perms.approve && (
-				<div className="flex justify-end">
-					{tab === "archived" ? (
-						<Button
-							onClick={() => unarchive.mutate({ id: r.id })}
-							size="xs"
-							variant="ghost"
-						>
-							Restore
-						</Button>
-					) : (
-						<Button
-							onClick={() => archive.mutate({ id: r.id })}
-							size="xs"
-							variant="destructive"
-						>
-							Archive
-						</Button>
-					)}
-				</div>
-			)}
+			<ReportArchiveButton report={r} />
 		</div>
 	);
 }

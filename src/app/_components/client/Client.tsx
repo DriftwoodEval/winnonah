@@ -620,7 +620,7 @@ export function Client({
 
 									<ClientNoteEditor clientId={client.id} readOnly={readOnly} />
 
-									{!isNotesOnlyClientId(client.id) && (
+									{!readOnly && !isNotesOnlyClientId(client.id) && (
 										<ClientReports clientId={client.id} />
 									)}
 

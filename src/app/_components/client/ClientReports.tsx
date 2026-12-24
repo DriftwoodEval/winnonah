@@ -1,5 +1,10 @@
 "use client";
 
+import {
+	LabeledCheckbox,
+	ReportArchiveButton,
+	ReportProgressActions,
+} from "@components/reports/ReportCards";
 import { ReportNoteCell } from "@components/reports/ReportNoteCell";
 import {
 	Field,
@@ -7,7 +12,8 @@ import {
 	PaidBadge,
 	type Report,
 	StatusBadge,
-	writerDisplay,
+	useReportPermissions,
+	WriterCell,
 } from "@components/reports/report-shared";
 import { ErrorState } from "@components/shared/ErrorState";
 import { Badge } from "@ui/badge";
@@ -26,6 +32,7 @@ function dateOrDash(date: Date | null) {
 }
 
 function ClientReport({ report: r }: { report: Report }) {
+	const { editAny } = useReportPermissions();
 	const { data: config } = api.reportQueue.getConfig.useQuery();
 	const secondReview = config?.secondReviewLabel ?? "Second review";
 	const checks: { key: ReportField; label: string }[] = [
@@ -45,13 +52,6 @@ function ClientReport({ report: r }: { report: Report }) {
 				{r.archivedAt && <Badge variant="outline">Archived</Badge>}
 				{r.asdAdhd && <Badge variant="secondary">{r.asdAdhd}</Badge>}
 				{r.selfWritten && <Badge variant="outline">self</Badge>}
-				{checks
-					.filter((check) => r[check.key])
-					.map((check) => (
-						<Badge key={check.key} variant="secondary">
-							{check.label}
-						</Badge>
-					))}
 				<PaidBadge paidDate={r.paidDate} />
 			</div>
 			<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -62,22 +62,37 @@ function ClientReport({ report: r }: { report: Report }) {
 						: "-"}
 				</Field>
 				<Field label="Writer">
-					{writerDisplay(r.writerName, r.writerEmail) ?? "Unclaimed"}
+					<WriterCell report={r} />
 				</Field>
 				<Field label="Claimed on">{dateOrDash(r.claimedAt)}</Field>
-				<Field label="Writer done">{dateOrDash(r.writerCompletedAt)}</Field>
 				<Field label="Approved on">{dateOrDash(r.approvedAt)}</Field>
 			</div>
+			<ReportProgressActions report={r} />
+			<div className="flex flex-wrap gap-x-4 gap-y-1 empty:hidden">
+				{checks.map((check) => (
+					<LabeledCheckbox
+						field={check.key}
+						key={check.key}
+						label={check.label}
+						report={r}
+					/>
+				))}
+			</div>
 			<Field label="Notes">
-				<ReportNoteCell canEdit={false} note={r.notes} reportId={r.id} />
+				<ReportNoteCell
+					canEdit={r.isMine || editAny}
+					note={r.notes}
+					reportId={r.id}
+				/>
 			</Field>
+			<ReportArchiveButton report={r} />
 		</li>
 	);
 }
 
 /**
- * Read-only view of a client's reports, for users who can open the Reports
- * (beta) page. Renders nothing when there are no reports the user may see.
+ * A client's reports with the same controls as the Reports (beta) page, for
+ * users who can open that page. Renders nothing when there are no reports the user may see.
  */
 export function ClientReports({ clientId }: { clientId: number }) {
 	const { data: session } = useSession();
