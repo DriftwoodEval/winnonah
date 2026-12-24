@@ -107,9 +107,11 @@ async function reconcileReports(ctx: AuthedContext) {
 	if (now - lastReconcileAt < RECONCILE_THROTTLE_MS) return;
 	lastReconcileAt = now;
 
-	await Promise.allSettled([
+	await Promise.all([
 		reconcileReportQueueState(ctx),
-		syncPunchData(ctx),
+		syncPunchData(ctx).catch((error) => {
+			ctx.logger.error(error, "Punch list sync failed on Reports load");
+		}),
 	]);
 }
 
@@ -600,8 +602,8 @@ export const reportsRouter = createTRPCRouter({
 			} catch (error) {
 				ctx.logger.error(error, "Failed to mirror billing field to punch list");
 			}
-			// Drop the punch-list cache so syncPunchData reads the value we just
-			// wrote out, not a stale copy that would revert this edit.
+			// Drop the punch-list cache so pages reading it show the value we just
+			// wrote out.
 			await invalidateCache(ctx, CACHE_KEY_PUNCHLIST);
 
 			return { success: true };

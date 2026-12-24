@@ -18,7 +18,7 @@ import { chunk } from "es-toolkit/array";
 import { OAuth2Client } from "google-auth-library";
 import type { Session } from "next-auth";
 import { env } from "~/env";
-import { fetchWithCache, invalidateCache } from "~/lib/cache";
+import { invalidateCache } from "~/lib/cache";
 import {
 	ALLOWED_ASD_ADHD_VALUES,
 	BUSINESS_TIMEZONE,
@@ -902,7 +902,7 @@ const REVIEW_COLOR_NONE = { red: 1, green: 1, blue: 1 };
  * Mirror a report's second-review state into the punch list, matching how
  * getSecondReviewColors reads it back: the "MCS Review Needed" cell's
  * background goes red when needed, green when done, white otherwise, and its
- * text is "TRUE" when either box is checked, "FALSE" when neither is.
+ * checkbox is ticked when the review is needed or done.
  * Best-effort: callers log and swallow failures since the DB is the source of
  * truth.
  */
@@ -970,9 +970,10 @@ export const updatePunchSecondReview = async (
 									{
 										values: [
 											{
+												// A checkbox cell only renders as a box for a real
+												// boolean; text shows up as the word instead.
 												userEnteredValue: {
-													stringValue:
-														state.needed || state.done ? "TRUE" : "FALSE",
+													boolValue: state.needed || state.done,
 												},
 												userEnteredFormat: { backgroundColor },
 											},
@@ -1039,9 +1040,9 @@ const PUNCH_SYNC_THROTTLE_MS = 60_000;
 let lastPunchSyncAt = 0;
 
 /**
- * Runs `syncPunchData` at most once per window. The sync reads the punch list
- * cache (60s), so running it more often only repeats the same work. Returns
- * how many database updates it made, or null when the window skipped it.
+ * Runs `syncPunchData` at most once per window, since each run reads the whole
+ * punch list from Google. Returns how many database updates it made, or null
+ * when the window skipped it.
  */
 export const syncPunchDataThrottled = async (
 	ctx: Context & { session: Session },
@@ -1064,12 +1065,9 @@ export const syncPunchData = async (
 	const ctx = { ...requestCtx, session: await getServiceSession() };
 	// The three reads are independent, so fetch them together.
 	const [allPunchData, secondReviewColors, openReports] = await Promise.all([
-		fetchWithCache(
-			ctx,
-			CACHE_KEY_PUNCHLIST,
-			() => getPunchData(ctx.session),
-			60,
-		),
+		// Read live, not through the punch list cache: a stale copy would miss
+		// recent sheet edits and disagree with the live cell colors.
+		getPunchData(ctx.session),
 		getSecondReviewColors(ctx.session),
 		// Current billing/review state of every open report, to skip no-op writes.
 		db
