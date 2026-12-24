@@ -4402,8 +4402,8 @@ _PUNCHLIST_REPORT_FIELDS = {
     ),
 }
 
-# The second review is tracked by the cell color of this column, not its text:
-# red means the review is needed, green means it is done.
+# The second review is tracked by this column's checkbox and cell color: a ticked
+# box or red means the review is needed, green means it is done.
 _PUNCHLIST_SECOND_REVIEW_HEADER = "MCS Review Needed"
 _SECOND_REVIEW_NEEDED_FIELD = (
     "secondReviewNeeded",
@@ -4415,6 +4415,16 @@ _SECOND_REVIEW_DONE_FIELD = (
     "secondReviewDoneAt",
     "secondReviewDoneByEmail",
 )
+
+
+def _punch_cell_is_checked(value: str) -> bool:
+    return value.strip().upper() == "TRUE"
+
+
+def second_review_from_cell(color: str | None, *, ticked: bool) -> tuple[bool, bool]:
+    """Return (needed, done) for a second-review punch-list cell. A done review
+    was also needed. Matches `secondReviewFromCell` in the EMR's google.ts."""
+    return ticked or color is not None, color == "green"
 
 
 @provide_connection
@@ -4429,14 +4439,19 @@ def sync_punchlist_to_db(
     rows. Only cells that are non-empty and differ from the DB are written. A
     report cell counts as checked only when it is exactly "TRUE"
     (case-insensitive), matching how piecework reads the sheet. The second review
-    is read from the "MCS Review Needed" cell color instead: red sets "needed",
-    green sets "done", and any other color clears both. Small
+    is read from the "MCS Review Needed" checkbox and cell color: a ticked box or
+    red sets "needed", green sets "needed" and "done", and an unticked box with
+    any other color clears both. Small
     last-writer races with an in-app edit are possible and acceptable for the
     transition; the whole mirror is removed with the sheet.
 
     Returns the number of fields changed.
     """
-    headers = list(_PUNCHLIST_CLIENT_FIELDS) + list(_PUNCHLIST_REPORT_FIELDS)
+    headers = [
+        *_PUNCHLIST_CLIENT_FIELDS,
+        *_PUNCHLIST_REPORT_FIELDS,
+        _PUNCHLIST_SECOND_REVIEW_HEADER,
+    ]
     rows_by_client = utils.google.get_punchlist_rows(headers)
     second_review_colors = utils.google.get_punchlist_review_colors(
         _PUNCHLIST_SECOND_REVIEW_HEADER
@@ -4502,14 +4517,16 @@ def sync_punchlist_to_db(
             for header, fields in _PUNCHLIST_REPORT_FIELDS.items():
                 raw = cols.get(header)
                 if raw is not None:
-                    wanted.append((fields, 1 if raw.strip().upper() == "TRUE" else 0))
+                    wanted.append((fields, int(_punch_cell_is_checked(raw))))
             if client_key in second_review_colors:
-                color = second_review_colors[client_key]
-                # A finished (green) review was also needed.
-                wanted.append(
-                    (_SECOND_REVIEW_NEEDED_FIELD, int(color in ("red", "green")))
+                needed, done = second_review_from_cell(
+                    second_review_colors[client_key],
+                    ticked=_punch_cell_is_checked(
+                        cols.get(_PUNCHLIST_SECOND_REVIEW_HEADER, "")
+                    ),
                 )
-                wanted.append((_SECOND_REVIEW_DONE_FIELD, int(color == "green")))
+                wanted.append((_SECOND_REVIEW_NEEDED_FIELD, int(needed)))
+                wanted.append((_SECOND_REVIEW_DONE_FIELD, int(done)))
             sheet_values = {fields[0]: value for fields, value in wanted}
             # Billing or reviewing a report means the writer has finished it.
             if (

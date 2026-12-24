@@ -34,6 +34,7 @@ from utils.database import (
     put_client_contacts_in_db,
     put_client_insurance_policies_in_db,
     put_clients_in_db,
+    second_review_from_cell,
     set_referral_fax_date,
     sync_client_outstanding_balances,
     update_client_medicaid_eligibility,
@@ -1629,3 +1630,17 @@ class TestSendAdminReviewReminderEmails:
         first, second = (c.kwargs["message_text"] for c in send.call_args_list)
         assert first.startswith("Pat Boss set a reminder")
         assert second.startswith("Your reminder")
+
+
+@pytest.mark.parametrize(
+    ("color", "ticked", "expected"),
+    [
+        (None, False, (False, False)),
+        (None, True, (True, False)),
+        ("red", False, (True, False)),
+        ("green", True, (True, True)),
+        ("green", False, (True, True)),
+    ],
+)
+def test_second_review_from_cell(color, ticked, expected):
+    assert second_review_from_cell(color, ticked=ticked) == expected
