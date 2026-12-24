@@ -89,7 +89,7 @@ import {
 	reminderPreviewValues,
 	sentQuestionnaires,
 } from "./data/questionnaires";
-import { reportsList } from "./data/reports";
+import { reportsByClientId, reportsList } from "./data/reports";
 import { LOG_APPS, listLines, listRuns } from "./data/runLogs";
 import {
 	schedulingFacetCounts,
@@ -379,6 +379,7 @@ export const FIXTURES: Fixtures = {
 	"evaluators.getArchived": [],
 	"evaluators.getAllSchoolDistricts": FAKE_DISTRICTS,
 	"reports.list": reportsList,
+	"reports.getByClientId": reportsByClientId,
 	"reportQueue.getConfig": {
 		defaultMaxClaimedReports: 2,
 		firstReviewLabel: "First review",

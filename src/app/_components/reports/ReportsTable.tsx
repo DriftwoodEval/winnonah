@@ -632,7 +632,6 @@ export function ReportsTable({
 							report={r}
 							selected={selectedIds.has(r.id)}
 							selectMode={selectMode}
-							tab={tab}
 						/>
 					))}
 				</div>
