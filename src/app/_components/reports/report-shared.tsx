@@ -86,6 +86,21 @@ export function writerDisplay(
 	return guess || null;
 }
 
+export function Field({
+	label,
+	children,
+}: {
+	label: string;
+	children: ReactNode;
+}) {
+	return (
+		<div className="flex flex-col gap-0.5">
+			<span className="text-xs text-muted-foreground">{label}</span>
+			{children}
+		</div>
+	);
+}
+
 export function LegendItem({
 	sample,
 	description,

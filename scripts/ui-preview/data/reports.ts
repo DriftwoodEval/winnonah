@@ -87,3 +87,9 @@ export function reportsList(raw: unknown) {
 			(input.kind !== "self" || r.selfWritten),
 	);
 }
+
+/** Mirrors `reports.getByClientId`: every report for one client, active and archived. */
+export function reportsByClientId(raw: unknown) {
+	const { clientId } = raw as { clientId: number };
+	return rows.filter((r) => r.clientId === clientId);
+}

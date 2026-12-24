@@ -52,6 +52,7 @@ import { EligibleEvaluatorsList } from "./appointments/EligibleEvaluatorsList";
 import { InPersonAssessmentsTable } from "./appointments/InPersonAssessmentsTable";
 import { ClientDetailsCard } from "./ClientDetailsCard";
 import { ClientHeader } from "./ClientHeader";
+import { ClientReports } from "./ClientReports";
 import { CommunicationTimeline } from "./communication/CommunicationTimeline";
 import { AdditionalInsuranceAppointmentsDisplay } from "./insurance/AdditionalInsuranceAppointmentsDisplay";
 import { InsuranceTab } from "./insurance/InsuranceTab";
@@ -615,6 +616,10 @@ export function Client({
 											clientHash={client.hash}
 											clientId={client.id}
 										/>
+									)}
+
+									{!isNotesOnlyClientId(client.id) && (
+										<ClientReports clientId={client.id} />
 									)}
 
 									<ClientNoteEditor clientId={client.id} readOnly={readOnly} />

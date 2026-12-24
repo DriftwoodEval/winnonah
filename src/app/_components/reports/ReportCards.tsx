@@ -20,6 +20,7 @@ import { ReportNoteCell } from "./ReportNoteCell";
 import {
 	ClientDriveLink,
 	canApprove,
+	Field,
 	formatReportDate,
 	isBethEvaluator,
 	PaidBadge,
@@ -112,15 +113,6 @@ function EvalLine({ r }: { r: Report }) {
 			{r.evalEvaluatorName
 				? evaluatorDisplayName(r.evalEvaluatorName)
 				: "no evaluator"}
-		</div>
-	);
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-	return (
-		<div className="flex flex-col gap-0.5">
-			<span className="text-xs text-muted-foreground">{label}</span>
-			{children}
 		</div>
 	);
 }
