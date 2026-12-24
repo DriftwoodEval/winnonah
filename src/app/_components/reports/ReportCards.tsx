@@ -233,7 +233,7 @@ export function ReportProgressActions({ report: r }: { report: Report }) {
 					size="xs"
 					variant={r.writerCompletedAt ? "ghost" : "default"}
 				>
-					{r.writerCompletedAt ? "Undo" : "Mark writer done"}
+					{r.writerCompletedAt ? "Undo writer done" : "Mark writer done"}
 				</Button>
 			)}
 			{canChangeApproval && canApprove(r) && (
