@@ -86,6 +86,21 @@ export function writerDisplay(
 	return guess || null;
 }
 
+export function Field({
+	label,
+	children,
+}: {
+	label: string;
+	children: ReactNode;
+}) {
+	return (
+		<div className="flex flex-col gap-0.5">
+			<span className="text-xs text-muted-foreground">{label}</span>
+			{children}
+		</div>
+	);
+}
+
 export function LegendItem({
 	sample,
 	description,
@@ -204,7 +219,10 @@ export function ReportsLegend() {
 export function useReportMutations() {
 	const utils = api.useUtils();
 	const options = {
-		onSuccess: () => void utils.reports.list.invalidate(),
+		onSuccess: () => {
+			void utils.reports.list.invalidate();
+			void utils.reports.getByClientId.invalidate();
+		},
 		onError: (e: { message: string }) =>
 			toast.error("Failed", { description: e.message }),
 	};

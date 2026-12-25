@@ -147,6 +147,128 @@ const MAX_FOLDER_DEPTH = 15;
 // hovering a report's folder link later the same day skips the walk up the tree.
 const FOLDER_CACHE_SECONDS = 2 * 60 * 60;
 
+/**
+ * Limits a query to the reports a user may see. Without view-all, that is only
+ * their own active reports.
+ */
+function visibleReports(user: AuthedContext["session"]["user"]): SQL[] {
+	if (hasPermission(user.permissions, "reports:view-all")) return [];
+	// Reports claimed before the user was linked only carry an email.
+	const isOwn = eq(reports.writerUserId, user.id);
+	return [
+		isNull(reports.archivedAt),
+		(user.email ? or(isOwn, eq(reports.writerEmail, user.email)) : undefined) ??
+			isOwn,
+		// "pending" reports (folder not yet in the writing queue) have no
+		// writer to be theirs.
+		ne(reports.status, "pending"),
+	];
+}
+
+/** The matching reports the current user may see, with client, writer and eval details. */
+async function selectReports(ctx: AuthedContext, where: SQL[]) {
+	const { user } = ctx.session;
+
+	// Reports claimed before the user was linked (or written outside the app)
+	// only carry an email; match it back to a user so we can show a name.
+	const writerByEmail = alias(users, "writer_by_email");
+
+	// A report is keyed to the client, not one appointment, so the eval date
+	// shown is the client's most recent qualifying eval appointment that has
+	// already started (future appointments are ignored), mirroring
+	// the rule that spawns the report row (reconcile_reports_from_appointments
+	// in python/utils/database.py).
+	const isReportEvalAppointment = sql`
+		${appointments.clientId} = ${reports.clientId}
+		AND (
+			${appointments.daEval} IN ('EVAL', 'DAEVAL')
+			OR (${appointments.daEval} = 'DA' AND ${appointments.asdAdhd} = 'ADHD')
+		)
+		AND ${appointments.cancelled} = 0
+		AND ${appointments.rescheduled} = 0
+		AND ${appointments.placeholder} = 0
+		AND ${appointments.billingOnly} = 0
+		AND ${appointments.startTime} <= ${new Date()}`;
+	const evalAppointmentAt = sql<Date | null>`(
+		SELECT MAX(${appointments.startTime})
+		FROM ${appointments}
+		WHERE ${isReportEvalAppointment}
+	)`;
+	// The evaluator on that same (most recent) eval appointment.
+	const evalEvaluatorName = sql<string | null>`(
+		SELECT ${evaluators.providerName}
+		FROM ${appointments}
+		JOIN ${evaluators} ON ${evaluators.npi} = ${appointments.evaluatorNpi}
+		WHERE ${isReportEvalAppointment}
+		ORDER BY ${appointments.startTime} DESC
+		LIMIT 1
+	)`;
+
+	const rows = await ctx.db
+		.select({
+			id: reports.id,
+			clientId: reports.clientId,
+			clientFullName: clients.fullName,
+			clientHash: clients.hash,
+			clientDriveId: clients.driveId,
+			clientActive: clients.status,
+			clientAutismStop: clients.autismStop,
+			clientPause: clients.pause,
+			clientOutstandingBalance: clients.outstandingBalance,
+			clientColor: clients.color,
+			asdAdhd: reports.asdAdhd,
+			selfWritten: reports.selfWritten,
+			billablePiecework: reports.billablePiecework,
+			status: reports.status,
+			writerUserId: reports.writerUserId,
+			writerEmail: reports.writerEmail,
+			writerName: users.name,
+			writerEmailName: writerByEmail.name,
+			evaluatorName: evaluators.providerName,
+			folderId: reports.folderId,
+			folderName: reports.folderName,
+			evalAppointmentAt,
+			evalEvaluatorName,
+			notes: reports.notes,
+			claimedAt: reports.claimedAt,
+			writerCompletedAt: reports.writerCompletedAt,
+			approvedAt: reports.approvedAt,
+			// Date the piecework payment covering this client ran.
+			paidDate: pieceworkReportTracking.trackedDate,
+			billed: reports.billed,
+			firstReviewDone: reports.firstReviewDone,
+			secondReviewNeeded: reports.secondReviewNeeded,
+			secondReviewDone: reports.secondReviewDone,
+			source: reports.source,
+			archivedAt: reports.archivedAt,
+			createdAt: reports.createdAt,
+		})
+		.from(reports)
+		.innerJoin(clients, eq(reports.clientId, clients.id))
+		.leftJoin(users, eq(reports.writerUserId, users.id))
+		.leftJoin(writerByEmail, eq(reports.writerEmail, writerByEmail.email))
+		.leftJoin(evaluators, eq(reports.evaluatorNpi, evaluators.npi))
+		.leftJoin(
+			pieceworkReportTracking,
+			eq(pieceworkReportTracking.clientId, reports.clientId),
+		)
+		.where(and(...where, ...visibleReports(user)))
+		// Oldest eval first, so the longest-waiting report is at the top.
+		// Rows with no eval date (queue-folder-only) sort last.
+		.orderBy(
+			sql`${evalAppointmentAt} IS NULL`,
+			sql`${evalAppointmentAt} ASC`,
+			desc(reports.createdAt),
+		);
+
+	return rows.map(({ writerEmailName, ...r }) => ({
+		...r,
+		writerName: r.writerName ?? writerEmailName,
+		paidDate: reportPaidDate(r.paidDate, r.writerCompletedAt),
+		isMine: r.writerUserId === user.id,
+	}));
+}
+
 export const reportsRouter = createTRPCRouter({
 	list: protectedProcedure
 		.input(
@@ -158,10 +280,12 @@ export const reportsRouter = createTRPCRouter({
 		.query(async ({ ctx, input }) => {
 			assertReportsPage(ctx.session.user);
 			await reconcileReports(ctx);
-			const { user } = ctx.session;
-			const viewAll = hasPermission(user.permissions, "reports:view-all");
 
 			// Without view-all, a user only sees their own active reports.
+			const viewAll = hasPermission(
+				ctx.session.user.permissions,
+				"reports:view-all",
+			);
 			const tab = viewAll ? input.tab : "active";
 
 			const where: SQL[] = [
@@ -171,117 +295,15 @@ export const reportsRouter = createTRPCRouter({
 			];
 			if (input.kind === "pool") where.push(eq(reports.selfWritten, false));
 			if (input.kind === "self") where.push(eq(reports.selfWritten, true));
-			if (!viewAll) {
-				// Reports claimed before the user was linked only carry an email.
-				const isOwn = eq(reports.writerUserId, user.id);
-				where.push(
-					(user.email
-						? or(isOwn, eq(reports.writerEmail, user.email))
-						: undefined) ?? isOwn,
-				);
-				// "pending" reports (folder not yet in the writing queue) have no
-				// writer to be theirs.
-				where.push(ne(reports.status, "pending"));
-			}
+			return selectReports(ctx, where);
+		}),
 
-			// Reports claimed before the user was linked (or written outside the app)
-			// only carry an email; match it back to a user so we can show a name.
-			const writerByEmail = alias(users, "writer_by_email");
-
-			// A report is keyed to the client, not one appointment, so the eval date
-			// shown is the client's most recent qualifying eval appointment that has
-			// already started (future appointments are ignored), mirroring
-			// the rule that spawns the report row (reconcile_reports_from_appointments
-			// in python/utils/database.py).
-			const isReportEvalAppointment = sql`
-				${appointments.clientId} = ${reports.clientId}
-				AND (
-					${appointments.daEval} IN ('EVAL', 'DAEVAL')
-					OR (${appointments.daEval} = 'DA' AND ${appointments.asdAdhd} = 'ADHD')
-				)
-				AND ${appointments.cancelled} = 0
-				AND ${appointments.rescheduled} = 0
-				AND ${appointments.placeholder} = 0
-				AND ${appointments.billingOnly} = 0
-				AND ${appointments.startTime} <= ${new Date()}`;
-			const evalAppointmentAt = sql<Date | null>`(
-				SELECT MAX(${appointments.startTime})
-				FROM ${appointments}
-				WHERE ${isReportEvalAppointment}
-			)`;
-			// The evaluator on that same (most recent) eval appointment.
-			const evalEvaluatorName = sql<string | null>`(
-				SELECT ${evaluators.providerName}
-				FROM ${appointments}
-				JOIN ${evaluators} ON ${evaluators.npi} = ${appointments.evaluatorNpi}
-				WHERE ${isReportEvalAppointment}
-				ORDER BY ${appointments.startTime} DESC
-				LIMIT 1
-			)`;
-
-			const rows = await ctx.db
-				.select({
-					id: reports.id,
-					clientId: reports.clientId,
-					clientFullName: clients.fullName,
-					clientHash: clients.hash,
-					clientDriveId: clients.driveId,
-					clientActive: clients.status,
-					clientAutismStop: clients.autismStop,
-					clientPause: clients.pause,
-					clientOutstandingBalance: clients.outstandingBalance,
-					clientColor: clients.color,
-					asdAdhd: reports.asdAdhd,
-					selfWritten: reports.selfWritten,
-					billablePiecework: reports.billablePiecework,
-					status: reports.status,
-					writerUserId: reports.writerUserId,
-					writerEmail: reports.writerEmail,
-					writerName: users.name,
-					writerEmailName: writerByEmail.name,
-					evaluatorName: evaluators.providerName,
-					folderId: reports.folderId,
-					folderName: reports.folderName,
-					evalAppointmentAt,
-					evalEvaluatorName,
-					notes: reports.notes,
-					claimedAt: reports.claimedAt,
-					writerCompletedAt: reports.writerCompletedAt,
-					approvedAt: reports.approvedAt,
-					// Date the piecework payment covering this client ran.
-					paidDate: pieceworkReportTracking.trackedDate,
-					billed: reports.billed,
-					firstReviewDone: reports.firstReviewDone,
-					secondReviewNeeded: reports.secondReviewNeeded,
-					secondReviewDone: reports.secondReviewDone,
-					source: reports.source,
-					archivedAt: reports.archivedAt,
-					createdAt: reports.createdAt,
-				})
-				.from(reports)
-				.innerJoin(clients, eq(reports.clientId, clients.id))
-				.leftJoin(users, eq(reports.writerUserId, users.id))
-				.leftJoin(writerByEmail, eq(reports.writerEmail, writerByEmail.email))
-				.leftJoin(evaluators, eq(reports.evaluatorNpi, evaluators.npi))
-				.leftJoin(
-					pieceworkReportTracking,
-					eq(pieceworkReportTracking.clientId, reports.clientId),
-				)
-				.where(and(...where))
-				// Oldest eval first, so the longest-waiting report is at the top.
-				// Rows with no eval date (queue-folder-only) sort last.
-				.orderBy(
-					sql`${evalAppointmentAt} IS NULL`,
-					sql`${evalAppointmentAt} ASC`,
-					desc(reports.createdAt),
-				);
-
-			return rows.map(({ writerEmailName, ...r }) => ({
-				...r,
-				writerName: r.writerName ?? writerEmailName,
-				paidDate: reportPaidDate(r.paidDate, r.writerCompletedAt),
-				isMine: r.writerUserId === user.id,
-			}));
+	// One client's reports, active and archived, for the client page.
+	getByClientId: protectedProcedure
+		.input(z.object({ clientId: z.number() }))
+		.query(({ ctx, input }) => {
+			assertReportsPage(ctx.session.user);
+			return selectReports(ctx, [eq(reports.clientId, input.clientId)]);
 		}),
 
 	// Full Drive path of a report's client folder, for the folder link's hover.
