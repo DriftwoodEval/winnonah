@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
+from typing import NamedTuple
 
 import pandas as pd
 from dateutil import parser as dtparser
@@ -533,61 +534,102 @@ def update_file_content(file_id: str, content: bytes, mime_type: str) -> None:
     service.files().update(fileId=file_id, media_body=media).execute()
 
 
-def get_drive_folder_location(folder_id: str) -> tuple[str, str | None]:
-    """Return a Drive folder's current (name, parent folder ID)."""
-    service = get_drive_service()
-    meta = service.files().get(fileId=folder_id, fields="parents, name").execute()
-    parents = meta.get("parents", [])
-    return meta["name"], parents[0] if parents else None
+class FolderFiling(NamedTuple):
+    """Why a client's Drive folder is where it is, saved on the folder itself.
 
-
-def move_drive_folder(
-    folder_id: str, dest_folder_id: str
-) -> tuple[bool, str, str | None]:
-    """Move a Drive folder (e.g. a client folder) to a new parent folder.
-
-    Checks the folder's current parents on Drive (not any cached state) before
-    moving, since folders can be moved by staff or other jobs outside our control.
-    Returns (moved, current_name, previous_parent_id). moved is False if it was
-    already in dest_folder_id, which is then also the previous parent.
+    Stored in the folder's private `appProperties`, which only this app can see.
     """
-    current_name, previous_parent_id = get_drive_folder_location(folder_id)
-    if previous_parent_id == dest_folder_id:
-        return False, current_name, previous_parent_id
-    get_drive_service().files().update(
-        fileId=folder_id,
-        addParents=dest_folder_id,
-        removeParents=previous_parent_id or "",
-        fields="id, parents",
-    ).execute()
-    return True, current_name, previous_parent_id
+
+    appointment_id: str
+    # The parent folder it was in before being filed for the appointment.
+    origin_id: str | None
+    # The parent folder it was filed into.
+    placed_id: str | None
 
 
-def get_drive_names(file_ids: list[str]) -> dict[str, str]:
-    """Look up the current names of Drive files or folders, keyed by ID.
+class DriveFolder(NamedTuple):
+    id: str
+    name: str
+    parent_id: str | None
+    filing: FolderFiling | None
+
+
+_FOLDER_FIELDS = "name, parents, appProperties"
+
+
+def _parse_drive_folder(folder_id: str, meta: dict) -> DriveFolder:
+    properties = meta.get("appProperties", {})
+    appointment_id = properties.get("filedAppointmentId")
+    filing = None
+    if appointment_id:
+        filing = FolderFiling(
+            appointment_id,
+            properties.get("filedOriginId"),
+            properties.get("filedPlacedId"),
+        )
+    parents = meta.get("parents", [])
+    return DriveFolder(folder_id, meta["name"], parents[0] if parents else None, filing)
+
+
+def get_drive_folder(folder_id: str) -> DriveFolder:
+    """Read a folder's current state from Drive."""
+    service = get_drive_service()
+    meta = service.files().get(fileId=folder_id, fields=_FOLDER_FIELDS).execute()
+    return _parse_drive_folder(folder_id, meta)
+
+
+def get_drive_folders(folder_ids: list[str]) -> dict[str, DriveFolder]:
+    """Read the current state of several Drive folders, keyed by ID.
 
     IDs that can't be read are logged and left out of the result.
     """
-    names: dict[str, str] = {}
+    folders: dict[str, DriveFolder] = {}
 
     def callback(request_id, response, exception):
         if exception:
-            logger.warning(f"Could not read Drive name for {request_id}: {exception}")
+            logger.warning(f"Could not read Drive folder {request_id}: {exception}")
         else:
-            names[request_id] = response["name"]
+            folders[request_id] = _parse_drive_folder(request_id, response)
 
     service = get_drive_service()
-    unique_ids = list(dict.fromkeys(file_ids))
+    unique_ids = list(dict.fromkeys(folder_ids))
     # Drive accepts at most 100 calls per batch request.
     for start in range(0, len(unique_ids), 100):
         batch = service.new_batch_http_request(callback=callback)
-        for file_id in unique_ids[start : start + 100]:
+        for folder_id in unique_ids[start : start + 100]:
             batch.add(
-                service.files().get(fileId=file_id, fields="name"),
-                request_id=file_id,
+                service.files().get(fileId=folder_id, fields=_FOLDER_FIELDS),
+                request_id=folder_id,
             )
         batch.execute()
-    return names
+    return folders
+
+
+def file_drive_folder(
+    folder: DriveFolder,
+    name: str,
+    parent_id: str | None,
+    filing: FolderFiling | None,
+) -> None:
+    """Set a folder's name, parent folder and filing record in a single request, so
+    the record always matches where the folder is. A filing of None erases it."""
+    params: dict = {}
+    if parent_id and parent_id != folder.parent_id:
+        params["addParents"] = parent_id
+        if folder.parent_id:
+            params["removeParents"] = folder.parent_id
+    # Drive deletes a property whose value is null.
+    properties = {
+        "filedAppointmentId": filing.appointment_id if filing else None,
+        "filedOriginId": filing.origin_id if filing else None,
+        "filedPlacedId": filing.placed_id if filing else None,
+    }
+    get_drive_service().files().update(
+        fileId=folder.id,
+        body={"name": name, "appProperties": properties},
+        fields="id",
+        **params,
+    ).execute()
 
 
 def rename_drive_folder(folder_id: str, new_name: str) -> None:
