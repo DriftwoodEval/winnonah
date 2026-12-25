@@ -107,9 +107,11 @@ async function reconcileReports(ctx: AuthedContext) {
 	if (now - lastReconcileAt < RECONCILE_THROTTLE_MS) return;
 	lastReconcileAt = now;
 
-	await Promise.allSettled([
+	await Promise.all([
 		reconcileReportQueueState(ctx),
-		syncPunchData(ctx),
+		syncPunchData(ctx).catch((error) => {
+			ctx.logger.error(error, "Punch list sync failed on Reports load");
+		}),
 	]);
 }
 
