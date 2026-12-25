@@ -835,9 +835,8 @@ const PUNCH_REPORT_FIELDS = {
 	],
 } as const satisfies Record<string, readonly [string, string, string]>;
 
-// The second review is tracked by this column's checkbox and cell color: a
-// ticked box or red (#ff0000) means the review is needed, green (#00ff00) means
-// it is done.
+// The second review is tracked by the cell color of this column, not its text:
+// red (#ff0000) means the review is needed, green (#00ff00) means it is done.
 const PUNCH_SECOND_REVIEW_HEADER = "MCS Review Needed";
 
 type ReviewColor = "red" | "green" | null;
@@ -856,12 +855,6 @@ export const classifyReviewColor = (
 	if (red === 0 && green === 255 && blue === 0) return "green";
 	return null;
 };
-
-/** Second-review state from its punch-list cell. A done review was also needed. */
-export const secondReviewFromCell = (color: ReviewColor, ticked: boolean) => ({
-	needed: ticked || color !== null,
-	done: color === "green",
-});
 
 // Client ID -> color of that client's cell in the second-review column.
 const getSecondReviewColors = async (session: Session) => {
@@ -1173,24 +1166,22 @@ export const syncPunchData = async (
 				reportPatch[atCol] = sheetValue ? new Date() : null;
 				reportPatch[byCol] = sheetValue ? PUNCHLIST_SYNC_ACTOR_EMAIL : null;
 			}
+			// Second review: red sets "needed", green sets "needed" and "done" (a
+			// finished review was needed), any other color clears both.
 			const color = secondReviewColors.get(String(client.id));
 			if (color !== undefined) {
-				const secondReview = secondReviewFromCell(
-					color,
-					punchCellIsChecked(client[PUNCH_SECOND_REVIEW_HEADER]),
-				);
 				const secondReviewFields = [
 					{
 						col: "secondReviewNeeded",
 						atCol: "secondReviewNeededAt",
 						byCol: "secondReviewByEmail",
-						wanted: secondReview.needed,
+						wanted: color === "red" || color === "green",
 					},
 					{
 						col: "secondReviewDone",
 						atCol: "secondReviewDoneAt",
 						byCol: "secondReviewDoneByEmail",
-						wanted: secondReview.done,
+						wanted: color === "green",
 					},
 				] as const;
 				for (const { col, atCol, byCol, wanted } of secondReviewFields) {

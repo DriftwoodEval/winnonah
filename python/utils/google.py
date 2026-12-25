@@ -236,8 +236,8 @@ def classify_review_color(background: dict[str, float] | None) -> str | None:
     """Classify a Sheets cell background as "red" (#ff0000), "green" (#00ff00),
     or None for any other color.
 
-    On the punch list's second-review column, red means the review is needed and
-    green means it is done. The API omits a channel that is 0.
+    The punch list marks a second review by cell color: red means the review is
+    needed, green means it is done. The API omits a channel that is 0.
     """
     if not background:
         return None

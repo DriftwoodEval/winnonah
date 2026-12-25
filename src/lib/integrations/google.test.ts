@@ -27,20 +27,9 @@ const sheetsApi = {
 };
 vi.mock("@googleapis/sheets", () => ({ sheets: () => sheetsApi }));
 
-const { classifyReviewColor, secondReviewFromCell, updatePunchSecondReview } =
-	await import("./google");
-
-describe("secondReviewFromCell", () => {
-	it.each([
-		{ color: null, ticked: false, needed: false, done: false },
-		{ color: null, ticked: true, needed: true, done: false },
-		{ color: "red" as const, ticked: false, needed: true, done: false },
-		{ color: "green" as const, ticked: true, needed: true, done: true },
-		{ color: "green" as const, ticked: false, needed: true, done: true },
-	])("reads %o", ({ color, ticked, needed, done }) => {
-		expect(secondReviewFromCell(color, ticked)).toEqual({ needed, done });
-	});
-});
+const { classifyReviewColor, updatePunchSecondReview } = await import(
+	"./google"
+);
 
 describe("updatePunchSecondReview", () => {
 	const session = {
