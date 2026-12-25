@@ -533,27 +533,34 @@ def update_file_content(file_id: str, content: bytes, mime_type: str) -> None:
     service.files().update(fileId=file_id, media_body=media).execute()
 
 
-def move_drive_folder(folder_id: str, dest_folder_id: str) -> tuple[bool, str]:
+def get_drive_folder_location(folder_id: str) -> tuple[str, str | None]:
+    """Return a Drive folder's current (name, parent folder ID)."""
+    service = get_drive_service()
+    meta = service.files().get(fileId=folder_id, fields="parents, name").execute()
+    parents = meta.get("parents", [])
+    return meta["name"], parents[0] if parents else None
+
+
+def move_drive_folder(
+    folder_id: str, dest_folder_id: str
+) -> tuple[bool, str, str | None]:
     """Move a Drive folder (e.g. a client folder) to a new parent folder.
 
     Checks the folder's current parents on Drive (not any cached state) before
     moving, since folders can be moved by staff or other jobs outside our control.
-    Returns (moved, current_name), where moved is False if it was already in
-    dest_folder_id.
+    Returns (moved, current_name, previous_parent_id). moved is False if it was
+    already in dest_folder_id, which is then also the previous parent.
     """
-    service = get_drive_service()
-    meta = service.files().get(fileId=folder_id, fields="parents, name").execute()
-    current_parents = meta.get("parents", [])
-    current_name = meta["name"]
-    if dest_folder_id in current_parents:
-        return False, current_name
-    service.files().update(
+    current_name, previous_parent_id = get_drive_folder_location(folder_id)
+    if previous_parent_id == dest_folder_id:
+        return False, current_name, previous_parent_id
+    get_drive_service().files().update(
         fileId=folder_id,
         addParents=dest_folder_id,
-        removeParents=",".join(current_parents),
+        removeParents=previous_parent_id or "",
         fields="id, parents",
     ).execute()
-    return True, current_name
+    return True, current_name, previous_parent_id
 
 
 def get_drive_names(file_ids: list[str]) -> dict[str, str]:

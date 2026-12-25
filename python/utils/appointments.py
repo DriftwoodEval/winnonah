@@ -21,10 +21,12 @@ from loguru import logger
 
 from utils.constants import TEST_NAMES_LOWER
 from utils.database import (
+    clear_client_drive_folder_filing,
     compute_and_store_assessment_snapshot,
     delete_superseded_placeholder,
     get_all_evaluators_npi_map,
     get_archived_evaluator_npis,
+    get_client_folders_for_cancelled_appointments,
     get_client_id_to_asd_adhd_map,
     get_client_id_to_dob_map,
     get_client_id_to_drive_id_map,
@@ -40,6 +42,7 @@ from utils.database import (
     put_in_person_assessments_in_db,
     reconcile_pool_report_queue_state,
     reconcile_reports_from_appointments,
+    set_client_drive_folder_appointment,
     set_client_drive_folder_evaluator,
     set_sync_report_date,
     sync_punchlist_to_db,
@@ -49,6 +52,7 @@ from utils.google import (
     clear_planned_office_events,
     delete_calendar_event,
     drive_folder_link,
+    get_drive_folder_location,
     get_drive_names,
     google_authenticate,
     list_subfolders,
@@ -70,6 +74,15 @@ _FOLDER_DATE_PREFIX_RE = re.compile(r"^(\d{8}|\d{4})\s+")
 _FOLDER_TAG_RE = re.compile(r"\s+(?:MOVE TO 00[01]|ADD DA&BIOPSYCH)$")
 
 
+def strip_folder_date_and_tags(folder_name: str) -> str:
+    """Remove the date prefix (YYYYMMDD, or the MMDD found on older folders) and tags
+    that build_client_folder_name adds."""
+    base_name = _FOLDER_DATE_PREFIX_RE.sub("", folder_name)
+    while match := _FOLDER_TAG_RE.search(base_name):
+        base_name = base_name[: match.start()]
+    return base_name
+
+
 def build_client_folder_name(
     current_name: str,
     appointment_start_time: datetime,
@@ -85,12 +98,10 @@ def build_client_folder_name(
     when the evaluator doesn't write their own reports. Andrew's clients also get
     ADD DA&BIOPSYCH appended, regardless of that flag, except for EVAL appointments.
 
-    Strips any existing date prefix (YYYYMMDD, or the MMDD found on older folders)
-    and tags first, so calling it again on an already-tagged name is idempotent.
+    Strips any existing date prefix and tags first, so calling it again on an
+    already-tagged name is idempotent.
     """
-    base_name = _FOLDER_DATE_PREFIX_RE.sub("", current_name)
-    while match := _FOLDER_TAG_RE.search(base_name):
-        base_name = base_name[: match.start()]
+    base_name = strip_folder_date_and_tags(current_name)
 
     tags: list[str] = []
     if not writes_own_reports:
@@ -1674,6 +1685,95 @@ def _rename_client_folders_with_outdated_dates(rows: list[dict[str, Any]]) -> No
             logger.exception(f"{client_label}: failed to rename Drive folder")
 
 
+def _track_appointments_for_unmoved_folders(rows: list[dict[str, Any]]) -> None:
+    """Record the upcoming appointment for folders that are already in the right place.
+
+    This is what lets a later cancellation of that appointment be noticed.
+    """
+    for row in rows:
+        if (
+            row["client_drive_id"] in (None, "", "N/A")
+            or row["filed_appointment_id"] == row["appointment_id"]
+        ):
+            continue
+        origin_id = row["origin_folder_id"]
+        placed_id = row["placed_folder_id"]
+        try:
+            if row["filed_appointment_took_place"]:
+                # The folder was already here before this appointment was booked,
+                # so this is where a cancellation should leave it.
+                _, origin_id = get_drive_folder_location(row["client_drive_id"])
+                placed_id = origin_id
+            set_client_drive_folder_appointment(
+                row["client_id"], row["appointment_id"], origin_id, placed_id
+            )
+        except Exception:
+            logger.exception(
+                f"{row['client_name']} (ID: {row['client_id']}): failed to record "
+                "the appointment for their Drive folder"
+            )
+
+
+def _origin_folder_for_move(
+    row: dict[str, Any], previous_parent_id: str | None
+) -> str | None:
+    """Decide where a just-moved folder should go back to if the appointment is cancelled.
+
+    Normally the folder it was just moved out of. When it was only there for an
+    appointment that never happened (say, rebooked with another evaluator), it's
+    the place it was in before that appointment.
+    """
+    was_filed_for_replaced_appointment = (
+        row["origin_folder_id"]
+        and row["placed_folder_id"] == previous_parent_id
+        and not row["filed_appointment_took_place"]
+    )
+    if was_filed_for_replaced_appointment:
+        return row["origin_folder_id"]
+    return previous_parent_id
+
+
+def _return_client_folder(row: dict[str, Any]) -> str | None:
+    """Undo the filing of one client's folder after its appointment was cancelled.
+
+    Removes the date and tags from the name and moves the folder back to where it
+    came from. A folder staff have since moved by hand only has its name changed.
+    Returns a problem to report to staff, or None.
+    """
+    client_id = row["client_id"]
+    client_label = f"{row['client_name']} (ID: {client_id})"
+    drive_id = row["client_drive_id"]
+    origin_id = row["origin_folder_id"]
+    current_name, current_parent_id = get_drive_folder_location(drive_id)
+
+    moved_to = None
+    if (
+        origin_id
+        and current_parent_id == row["placed_folder_id"]
+        and current_parent_id != origin_id
+    ):
+        move_drive_folder(drive_id, origin_id)
+        moved_to = origin_id
+
+    new_name = strip_folder_date_and_tags(current_name)
+    if new_name != current_name:
+        rename_drive_folder(drive_id, new_name)
+
+    clear_client_drive_folder_filing(client_id, moved_to)
+    logger.info(
+        f"Appointment cancelled for {client_label}: "
+        f"{'moved Drive folder back' if moved_to else 'left Drive folder in place'} "
+        "and removed the date from its name."
+    )
+    if not origin_id:
+        return (
+            "Their appointment was cancelled and the date was removed from the "
+            "folder name, but the EMR has no record of where the folder came from. "
+            "Move it back by hand if needed."
+        )
+    return None
+
+
 def move_client_folders_for_upcoming_appointments() -> None:
     """Move each client's Drive folder into their evaluator's folder as soon as we
     learn of a qualifying future appointment.
@@ -1688,14 +1788,18 @@ def move_client_folders_for_upcoming_appointments() -> None:
     already moved there, and moved again if the evaluator changes or the
     appointment type crosses the eval/non-eval boundary. Folders that don't need to
     move are still renamed when their date no longer matches the appointment.
+
+    When the appointment a folder was filed for is cancelled and the client has no
+    other upcoming one, the folder goes back where it came from and loses its date.
     """
     rows = get_upcoming_appointments_for_client_folders()
-    _rename_client_folders_with_outdated_dates(
-        [row for row in rows if not row["needs_move"]]
-    )
+    unmoved_rows = [row for row in rows if not row["needs_move"]]
+    _rename_client_folders_with_outdated_dates(unmoved_rows)
+    _track_appointments_for_unmoved_folders(unmoved_rows)
 
     candidates = [row for row in rows if row["needs_move"]]
-    if not candidates:
+    cancelled_rows = get_client_folders_for_cancelled_appointments()
+    if not candidates and not cancelled_rows:
         logger.debug("No client Drive folders need moving.")
         return
 
@@ -1708,10 +1812,23 @@ def move_client_folders_for_upcoming_appointments() -> None:
 
         errors: list[tuple[str, int | str, str]] = []
         eval_subfolders_cache: dict[str, dict[str, str]] = {}
-        total_candidates = len(candidates)
+        total_folders = len(cancelled_rows) + len(candidates)
 
-        for i, row in enumerate(candidates, start=1):
-            task.progress(i, total_candidates)
+        for i, row in enumerate(cancelled_rows, start=1):
+            task.progress(i, total_folders)
+            try:
+                problem = _return_client_folder(row)
+            except Exception as e:
+                logger.exception(
+                    f"{row['client_name']} (ID: {row['client_id']}): failed to "
+                    "return Drive folder after a cancelled appointment"
+                )
+                problem = _describe_drive_error(e)
+            if problem:
+                errors.append((row["client_name"], row["client_id"], problem))
+
+        for i, row in enumerate(candidates, start=len(cancelled_rows) + 1):
+            task.progress(i, total_folders)
             client_id = row["client_id"]
             client_name = row["client_name"]
             client_drive_id = row["client_drive_id"]
@@ -1773,7 +1890,7 @@ def move_client_folders_for_upcoming_appointments() -> None:
                 continue
 
             try:
-                moved, current_name = move_drive_folder(
+                moved, current_name, previous_parent_id = move_drive_folder(
                     client_drive_id, destination_drive_folder_id
                 )
                 if moved:
@@ -1784,6 +1901,15 @@ def move_client_folders_for_upcoming_appointments() -> None:
                     logger.debug(
                         f"Drive folder for {client_name} (ID: {client_id}) already in {evaluator_name}'s folder."
                     )
+
+                # Saved before renaming: if the rename fails, a retry would find the
+                # folder already moved and no longer know where it came from.
+                set_client_drive_folder_appointment(
+                    client_id,
+                    row["appointment_id"],
+                    _origin_folder_for_move(row, previous_parent_id),
+                    destination_drive_folder_id,
+                )
 
                 new_name = _client_folder_name_for_row(current_name, row)
                 if new_name != current_name:

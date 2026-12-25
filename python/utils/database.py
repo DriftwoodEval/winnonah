@@ -3564,6 +3564,9 @@ def get_upcoming_appointments_for_client_folders(
     `client.driveFolderEvaluatorNpi` and `client.driveFolderIsEval`. There's no
     lead-time window: a client is returned as soon as we learn of the qualifying
     future appointment. Past appointments are never returned.
+
+    `filed_appointment_took_place` is 1 when the appointment the folder was last
+    filed for (`client.driveFolderAppointmentId`) is over and wasn't cancelled.
     """
     sql = f"""
         SELECT
@@ -3575,6 +3578,7 @@ def get_upcoming_appointments_for_client_folders(
             ) AS needs_move
         FROM (
             SELECT
+                a.id AS appointment_id,
                 a.clientId AS client_id,
                 a.evaluatorNpi AS evaluator_npi,
                 a.startTime AS appointment_start_time,
@@ -3585,6 +3589,15 @@ def get_upcoming_appointments_for_client_folders(
                 c.driveId AS client_drive_id,
                 c.driveFolderEvaluatorNpi AS drive_folder_evaluator_npi,
                 c.driveFolderIsEval AS drive_folder_is_eval,
+                c.driveFolderAppointmentId AS filed_appointment_id,
+                c.driveFolderOriginId AS origin_folder_id,
+                c.driveFolderPlacedId AS placed_folder_id,
+                COALESCE(
+                    filed.startTime <= %s
+                    AND filed.cancelled = 0
+                    AND filed.rescheduled = 0,
+                    0
+                ) AS filed_appointment_took_place,
                 e.providerName AS evaluator_name,
                 e.driveFolderId AS evaluator_drive_folder_id,
                 e.evalDriveFolderId AS evaluator_eval_drive_folder_id,
@@ -3597,6 +3610,8 @@ def get_upcoming_appointments_for_client_folders(
             FROM `{TABLE_APPOINTMENT}` a
             JOIN `{TABLE_CLIENT}` c ON c.id = a.clientId
             JOIN `{TABLE_EVALUATOR}` e ON e.npi = a.evaluatorNpi
+            LEFT JOIN `{TABLE_APPOINTMENT}` filed
+                ON filed.id = c.driveFolderAppointmentId
             WHERE a.startTime > %s
               AND a.cancelled = 0
               AND a.rescheduled = 0
@@ -3605,9 +3620,95 @@ def get_upcoming_appointments_for_client_folders(
         ) t
         WHERE appt_count = 1
     """
+    now = now_utc().replace(tzinfo=None)
+    with connection.cursor() as cursor:
+        cursor.execute(sql, (now, now))
+        return list(cursor.fetchall())
+
+
+@provide_connection
+def get_client_folders_for_cancelled_appointments(
+    connection: Connection[DictCursor],
+) -> list[dict]:
+    """Find clients whose Drive folder is filed for an appointment that was cancelled.
+
+    A client with any other future real appointment is left out: their folder is
+    refiled for that appointment instead of being put back.
+    """
+    sql = f"""
+        SELECT
+            c.id AS client_id,
+            c.fullName AS client_name,
+            c.driveId AS client_drive_id,
+            c.driveFolderOriginId AS origin_folder_id,
+            c.driveFolderPlacedId AS placed_folder_id
+        FROM `{TABLE_CLIENT}` c
+        JOIN `{TABLE_APPOINTMENT}` filed ON filed.id = c.driveFolderAppointmentId
+        WHERE (filed.cancelled = 1 OR filed.rescheduled = 1)
+          AND c.driveId IS NOT NULL
+          AND c.driveId NOT IN ('', 'N/A')
+          AND NOT EXISTS (
+              SELECT 1
+              FROM `{TABLE_APPOINTMENT}` a
+              WHERE a.clientId = c.id
+                AND a.startTime > %s
+                AND a.cancelled = 0
+                AND a.rescheduled = 0
+                AND a.billingOnly = 0
+                AND a.placeholder = 0
+          )
+    """
     with connection.cursor() as cursor:
         cursor.execute(sql, (now_utc().replace(tzinfo=None),))
         return list(cursor.fetchall())
+
+
+@provide_connection
+def set_client_drive_folder_appointment(
+    client_id: int,
+    appointment_id: str,
+    origin_folder_id: str | None,
+    placed_folder_id: str | None,
+    connection: Connection[DictCursor],
+) -> None:
+    """Record the appointment a client's Drive folder is filed for, where the folder
+    was before that, and where it was filed."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE `{TABLE_CLIENT}` SET driveFolderAppointmentId = %s, "
+            "driveFolderOriginId = %s, driveFolderPlacedId = %s WHERE id = %s",
+            (appointment_id, origin_folder_id, placed_folder_id, client_id),
+        )
+    connection.commit()
+
+
+@provide_connection
+def clear_client_drive_folder_filing(
+    client_id: int,
+    moved_to_folder_id: str | None,
+    connection: Connection[DictCursor],
+) -> None:
+    """Forget where a client's Drive folder was filed, after its appointment was
+    cancelled, so the next appointment files it again.
+
+    moved_to_folder_id is the folder it was put back in, or None if it wasn't moved.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE `{TABLE_CLIENT}` SET driveFolderEvaluatorNpi = NULL, "
+            "driveFolderIsEval = 0, driveFolderAppointmentId = NULL, "
+            "driveFolderOriginId = NULL, driveFolderPlacedId = NULL WHERE id = %s",
+            (client_id,),
+        )
+    record_audit_log(
+        connection,
+        "python.client.driveFolderReturned",
+        client_id,
+        "system:csv-sync",
+        "TA import",
+        detail={"movedToFolderId": moved_to_folder_id},
+    )
+    connection.commit()
 
 
 @provide_connection

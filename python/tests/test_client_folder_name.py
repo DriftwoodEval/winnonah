@@ -1,7 +1,8 @@
-"""Tests for the Drive folder names given to clients with an upcoming appointment."""
+"""Tests for how client Drive folders are named, filed, and put back."""
 
+from contextlib import nullcontext
 from datetime import datetime
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -67,6 +68,8 @@ def test_folder_that_stays_put_is_renamed_only_when_its_date_is_outdated(
 ):
     row = {
         "needs_move": 0,
+        "appointment_id": "appt-1",
+        "filed_appointment_id": "appt-1",
         "client_id": 12345,
         "client_name": "Jane Doe",
         "client_drive_id": "folder-id",
@@ -82,6 +85,10 @@ def test_folder_that_stays_put_is_renamed_only_when_its_date_is_outdated(
             return_value=[row],
         ),
         patch(
+            "utils.appointments.get_client_folders_for_cancelled_appointments",
+            return_value=[],
+        ),
+        patch(
             "utils.appointments.get_drive_names",
             return_value={"folder-id": current_name},
         ),
@@ -95,3 +102,154 @@ def test_folder_that_stays_put_is_renamed_only_when_its_date_is_outdated(
         rename.assert_not_called()
     else:
         rename.assert_called_once_with("folder-id", new_name)
+
+
+@pytest.fixture
+def filing(monkeypatch):
+    """Mocks of everything the folder job reads from and writes to."""
+    mocks = Mock()
+    mocks.get_upcoming_appointments_for_client_folders.return_value = []
+    mocks.get_client_folders_for_cancelled_appointments.return_value = []
+    mocks.get_drive_names.return_value = {}
+    mocks.track_task.return_value = nullcontext(Mock())
+    for name in (
+        "get_upcoming_appointments_for_client_folders",
+        "get_client_folders_for_cancelled_appointments",
+        "get_drive_names",
+        "get_drive_folder_location",
+        "move_drive_folder",
+        "rename_drive_folder",
+        "set_client_drive_folder_appointment",
+        "set_client_drive_folder_evaluator",
+        "clear_client_drive_folder_filing",
+        "send_gmail",
+        "track_task",
+    ):
+        monkeypatch.setattr(f"utils.appointments.{name}", getattr(mocks, name))
+    monkeypatch.setenv("ERROR_EMAILS", "errors@example.com")
+    return mocks
+
+
+@pytest.mark.parametrize(
+    ("origin", "current_parent", "moved_to", "emails_staff"),
+    [
+        ("origin", "evaluator", "origin", False),
+        # Staff moved it somewhere else by hand, so it stays there.
+        ("origin", "elsewhere", None, False),
+        # It was already in the evaluator's folder before the appointment.
+        ("evaluator", "evaluator", None, False),
+        # Filed before origins were recorded.
+        (None, "evaluator", None, True),
+    ],
+)
+def test_cancelled_appointment_puts_the_folder_back(
+    filing, origin, current_parent, moved_to, emails_staff
+):
+    filing.get_client_folders_for_cancelled_appointments.return_value = [
+        {
+            "client_id": 12345,
+            "client_name": "Jane Doe",
+            "client_drive_id": "folder-id",
+            "origin_folder_id": origin,
+            "placed_folder_id": "evaluator" if origin else None,
+        }
+    ]
+    filing.get_drive_folder_location.return_value = (
+        "20270114 Jane Doe [12345] MOVE TO 001",
+        current_parent,
+    )
+
+    move_client_folders_for_upcoming_appointments()
+
+    if moved_to:
+        filing.move_drive_folder.assert_called_once_with("folder-id", moved_to)
+    else:
+        filing.move_drive_folder.assert_not_called()
+    filing.rename_drive_folder.assert_called_once_with("folder-id", "Jane Doe [12345]")
+    filing.clear_client_drive_folder_filing.assert_called_once_with(12345, moved_to)
+    assert filing.send_gmail.called is emails_staff
+
+
+def upcoming_row(**overrides):
+    return {
+        "needs_move": 1,
+        "appointment_id": "new",
+        "client_id": 12345,
+        "client_name": "Jane Doe",
+        "client_first_name": "Jane",
+        "client_drive_id": "folder-id",
+        "evaluator_npi": 1,
+        "evaluator_name": "Sam Smith",
+        "evaluator_drive_folder_id": "evaluator",
+        "evaluator_eval_drive_folder_id": None,
+        "target_is_eval": 0,
+        "appointment_start_time": datetime(2027, 1, 14, 15),
+        "da_eval": "DA",
+        "asd_adhd": None,
+        "writes_own_reports": 1,
+        "filed_appointment_id": None,
+        "origin_folder_id": None,
+        "placed_folder_id": None,
+        "filed_appointment_took_place": 0,
+        **overrides,
+    }
+
+
+FILED_FOR_OLD = {
+    "filed_appointment_id": "old",
+    "origin_folder_id": "origin",
+    "placed_folder_id": "old-evaluator",
+}
+
+
+@pytest.mark.parametrize(
+    ("overrides", "previous_parent", "expected_origin"),
+    [
+        ({}, "origin", "origin"),
+        # The old appointment was cancelled and rebooked with another evaluator.
+        (FILED_FOR_OLD, "old-evaluator", "origin"),
+        # The old appointment happened, so its folder is where this one came from.
+        (
+            {**FILED_FOR_OLD, "filed_appointment_took_place": 1},
+            "old-evaluator",
+            "old-evaluator",
+        ),
+        # Staff moved it by hand after it was filed.
+        (FILED_FOR_OLD, "elsewhere", "elsewhere"),
+    ],
+)
+def test_moving_a_folder_records_where_it_came_from(
+    filing, overrides, previous_parent, expected_origin
+):
+    filing.get_upcoming_appointments_for_client_folders.return_value = [
+        upcoming_row(**overrides)
+    ]
+    filing.move_drive_folder.return_value = (True, "Jane Doe", previous_parent)
+
+    move_client_folders_for_upcoming_appointments()
+
+    filing.set_client_drive_folder_appointment.assert_called_once_with(
+        12345, "new", expected_origin, "evaluator"
+    )
+
+
+@pytest.mark.parametrize(
+    ("took_place", "expected_location"),
+    [(0, ("origin", "old-evaluator")), (1, ("current", "current"))],
+)
+def test_new_appointment_with_the_same_evaluator_is_recorded(
+    filing, took_place, expected_location
+):
+    filing.get_upcoming_appointments_for_client_folders.return_value = [
+        upcoming_row(
+            **FILED_FOR_OLD, needs_move=0, filed_appointment_took_place=took_place
+        )
+    ]
+    filing.get_drive_folder_location.return_value = ("Jane Doe", "current")
+
+    move_client_folders_for_upcoming_appointments()
+
+    filing.move_drive_folder.assert_not_called()
+    filing.set_client_drive_folder_appointment.assert_called_once_with(
+        12345, "new", *expected_location
+    )

@@ -282,6 +282,14 @@ export const clients = createTable(
 			.int()
 			.references(() => evaluators.npi, { onDelete: "set null" }),
 		driveFolderIsEval: d.boolean().notNull().default(false),
+		// The appointment the Drive folder is currently filed and named for.
+		driveFolderAppointmentId: d.varchar({ length: 255 }),
+		// The Drive folder ID it was in before being filed for that appointment, so
+		// a cancellation can put it back. Null when that isn't known.
+		driveFolderOriginId: d.varchar({ length: 255 }),
+		// The Drive folder ID it was filed into. If it is no longer there, staff
+		// moved it by hand and a cancellation leaves it where it is.
+		driveFolderPlacedId: d.varchar({ length: 255 }),
 		addedDate: d.date({ mode: "string" }),
 		dob: d.date({ mode: "string" }).notNull(),
 		firstName: d.varchar({ length: 255 }).notNull(),
