@@ -3575,6 +3575,7 @@ def get_upcoming_appointments_for_client_folders(
             ) AS needs_move
         FROM (
             SELECT
+                a.id AS appointment_id,
                 a.clientId AS client_id,
                 a.evaluatorNpi AS evaluator_npi,
                 a.startTime AS appointment_start_time,
@@ -3608,6 +3609,90 @@ def get_upcoming_appointments_for_client_folders(
     with connection.cursor() as cursor:
         cursor.execute(sql, (now_utc().replace(tzinfo=None),))
         return list(cursor.fetchall())
+
+
+@provide_connection
+def get_cancelled_appointments_for_client_folders(
+    connection: Connection[DictCursor],
+) -> list[dict]:
+    """Find cancelled appointments that a client's Drive folder may still be filed for.
+
+    Covers clients whose folder was moved to an evaluator and who have no upcoming
+    real appointment. A cancelled appointment is left out if the client had a real
+    one the same day or later, since the folder then belongs to that one. A client
+    can have several rows; the folder itself says which appointment it is filed for.
+    """
+    sql = f"""
+        SELECT
+            c.id AS client_id,
+            c.fullName AS client_name,
+            c.driveId AS client_drive_id,
+            x.id AS appointment_id,
+            x.startTime AS appointment_start_time
+        FROM `{TABLE_CLIENT}` c
+        JOIN `{TABLE_APPOINTMENT}` x ON x.clientId = c.id
+        WHERE c.driveFolderEvaluatorNpi IS NOT NULL
+          AND c.driveId IS NOT NULL
+          AND c.driveId NOT IN ('', 'N/A')
+          AND (x.cancelled = 1 OR x.rescheduled = 1)
+          AND x.billingOnly = 0
+          AND x.placeholder = 0
+          AND NOT EXISTS (
+              SELECT 1
+              FROM `{TABLE_APPOINTMENT}` a
+              WHERE a.clientId = c.id
+                AND a.startTime > LEAST(%s, x.startTime - INTERVAL 12 HOUR)
+                AND a.cancelled = 0
+                AND a.rescheduled = 0
+                AND a.billingOnly = 0
+                AND a.placeholder = 0
+          )
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(sql, (now_utc().replace(tzinfo=None),))
+        return list(cursor.fetchall())
+
+
+@provide_connection
+def appointment_took_place(
+    appointment_id: str, connection: Connection[DictCursor]
+) -> bool:
+    """Whether an appointment's start has passed without it being cancelled."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT 1 FROM `{TABLE_APPOINTMENT}` WHERE id = %s AND startTime <= %s "
+            "AND cancelled = 0 AND rescheduled = 0",
+            (appointment_id, now_utc().replace(tzinfo=None)),
+        )
+        return cursor.fetchone() is not None
+
+
+@provide_connection
+def clear_client_drive_folder_evaluator(
+    client_id: int,
+    moved_to_folder_id: str | None,
+    connection: Connection[DictCursor],
+) -> None:
+    """Forget which evaluator a client's Drive folder was moved to, after the
+    appointment was cancelled, so the next appointment moves it again.
+
+    moved_to_folder_id is the folder it was put back in, or None if it wasn't moved.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE `{TABLE_CLIENT}` SET driveFolderEvaluatorNpi = NULL, "
+            "driveFolderIsEval = 0 WHERE id = %s",
+            (client_id,),
+        )
+    record_audit_log(
+        connection,
+        "python.client.driveFolderReturned",
+        client_id,
+        "system:csv-sync",
+        "TA import",
+        detail={"movedToFolderId": moved_to_folder_id},
+    )
+    connection.commit()
 
 
 @provide_connection
