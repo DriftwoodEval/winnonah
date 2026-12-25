@@ -602,8 +602,8 @@ export const reportsRouter = createTRPCRouter({
 			} catch (error) {
 				ctx.logger.error(error, "Failed to mirror billing field to punch list");
 			}
-			// Drop the punch-list cache so pages reading it show the value we just
-			// wrote out.
+			// Drop the punch-list cache so syncPunchData reads the value we just
+			// wrote out, not a stale copy that would revert this edit.
 			await invalidateCache(ctx, CACHE_KEY_PUNCHLIST);
 
 			return { success: true };
