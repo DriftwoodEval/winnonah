@@ -307,7 +307,7 @@ importers:
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       minisearch:
         specifier: ^7.2.0
-        version: 7.2.0
+        version: 7.3.0
       mysql2:
         specifier: ^3.23.2
         version: 3.27.0(@types/node@26.6.12)
@@ -5212,8 +5212,8 @@ packages:
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
-  minisearch@7.2.0:
-    resolution: {integrity: sha512-dqT2XBYUOZOiC5t2HRnwADjhNS2cecp9u+TJRiJ1Qp/f5qjkeT5APcGPjHw+bz89Ms8Jp+cG4AlE+QZ/QnDglg==}
+  minisearch@7.3.0:
+    resolution: {integrity: sha512-dFOn261UbRa6cNNnqBCclMQhxfsCKj1RoiYADll9z38mk0Usk791AASyc3iznUCXTmzRu7W0Gpd+tQJ6hlzKdQ==}
 
   mkdirp@0.5.6:
     resolution: {integrity: sha512-FP+p8RB8OWpF3YZBCrP5gtADmtXApB5AMLn+vdyA+PyxCjrCs00mjyUozssO33cwDeT3wNGdLxJ5M//YqtHAJw==}
@@ -11047,7 +11047,7 @@ snapshots:
 
   minimist@1.2.8: {}
 
-  minisearch@7.2.0: {}
+  minisearch@7.3.0: {}
 
   mkdirp@0.5.6:
     dependencies:
