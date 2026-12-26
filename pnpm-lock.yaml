@@ -352,7 +352,7 @@ importers:
         version: 6.0.0
       remark-flexible-toc:
         specifier: ^1.2.6
-        version: 1.3.4(unified@11.0.5)
+        version: 1.4.1(unified@11.0.5)
       remark-frontmatter:
         specifier: ^5.0.0
         version: 5.0.0
@@ -5723,8 +5723,8 @@ packages:
   rehype-slug@6.0.0:
     resolution: {integrity: sha512-lWyvf/jwu+oS5+hL5eClVd3hNdmwM1kAC0BUvEGD19pajQMIzcNUd/k9GsfQ+FfECvX+JE+e9/btsKH0EjJT6A==}
 
-  remark-flexible-toc@1.3.4:
-    resolution: {integrity: sha512-4520LHUKKwFlZAczQ3o+no9OOesamaPCrK1hKkQRNpvSxh+IO3B5MBkVoWt3g8MsYWcKiPKP3d2Lp9TFSxngUw==}
+  remark-flexible-toc@1.4.1:
+    resolution: {integrity: sha512-S7z8FFMxao4biS7h9YaJIAA5TH507gXfM8GbFkItTKRw2Ld/y9P1QyH/YKa9WQDofWrrNiLaqhDqGhxnJJaCwQ==}
     peerDependencies:
       unified: ^11
 
@@ -11735,7 +11735,7 @@ snapshots:
       hast-util-to-string: 3.0.1
       unist-util-visit: 5.2.0
 
-  remark-flexible-toc@1.3.4(unified@11.0.5):
+  remark-flexible-toc@1.4.1(unified@11.0.5):
     dependencies:
       '@types/mdast': 4.0.4
       '@ungap/structured-clone': 1.4.0
