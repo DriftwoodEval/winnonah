@@ -115,13 +115,20 @@ export function AppointmentReminderTimeline({
 						key={`pending-${item.templateName}-${item.scheduledFor.getTime()}`}
 					>
 						<span
-							className={`absolute top-1 -left-[17px] h-2 w-2 rounded-full border-2 bg-background ${item.isOverdue ? "border-destructive" : item.condition ? "border-muted-foreground" : "border-primary"}`}
+							className={`absolute top-1 -left-[17px] h-2 w-2 rounded-full border-2 bg-background ${item.condition ? "border-muted-foreground" : item.isOverdue ? "border-destructive" : "border-primary"}`}
 						/>
 						<p className="text-[10px] leading-tight font-medium">
 							{item.isOverdue && appointmentTime > new Date() ? (
-								<span className="text-destructive italic">
-									sending on next cycle
-								</span>
+								<>
+									<span
+										className={`italic ${item.condition ? "text-muted-foreground" : "text-destructive"}`}
+									>
+										sending on next cycle
+									</span>
+									{item.condition && (
+										<span className="ml-1 font-normal">({item.condition})</span>
+									)}
+								</>
 							) : (
 								<>
 									{formatInBusinessTime(item.scheduledFor, "MMM d 'at' p")}
