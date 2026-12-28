@@ -52,10 +52,21 @@ Open two or three existing pages in the same section and follow their pattern.
 - **Callouts**: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`. Use one for any "don't do X", "only applies if", or context that would interrupt the steps. Two or three per page is normal.
 - **UI labels**: bold the exact on-screen text from the code, `**Log Attempt**`, never a paraphrase.
 - **Cross-links**: `[Link text](/docs/<section>/<slug>)`, only to pages that exist.
-- **Images**: only if the user provides them, saved next to the `.mdx` and referenced by bare filename. Never invent filenames. If the page needs screenshots you don't have, set `needsCleanup: true` and tell the user which to grab.
+- **Images**: take screenshots with the UI preview (see "Screenshots" below), or use ones the user provides. Save them where neighboring pages keep theirs (next to the `.mdx`, or its `images/` subfolder) and reference them as the `development/writing-docs` page describes. Never invent filenames. If a screen can't be captured, set `needsCleanup: true` and tell the user which to grab.
 - **Voice**: address staff as "you". Plain language.
 
 Write full sections to the file. After the first draft, make surgical edits, don't reprint the page.
+
+## Screenshots
+
+Use the UI preview from "Local Development" in CLAUDE.md. It shows fake data, but still turn on PII redaction in every shot so names and other PII are masked even if a fixture ever carries real data.
+
+1. Start the server in the background: `mise run ui-preview` (port 3100). Stop it when done.
+2. For each screen the page describes: `pnpm exec tsx scripts/ui-preview/shot.ts /path --desktop --click "Toggle PII redaction" --out <file>.png`. Always put the redaction click first: redaction resets on every page load, so it has to be clicked in the same run. Add more `--click "text"` or `--click-selector "css"` after it to open a dialog or tab, and `--full` for a long page.
+3. Check the PNG shows masked text where names or PII appear. If nothing is masked, the field may not use `Redact`: tell the user rather than shipping the shot.
+4. Write to the scratchpad first and Read the PNG. Move it into the docs folder only if it shows the right screen and the labels match the prose.
+5. If the script prints `missing fixtures`, add them to `scripts/ui-preview/fixtures.ts` so the page isn't an empty state.
+6. Skip a screenshot when the fake data would mislead (a state the fixtures can't produce). Say so in the hand-off.
 
 ## 4. Reader-test the draft
 
