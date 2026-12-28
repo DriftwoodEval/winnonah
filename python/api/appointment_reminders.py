@@ -219,11 +219,15 @@ def adjust_for_holiday(
 def _is_outdated_by_holiday(appt: dict, template: dict, send_day: date) -> bool:
     """Whether a holiday held this reminder until its wording is wrong.
 
-    An N-day-ahead reminder ("appointment tomorrow") is outdated once the
-    appointment is fewer than N calendar days away. `send_day` is the
-    business-local day it would go out. Offsets under 24h have N = 0, so they
-    never become outdated.
+    Only confirmed follow-ups ("appointment tomorrow") are dropped: they name a
+    relative day, so they are outdated once the appointment is fewer than N
+    calendar days away. Every other template is still useful late, so a holiday
+    hold never drops it. `send_day` is the business-local day it would go out.
+    Offsets under 24h have N = 0, so they never become outdated.
     """
+    if not template.get("isConfirmedFollowUp"):
+        return False
+
     offset_hours = template["sendOffsetHours"]
     start = appt["startTime"]
     days_left = (utc_to_business(start).date() - send_day).days

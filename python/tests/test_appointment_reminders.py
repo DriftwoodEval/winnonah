@@ -286,8 +286,13 @@ class TestIsOutdatedByHoliday:
     )
     def test_is_outdated(self, start, offset_hours, send_day, expected):
         appt = make_appt(startTime=start)
-        template = make_template(sendOffsetHours=offset_hours)
+        template = make_template(sendOffsetHours=offset_hours, isConfirmedFollowUp=True)
         assert _is_outdated_by_holiday(appt, template, send_day) is expected
+
+    def test_other_templates_still_send_late(self):
+        appt = make_appt(startTime=eastern(2026, 11, 28, 15))
+        template = make_template(sendOffsetHours=48)
+        assert _is_outdated_by_holiday(appt, template, date(2026, 11, 27)) is False
 
 
 class TestMatchesTemplate:
