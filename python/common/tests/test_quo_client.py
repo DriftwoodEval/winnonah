@@ -169,6 +169,27 @@ class TestSendText:
         client.send_text("Hello", "8435550100", allow_on_holiday=True)
         session.post.assert_called_once()
 
+    def test_rate_limited_send_is_retried_then_succeeds(self):
+        client, session = make_client()
+        limited = MagicMock(status_code=429)
+        limited.raise_for_status.side_effect = requests.HTTPError(response=limited)
+        ok = MagicMock(status_code=200)
+        ok.json.return_value = {"data": {"id": "msg1"}}
+        session.post.side_effect = [limited, ok]
+
+        assert client.send_text("Hello", "8435550100") == {"id": "msg1"}
+        assert session.post.call_count == 2
+
+    def test_send_keeps_raising_the_http_error_after_retries_run_out(self):
+        client, session = make_client()
+        limited = MagicMock(status_code=429)
+        limited.raise_for_status.side_effect = requests.HTTPError(response=limited)
+        session.post.return_value = limited
+
+        with pytest.raises(requests.HTTPError):
+            client.send_text("Hello", "8435550100")
+        assert session.post.call_count == 5
+
     def test_insufficient_credits_is_raised_without_retrying(self):
         client, session = make_client()
         session.post.return_value.status_code = 402

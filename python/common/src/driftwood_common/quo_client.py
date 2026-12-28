@@ -16,7 +16,6 @@ from tenacity import (
     RetryCallState,
     retry,
     retry_if_exception,
-    retry_if_exception_type,
     retry_if_result,
     stop_after_attempt,
     wait_exponential,
@@ -124,9 +123,10 @@ class QuoClient:
         )
 
     _retry_network = retry(
-        retry=retry_if_exception_type(Exception) & retry_if_result(is_transient_error),
+        retry=retry_if_exception(is_transient_error),
         wait=wait_exponential(multiplier=1, min=2, max=30),
         stop=stop_after_attempt(5),
+        reraise=True,
         before_sleep=before_sleep_loguru,
     )
 
