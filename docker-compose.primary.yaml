@@ -37,6 +37,11 @@ services:
   # only over the tailnet, not the public interface, and only on primary
   # (the host CI actually deploys to).
   watchtower:
+    environment:
+      # The HTTP API turns off the scheduled checks unless this is set. They
+      # update qreceive, whose repo has no deploy job, and retry an update that
+      # qreceive skipped because it was running.
+      - WATCHTOWER_HTTP_API_PERIODIC_POLLS=true
     ports:
       - "${PRIMARY_TAILSCALE_IP}:8080:8080"
 
