@@ -902,7 +902,7 @@ const REVIEW_COLOR_NONE = { red: 1, green: 1, blue: 1 };
  * Mirror a report's second-review state into the punch list, matching how
  * getSecondReviewColors reads it back: the "MCS Review Needed" cell's
  * background goes red when needed, green when done, white otherwise, and its
- * text is "TRUE" when either box is checked, "FALSE" when neither is.
+ * checkbox is ticked when the review is needed or done.
  * Best-effort: callers log and swallow failures since the DB is the source of
  * truth.
  */
@@ -970,9 +970,10 @@ export const updatePunchSecondReview = async (
 									{
 										values: [
 											{
+												// A checkbox cell only renders as a box for a real
+												// boolean; text shows up as the word instead.
 												userEnteredValue: {
-													stringValue:
-														state.needed || state.done ? "TRUE" : "FALSE",
+													boolValue: state.needed || state.done,
 												},
 												userEnteredFormat: { backgroundColor },
 											},

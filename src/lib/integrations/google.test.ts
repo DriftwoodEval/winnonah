@@ -1,10 +1,67 @@
+import type { Session } from "next-auth";
 import { describe, expect, it, vi } from "vitest";
 
 // google.ts pulls in the env and database modules at import time.
-vi.mock("~/env", () => ({ env: {} }));
+vi.mock("~/env", () => ({
+	env: { PUNCHLIST_ID: "sheet", PUNCHLIST_RANGE: "PUNCH!A1:Z" },
+}));
 vi.mock("~/server/db", () => ({ db: {} }));
 
-const { classifyReviewColor } = await import("./google");
+const sheetsApi = {
+	spreadsheets: {
+		get: vi.fn(async () => ({
+			data: { sheets: [{ properties: { title: "PUNCH", sheetId: 7 } }] },
+		})),
+		batchUpdate: vi.fn(async (_request: unknown) => ({})),
+		values: {
+			get: vi.fn(async () => ({
+				data: {
+					values: [
+						["Client Name", "Client ID", "MCS Review Needed"],
+						["A", "1", "FALSE"],
+					],
+				},
+			})),
+		},
+	},
+};
+vi.mock("@googleapis/sheets", () => ({ sheets: () => sheetsApi }));
+
+const { classifyReviewColor, updatePunchSecondReview } = await import(
+	"./google"
+);
+
+describe("updatePunchSecondReview", () => {
+	const session = {
+		user: { accessToken: "a", refreshToken: "r" },
+	} as unknown as Session;
+
+	it.each([
+		{ needed: true, done: false, ticked: true },
+		{ needed: true, done: true, ticked: true },
+		{ needed: false, done: false, ticked: false },
+	])(
+		"writes a real checkbox value for %o",
+		async ({ needed, done, ticked }) => {
+			sheetsApi.spreadsheets.batchUpdate.mockClear();
+			await updatePunchSecondReview(session, "1", { needed, done });
+			const request = sheetsApi.spreadsheets.batchUpdate.mock.calls[0]?.[0];
+			expect(request).toMatchObject({
+				requestBody: {
+					requests: [
+						{
+							updateCells: {
+								rows: [
+									{ values: [{ userEnteredValue: { boolValue: ticked } }] },
+								],
+							},
+						},
+					],
+				},
+			});
+		},
+	);
+});
 
 describe("classifyReviewColor", () => {
 	it("treats #ff0000 as red, omitting the channels that are 0", () => {
