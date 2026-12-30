@@ -1,0 +1,69 @@
+---
+title: "Settings: People and Roles"
+---
+
+<big>The People pages in Settings hold your team's accounts, evaluator profiles, roles, and the directories of EI contacts and interpreters.</big>
+
+Open **Settings** from your profile menu, then pick a page from the **People** group. Everyone can look at these pages. Changing things needs the permission named in each section, except EI Contacts and Interpreters, which anyone signed in can change.
+
+## People
+
+One list shows login accounts and evaluator profiles together. A login and a profile are matched by email, so if the emails differ you will see two separate rows. The **Active** and **Archived** tabs show how many people are in each.
+
+Under a name you may see **Evaluator**, **Evaluator (No Account)** when they have a profile but no login, and their role. Click a row to open their details. With the **Manage Evaluators** permission, the color cell is editable and **Add Evaluator** appears on the **Active** tab.
+
+### Account
+
+For someone with a login, the details window has these parts.
+
+- **Role:** pick a role or **No role**. The permissions listed below it are changes on top of the role's defaults. The role's own permissions are explained under [Roles](#roles).
+- **Phone Number:** a 10-digit US number, formatted for you.
+- **Max Claimed Reports:** 0 to 10. Leave it blank to use the default from [Settings: Practice](settings-practice#report-queue). It sets how many reports this person can have claimed at once.
+- **Blocked Evaluators:** this person can't claim reports for, or get notifications about, the evaluators you tick.
+- **Save Account** saves the role and permissions, phone, max reports and blocked evaluators in one click. They are saved separately, so if you see an error, reopen the person and check each part. You can't take away your own **Edit Users** permission, and you can't archive yourself.
+- **Archive Account** stops that person from logging in. To undo it, open the **Archived** tab, open their row and click **Unarchive Account**. For someone with both a login and a profile it reads **Archive Person** and also hides their evaluator profile from matching.
+
+You need **Edit Users** to change an account.
+
+### Evaluator profile
+
+You need **Manage Evaluators**. Saving a profile re-runs evaluator matching for that evaluator's clients in the background.
+
+- **NPI** and **Email** are set when the profile is created and can't be edited afterward, so double-check them before you click **Create Evaluator**. If one is wrong, ask whoever maintains the app to fix it. The NPI must be 10 digits.
+- **Provider Name** is required.
+- **Out of Office Priority:** this evaluator tells the team when they are out, not when they are in. See [Availability](/docs/documentation/scheduling/availability).
+- **Writes Own Reports:** credits this evaluator for report piecework when the punch list's writer is blank.
+- **Drive Folder** and **Eval Drive Folder:** paste a Drive folder link or ID. Client folders move to the Drive Folder when an appointment is scheduled, or to the Eval Drive Folder for an upcoming Eval.
+- **Insurance & Offices:** tick the insurances and offices, then choose **Blocked School Districts** and **Blocked Zip Codes** (5 digits each). These feed [Scheduling](/docs/documentation/scheduling/scheduling).
+- **Appointment Types & Durations:** which types this evaluator takes (**DA**, **EVAL**, **DAEVAL**, with **Any**, **ASD**, **ASD+LD**, **ADHD+LD** and **LD** for the last two), and how many hours each takes. A blank duration uses the practice default from [Settings: Practice](settings-practice#appointment-durations).
+- **Report Dashboard:** with the **Evaluator Dashboard Admin** permission, **Report Dashboard Evaluator** gives this evaluator the [Report Dashboard](/docs/documentation/reports/report-dashboard), and **Due date weeks** sets how long they have. This switch saves right away.
+
+A profile with no login has **Archive Profile** and a **Send Invite** button. A login with no profile has **Add Profile**.
+
+### Pending Invites
+
+Lists emails that were invited but haven't signed in. With the **Invite Users** permission, **Create Invite** asks for an email, a role and permissions, and emails the invite. If the email fails to send, the invite still exists and nothing tells you. The person signs in with Google using that email, and the role and permissions apply on their first sign-in. Delete removes an invite at once, with no confirmation.
+
+## Roles
+
+A role is a named set of permissions. You need the **Manage Roles** permission to change them.
+
+- **Add Role** asks for a **Name** and the permissions. Tick **Make this the default role for new users** to make it the one new people get. Only one role can be the default.
+- A person's permissions are their role's permissions plus any changes made to them personally. Editing a role changes it for everyone who has that role, except where they were changed individually. The change applies on the person's next action in the app, with no need to sign out. Menus and buttons may keep showing the old options until they reload the page. If you change one person's role or permissions, they see a message asking them to refresh. If you edit a role itself, nobody is told, so ask them to reload.
+- The permission list has a search box. Each group has a checkbox that turns on **All, including new permissions**, so permissions added later are granted automatically. Unticking a permission also unticks the ones that depend on it. When a role is chosen, a changed box shows "role default" so you can reset it.
+- A **Logins** section lets you choose which saved logins a person can view, edit or delete.
+- You can't delete the default role, or a role that people or invites still use.
+
+## EI Contacts
+
+A directory of Early Intervention contacts. Pick one as a client's **EI Contact** in [Edit Client](/docs/documentation/client-records/client-page) and turn on EI reminders, and reminder texts go to the contact's number instead of the client's. Each contact needs a **Name** and a 10-digit **Phone Number**. Names and numbers must be unique.
+
+Deleting a contact clears it from every client who had it. Anyone signed in can add, edit or delete contacts, and a changed number changes where reminders go.
+
+## Interpreters
+
+The same idea for interpreters, with a **Name**, a **Phone Number** and **Languages**. Type a language and press Enter to add one that isn't in the list. At least one language is required. Deleting an interpreter clears it from every client. Anyone signed in can change this list.
+
+## Preferences
+
+The **Preferences** page under **Personal** only changes what you see: the **Client Hover Card**, **Header**, **Home Page** and **Issue Lists**, and changes save as you make them. See [Client Hover Card Settings](client-hover-card) and [Header Customization](/docs/documentation/home/header-customization).

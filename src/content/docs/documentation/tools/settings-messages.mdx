@@ -1,0 +1,58 @@
+---
+title: "Settings: Messages and Reports"
+---
+
+<big>The Messages & Reports pages in Settings control the texts the app sends to clients and the people staff can copy on an issue report.</big>
+
+## Appointment Reminders
+
+Anyone signed in can open and change this page, so be careful with it. Quiet time saves when you click out of a field, and there is no Save button for it.
+
+### Quiet Time
+
+**Quiet Start (Evening)** and **Quiet End (Morning)** set the hours when no reminders go out. Overnight windows work. A reminder that falls inside the window waits until it ends. Reminders also aren't sent on Christmas Day, Easter or Thanksgiving, and wait until the next day. If either time is empty, there is no quiet window. Times are New York time.
+
+### Reminder Scripts
+
+Each script is a template card with a switch to turn it on or off, and an **Edit Script** button. Only active scripts are used. **Add Template** opens the form.
+
+- **Template Name** is required.
+- **Keyword (Title Match)** picks appointments by a word in the appointment title. Or use **DA/Eval** (Any, EVAL, DA or DAEVAL) and **Locations** instead. A keyword can't be combined with **DA/Eval** or **Locations**, but those two can be used together. Pick **Virtual** under **Locations** for virtual visits.
+- **Min Client Age** and **Max Client Age** limit the script to an age range.
+- **Message Template** is the text. Use these placeholders: `$CLIENT_FNAME`, `$START_TIME`, `$DATE`, `$OFFICE_NAME` and `$LOCATION`. A preview and text-message length counter show below it.
+- **Confirmation Reply** is the text sent back when a client's reply is recognized as a confirmation.
+- **Send Before Appointment** is a number plus an **Hours** or **Days** choice, counted back from the appointment start. The minimum is 1 hour. Follow-ups use it too.
+- **No-Reply Follow-up** only sends if an earlier reminder wasn't confirmed. **Confirmed Follow-up** only sends if the appointment was confirmed. Follow-ups ignore keyword, type and location.
+- **EI Reminder** and **Interpreter Reminder** send to the client's EI contact or interpreter instead of the client. See [People and Roles](settings-people).
+
+**Delete Template** is permanent and asks you to confirm.
+
+### History
+
+**Reminder History** shows the 50 most recently sent reminders. **Confirmation Replies** and **Non-Confirmation Replies** show the 50 most recent replies of each kind. There is no paging.
+
+## Questionnaire Reminders
+
+Anyone can look. Changing needs **Manage Questionnaire Rules**.
+
+**Cadence** sets the spacing between questionnaire reminder texts.
+
+- **Days before 2nd reminder** (starts at 14) and **Days before 3rd reminder** (starts at 7).
+- **Silent days before escalation** (starts at 3): how long a client can stay silent after the last reminder before they go on the manual call list. The call list is the **Call** section of the admin summary email sent after each questionnaire receive run, not a page in the app. Each line shows the client's name, when the questionnaires were sent and how many reminders they got. No fourth text is sent and the client's status doesn't change. They show up in that section on every run until they finish their questionnaires. Clients whose questionnaire has a problem (a failure line instead of a normal reminder) appear in that section only once. Staff call them.
+
+**Reminder Messages** holds the text for each stage: **1st reminder (sent ASAP)**, **2nd reminder** and **3rd reminder (final, before escalation)**. Each stage has **Default**, **Post-DA** and **Post-eval** versions, nine boxes in all. The Post versions are used when the client has questionnaires pending after a DA or a full evaluation. Each box has its own **Save** button, and **Cadence** saves separately.
+
+Placeholders include `$CLIENT_FNAME`, `$STAFF_NAME`, `$QUESTIONNAIRE_WORD`, `$DISTANCE_PHRASE`, `$DEADLINE_DATE`, `$ESCALATION_DAYS`, `$PORTAL_LINK`, `$COMPLETED_COUNT` and `$REMAINING_COUNT`. Each box lists the full set next to its preview. Changing **Silent days** changes what `$ESCALATION_DAYS` and `$DEADLINE_DATE` show. See [Sending Questionnaires](/docs/procedures/admin/sending-questionnaires).
+
+## Post-Visit Message
+
+Needs **Change Post-Visit Message Attachment** to see or change.
+
+- **Post-Visit Message Text:** the **Subject** (up to 200 characters) and **Message** (up to 5000). Both are required. Changes apply to messages not yet sent, including ones already waiting.
+- **Post-Visit Message Attachment:** one PDF, up to 5 MB, attached to every post-visit message sent through TherapyAppointment. **Upload PDF** or **Replace PDF** takes effect right away, and the old file can't be recovered.
+
+## Issue Reports
+
+Needs **Issue Report Admin**. This is the list of people staff can copy on an issue report. The tech address always gets the report. Staff can only copy people on this list, and they pick them on the issue report form.
+
+Enter a **Name** and an **Email** and click **Add**, or click the trash icon to remove someone. Both save at once, with no confirmation. The list holds up to 50 people, and each email can appear once. Removing someone doesn't change reports already sent.

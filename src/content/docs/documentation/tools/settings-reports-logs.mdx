@@ -1,0 +1,31 @@
+---
+title: "Settings: Reports and Logs"
+---
+
+<big>The Reports & Logs pages in Settings let you download the latest data exports, check on the automated scripts, and see who changed what. They are read-only.</big>
+
+## Downloads
+
+Needs **Download CSVs**. Seven buttons download the most recent file made by the automated scripts: **Download Billing CSV**, **Download Appointments CSV**, **Download Demographic CSV**, **Download Insurance CSV**, **Download Chart CSV**, **Download Referral Report CSV** and **Download Quo CSV**. There are no filters. Under each button is when the file was last updated, or **Missing** if it doesn't exist. An old time means the scripts haven't refreshed it, and nothing on this page can refresh it.
+
+The two sections below the buttons are on the same page, so **Download CSVs** covers them too. Times are New York time. If a file or a script shows **Missing** or an old time, it hasn't run or the file hasn't been made. Tell whoever looks after the scripts, since nothing here can fix it. The CSV files open in Excel or Google Sheets.
+
+**Last Script Run Times** is a quick glance at when each script last did anything: Appointment Reminders, Questionnaire Send, Records Request, Piecework and Questionnaire Receive. It doesn't say whether that run worked.
+
+**Run Summary** shows the outcome of the latest run of TherapyAppointment Import, Questionnaire Send, Records Request, Evaluator Matching and Appointment Sync. Each shows when it finished, or **No runs yet**, plus counts such as new clients or appointments synced. A failed run shows **Run failed** with the reason. The import and sync rows have a **View changes** link to [Import Changes](import-changes).
+
+## BabyNet Weekly Report
+
+Needs **View BabyNet Report**. A table of **Week Of**, **Client Count** and **Amount**, newest first. The count is the number of clients in the billing file whose insurance is BabyNet, and the amount is the count times a fixed rate per client. It is recorded once a week, so the count is only as current as the billing file.
+
+## Run Logs
+
+Needs **View Script Run Logs**. The list shows each automated run with **Started**, **Script**, **Duration**, **Clients**, **Errors** and **Warnings**. Pick a script in the dropdown (default **All scripts**), or use **Filter by client...** to see only runs that mention one client. **Clients** is how many different clients the run logged lines about. **Errors** counts serious problems and shows red when above zero. **Warnings** are things that worked but looked off, so they are worth a glance but rarely need action. Click a run to read its lines, then use **Runs** to go back. Pages hold 25 runs. Times are New York time.
+
+Inside a run, the level dropdown runs from **DEBUG and above** (everything, including technical detail) to **ERROR and above** (only problems), and starts at **INFO and above**. A client filter inside the run narrows the lines to one client. Each line shows the time, level, client and message. The same table appears on a client's page for people with this permission.
+
+## Audit Log
+
+Needs **View Audit Log**. A record of who did what in the app, newest first, 50 per page. Filter by **User**, **Action** (grouped by their first word, with an "All" option per group), **From date** and **To date**, or by client with **Filter by client...**. Dates use New York time.
+
+Each row shows **Time**, **User**, **Action**, **Client** and **Status** (**Success**, or **Failed** with the error on hover). It records changes and actions, not page views. If someone acted while impersonating another user (using the app as them), the row says so. Nothing here undoes a change. To fix one, edit the record again. Click a row to see the details. Changed values show the old value crossed out, then the new one. Some actions have no extra detail, and the row says so.

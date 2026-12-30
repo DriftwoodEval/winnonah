@@ -1,0 +1,61 @@
+---
+title: "Settings: Practice"
+---
+
+<big>The Practice pages in Settings hold the facts the rest of the app relies on: your offices, how long appointments take, which assessments to use, which insurances you take, and how the queue of reports works.</big>
+
+Everyone can open these pages except Report Queue, which needs **Approve Reports** to see. The permission needed to change each one is named below.
+
+## Offices
+
+Needs **Manage Evaluators** to change. The list shows each office's name, address, and the phrase used in messages. Archived offices sort last.
+
+- **Add Office** asks for a **Name** and an address. Type at least 5 characters, click **Look up**, and pick a match. Save stays off until you do. Check the map link, and if the match is only approximate you'll see a warning. Add a suite or unit in **Address shown to staff**.
+- **Location phrase for messages** fills the office name into reminder and other texts, so include the preposition, for example "at 123 Main St, Suite 100".
+- **Edit** changes these. If the location changes, drive times for that office are recalculated in the background.
+- **Archive** (and **Unarchive** later) hides an office from pickers and from the closest-office math. Past appointments keep their office. There is no delete, and no confirmation.
+
+## Appointment Durations
+
+Needs **Manage Evaluators**. The grid sets the default hours for each appointment type when an evaluator has none of their own. Rows are **DA**, **EVAL** and **DAEVAL**, with the last two split by client age (**≤6** and **7+**) and each split by diagnosis: **(any)**, **ASD**, **ADHD**, **ASD+LD**, **ADHD+LD** and **LD**. Values round to the nearest half hour. Blank means no default for that cell.
+
+The Scheduling Helper picks the most specific match: the evaluator's own setting first, then this grid, then 60 minutes. A client with ASD+ADHD uses the ASD cell. If the cell for a diagnosis is blank, the helper uses the **(any)** cell for that type and age. See [Scheduling Helper](/docs/documentation/scheduling/scheduling-helper).
+
+## Appointment Sync
+
+Needs **Manage Appointments Sync**. Two lists of appointment IDs that override the nightly import from TherapyAppointment. Type an ID and press Enter to add it, and click the X on a tag to remove it. IDs aren't shown in the app, so copy them from TherapyAppointment.
+
+- **Trusted Appointment IDs** are imported even if they don't match Google Calendar.
+- **Ignored Appointment IDs** are never imported. If an ID is in both lists, ignored wins.
+
+Click **Save Sync Settings**. Trusting an appointment doesn't rescue ones before July 1, 2025, or ones shorter than 30 minutes, which are treated as billing entries.
+
+## Assessments
+
+Everyone can look. You need **Manage Questionnaire Rules** to change anything. There are two tables.
+
+**Assessment Types** lists online and in-person assessments with their site, age range and minutes. **Add Type** asks for a **Name**, **Site / Platform**, **Min Age** and **Max Age** (both included), and optional **Duration (minutes)**. Check **In-person** for in-person ones. Deleting a type doesn't update rules that still use its name.
+
+**Assessment Battery** says which assessments to use for each appointment type, diagnosis and age. **Add Rule** asks for **Appointment Type** (DA, Eval or DA+Eval), **Diagnosis**, an age range, and the **Online Assessments** and **In-Person Assessments** to include. A client with ASD+ADHD gets both the ASD and ADHD rules, and one with no diagnosis gets ASD, ADHD and LD. Use the row menu to edit or delete a type or a rule. Rules apply to existing clients straight away.
+
+## Report Queue
+
+Needs **Approve Reports**. It is hidden without it.
+
+- **Default max claimed reports:** from 1 to 10. A writer's own limit in [People](settings-people) overrides it.
+- **First review label** and **Second review label:** the names shown for the two review steps in [Reports (Beta)](/docs/documentation/reports/reports-beta), the Dashboard, the client page, and the permission names.
+
+## Insurances
+
+Everyone can look. **Manage Insurances** lets you add, edit and delete.
+
+The table shows each insurance's **Short Name**, **Official Names (Aliases)**, **Pre-Auth**, **Lock In** and **Appts**. A row with no evaluators is dimmed.
+
+- **Insurance Name (Short/Canonical)** is the name staff see, such as SCM.
+- **Official Names** are the spellings used by other systems, and they must be unique across insurances and match exactly.
+- **Appointments Required:** how many appointments the insurance allows, at least 1.
+- **Pre-Auth Needed**, **Provider Lock In** and **Ignore Outstanding Balance** are on or off.
+- **Evaluators Who Take This Insurance** controls who can see these clients.
+- **Insurance Codes by Appointment** holds billing limits: **Max 96136/37 Units Per Day** (required), plus optional limits for appointment 4 and for each code, and **Using 90000 billing code**.
+
+Deleting an insurance also removes it from every evaluator and can't be undone.

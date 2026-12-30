@@ -1,0 +1,41 @@
+---
+title: "Settings: QSuite"
+---
+
+<big>The QSuite pages in Settings hold the setup for the questionnaire, records and piecework scripts. Staff rarely change these.</big>
+
+All four pages share one saved setup and one **Save** button. Each page needs its own permission to change: **Edit QSuite General Config**, **Edit QSuite Services Config**, **Edit QSuite Records Config** or **Edit QSuite Piecework Config**. Without it the fields are disabled. If someone else saves while you're on the page, you'll see "QSuite config was updated elsewhere." Lock icons guard the riskiest fields: click one and confirm **Unlock** before you edit.
+
+> [!WARNING]
+> Any one of the four QSuite permissions lets a person load all four pages, including the Services logins, which show in plain text. Grant them carefully.
+
+## General
+
+- **Initials:** 1 to 4 capital letters. The first and last fill the respondent name on QGlobal.
+- **Name** and **Referral Sender Name:** pick from the Quo users. **Name** is the default sender of Quo texts, and **Referral Sender Name** sends the "we received your referral" text. Both are disabled until Quo users are loaded on the Services page.
+- **DP-4 Email:** one or more emails, separated by commas, entered into WPS.
+- **Receive From Email:** the address that sends Receive Run emails.
+- **Tech Email:** where failure alerts go. If blank, they go to the **QReceive Emails** list.
+- **System** fields: **Punch List ID**, **Failed Sheet ID**, **Payroll Folder ID**, **DB URL** and **Punch List Range** (written like `Sheet!A1:B2`). Most are locked.
+- **QReceive Emails** and **Excluded TA** are lists. **Excluded TA** holds TherapyAppointment staff names to skip when downloading.
+
+One bad email anywhere fails the whole save.
+
+## Services
+
+Logins and keys for each outside service: TherapyAppointment (including an admin login), SC Medicaid, MHS, QGlobal, WPS, NovoPsych, Kimai and Quo. Kimai needs a **URL** and **API Token**, and piecework skips Kimai if either is blank. Quo needs an **API Key** and **Main #**.
+
+The Quo **Users** list can be filled with **Sync from API**, which replaces the whole list with the current Quo users. It only changes the form until you click **Save**, and it overwrites anything you typed by hand.
+
+## Records
+
+- **Records Folder ID** and **Sent Folder ID** are the Drive folders for consent forms and sent copies.
+- **Emails Map** says where to send a records request for each school district or charter school. Each row has the **District**, one or more **Email** addresses, **Aliases** (other names the district goes by, separated by commas), and **Fax?**. A district can appear once. A request goes to a row when the client's school matches the district name or an alias. See [Records Request](/docs/procedures/admin/records-request).
+
+## Piecework
+
+- **Costs:** a row per evaluator with **DA**, **ADHD DA**, **EVAL**, **DAEVAL** and **REPORT** rates. A **default** row is required and covers anyone without their own row. An empty or 0 rate counts as not set. Rates are read when the piecework script runs, so a change affects the next run, including a re-run of a past week. Files already made keep their old amounts.
+- **ADHD-Only Report Billing:** reports for ADHD-only evaluations aren't counted as piecework, except for the one evaluator chosen here, or **None**.
+- **Staff:** maps each person's **Initials** to their **Full Name** and payroll **Email**. Renaming someone loses their payroll email until you re-enter it, and a blank email means no payroll email.
+
+See [Piecework Payroll](/docs/procedures/admin/piecework-payroll).
