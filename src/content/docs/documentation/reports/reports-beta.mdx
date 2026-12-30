@@ -1,0 +1,76 @@
+---
+title: Reports (Beta)
+position: 2
+---
+
+<big>Reports (Beta) tracks every evaluation report from the end of the evaluation to payment: who is writing it, whether it has been reviewed and billed, and whether the writer has been paid.</big>
+
+Open it from **Reports > Reports (Beta)**. You need the **Access New Reports Page (Beta)** permission. The page is hidden from anyone whose account is set to write no reports, unless they can approve reports or view all reports. Writers see only their own reports. People with the **View All Reports** permission see everyone's reports and an **Archived** tab.
+
+## Where reports come from
+
+A report appears on its own once a client has an Eval or DA+Eval appointment that has already started. For ADHD-only clients, a DA by itself starts a report, because they don't get a separate Eval. There is one report per client, not one per appointment.
+
+Reports are written two ways, shown in the **Source** filter.
+
+- **Pool:** a report writer claims it from the queue. See [Claim Reports](claim-reports).
+- **Self-written:** the evaluator writes their own, and the row has a **self** badge. This is the **Writes Own Reports** setting on the evaluator's profile.
+
+## Status
+
+- **Awaiting folder:** the report exists, but its folder isn't in the writing queue yet.
+- **In queue:** ready for a writer to claim.
+- **Claimed**: a writer took it from the queue and is working on it. A self-written report shows **Writing** instead.
+- **Submitted:** the writer marked it done.
+- **Approved:** an approver released it.
+
+The list shows the oldest evaluations first, so the report that has waited longest is at the top.
+
+## The columns
+
+- **Client:** the client's name, which opens their page in a new tab. Hover over the name for a quick summary. The Google Drive icon next to it opens the client's folder, and hovering shows the folder's full path.
+- **Type:** ASD, ADHD, and so on.
+- **Eval date:** the client's most recent evaluation that has already started.
+- **Evaluator:** who did the evaluation.
+- **Writer:** who is writing it.
+- **Claimed on:** when the writer took it.
+- **Writer done:** checked when the writer finishes. Writers click **Mark done** on their own reports.
+- **Status:** the status above, with **Approve** and **Undo** for approvers.
+- **First review** and **Second review:** the review steps. An admin can change these names.
+- **Billed:** checked when the report has been billed.
+- **Paid:** the date the writer's piecework payment ran. See [Piecework (Payroll)](/docs/procedures/admin/piecework-payroll).
+- **Notes:** a short note of up to 500 characters. The history icon shows every change to it.
+
+![The right half of the Reports table, showing statuses, review checkboxes, notes and archive buttons](images/reports_table.png)
+
+A key under the toolbar explains the row styling, such as the **self** badge, inactive clients, and clients with an outstanding balance.
+
+## Checking things off
+
+Each checkbox needs its own permission: **Check Reports as Billed**, **Check Reports as First Review Done**, **Check Reports as Second Review Needed**, and **Check Reports as Second Review Done**. Without one, you see **yes** or nothing instead of a checkbox.
+
+- Checking **Billed** or a review also marks the writer as done if nobody has yet.
+- Checking second review done also marks second review as needed.
+- Unchecking second review needed clears second review done.
+- Only the writer, or someone with **Edit Any Report's Writer Status & Notes**, can mark writing done or edit the notes.
+
+## Approving
+
+An approver can approve a report once the writer has marked it done. Click **Approve** on the row. The writer's slot is freed so they can claim another report, and they get a notification. If you approve by mistake, click **Undo** next to **Approved** and the report goes back to the writer.
+
+If a report has no writer, approvers see "Likely" with a name guessed from the client's Drive folder. Click **Confirm writer** to save it. Nothing is saved until you do.
+
+## Archiving
+
+Approvers can click **Archive** on a report to take it off the **Active** tab. Open the **Archived** tab and click **Unarchive** to bring it back. Archiving a report doesn't start a new one for the same evaluation. A new report only appears for a later re-evaluation.
+
+## Finding and changing many reports
+
+- **Filter:** click the filter button on a column heading, such as **Writer** or **Billed**, to pick which values to show. The count at the top reads "Showing 12 of 30 reports".
+- **Saved filters:** a filter setup can be saved by name and brought back later. **Clear all filters** resets everything.
+- **Columns:** show, hide, or reorder columns. Not available on a phone.
+- **Select:** if you can change anything in bulk, **Select** lets you click rows to pick them. Then you can **Approve**, use **Set checkbox** to check or uncheck a column for all of them, or **Archive**. A message says how many changed, and how many failed if any did.
+
+## Dashboard lists
+
+If you can open this page, the [Dashboard](/docs/documentation/dashboard-and-issues/dashboard) also shows four short lists at the bottom for reports waiting on each step: **Writer not done**, the second review, the first review, and **Not billed**.
