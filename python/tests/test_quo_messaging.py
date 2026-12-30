@@ -96,20 +96,22 @@ class TestHolidays:
         connection.cursor.assert_not_called()
 
     @pytest.mark.parametrize(
-        ("start_day", "expected_sends"),
+        ("is_confirmed_follow_up", "start_day", "expected_sends"),
         [
-            (27, 0),  # "tomorrow" came due on Thanksgiving, now it is today
-            (28, 1),  # "tomorrow" is still true
+            (True, 27, 0),  # "tomorrow" came due on Thanksgiving, now it is today
+            (True, 28, 1),  # "tomorrow" is still true
+            (False, 27, 1),  # other reminders are still useful late
         ],
     )
     def test_day_after_holiday_skips_outdated_reminders(
-        self, start_day, expected_sends
+        self, is_confirmed_follow_up, start_day, expected_sends
     ):
         template = {
             "id": 1,
             "name": "Day before",
             "sendOffsetHours": 24,
             "triggerDaEval": "EVAL",
+            "isConfirmedFollowUp": is_confirmed_follow_up,
             "messageTemplate": "Your appointment is TOMORROW",
         }
         appointment = {
