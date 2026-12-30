@@ -264,9 +264,13 @@ jobs:
       # is currently active. The web app is deployed by the rolling step
       # below instead, so it never goes through watchtower's
       # stop-then-start-anew update.
+      #
+      # Watchtower rejects a request while another update is running (a second
+      # deploy, or its own hourly poll), so keep retrying for up to 5 minutes.
       - name: Trigger watchtower update on active server
         run: |
-          curl -sf -X POST \
+          curl -sSf -X POST \
+            --retry 20 --retry-delay 15 --retry-max-time 300 --retry-all-errors \
             -H "Authorization: Bearer ${{ secrets.WATCHTOWER_HTTP_API_TOKEN }}" \
             "http://${{ steps.active.outputs.host }}:8080/v1/update"
 
