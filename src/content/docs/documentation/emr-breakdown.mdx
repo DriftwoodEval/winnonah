@@ -1,6 +1,5 @@
 ---
 title: EMR Breakdown
-notDone: true
 ---
 
 This page gives a breakdown of the entire EMR, starting from the navigation bar, and serves as a starting point to learn more about the rest of the EMR. *To learn more about specifically customizing your navigation bar, [click here](home/header-customization)!*
@@ -40,11 +39,12 @@ This page includes sections for:
 - Scheduled
 
 Learn more on the [Dashboard page](/docs/documentation/dashboard-and-issues/dashboard).
-- Reports
 
 #### Directory
 
-The client directory page.
+The list of every client, open to anyone signed in. Search by name or ID (type at least 3 characters), and use the dropdown to show **Active**, **Inactive** or **All** clients. It starts on Active, sorted so BabyNet and high priority clients come first.
+
+The **Columns** button lets you show, hide and reorder columns such as insurance, questionnaire status, scheduled dates, evaluator, PA assigned to and notes. Each column has its own filter, and **Clear filters** resets them. Your filters reset after a day, but your columns and sort stay. Red badges after a name are blockers, like a failure, a paused client, or records needed but not yet requested. Hover a name for the client card you set up in [Client Hover Card Settings](tools/client-hover-card). Click a name to open the client.
 
 Opening a client takes you to their page. See [Client Page and Info Tab](client-records/client-page), [Records Tab](client-records/records-tab), [Insurance Tab](client-records/insurance-tab) and [Admin Review Tab](client-records/admin-review-tab).
 
@@ -53,9 +53,11 @@ Opening a client takes you to their page. See [Client Page and Info Tab](client-
 
 This page includes:
 
-- **Questionnaires Tab**: List of every questionnaire sent to a client.
-- **External Records Tab**: List of where each client's school records request stands.
-- **Appointments Tab**: List of every appointment with its check-in times and length.
+Needs the **Database** page permission. Your filters, sort and columns are saved for each tab, and name search forgives one typo per word.
+
+- **Questionnaires Tab**: List of every questionnaire sent to a client, with its status, reminders sent, and whether the PDF is saved in Drive. It starts on active clients, the current session, and appointments through tomorrow, so clients with later or no appointments are hidden until you change that filter.
+- **External Records Tab**: List of where each client's school records request stands, from **Not requested** to **Requested again** to **Reviewed**. It starts on active clients with **Not needed** hidden.
+- **Appointments Tab**: List of every appointment with its check-in times and length. It starts on scheduled appointments only, newest first. Extra columns such as insurance and member ID are hidden until you turn them on.
 
 ## Schedule
 
@@ -99,21 +101,28 @@ Page that lists an evaluator's reports and their due dates, with a search box to
 
 #### Work Summary
 
-Page that summarizes work over a date range, with cards for Appointments by Evaluator, Appointment Timing, Reports Written, and Appointment Check-ins. Clicking an evaluator row, or a client count on the check-ins card, opens the Database Appointments table for the same dates, filtered to that person.
+Needs the **Work Summary** page permission. It summarizes work over **4 Weeks** (the default), **3 Months**, **6 Months** or a **Custom** range, shown as a **Total**, **Avg / Wk** or **Median / Wk**. It has cards for Appointments by Evaluator (with projected and logged hours), Appointment Timing, Reports Written, and Appointment Check-ins. Cancelled, rescheduled, placeholder and billing-only appointments aren't counted. Clicking an evaluator row, or a client count on the check-ins card, opens the Database Appointments table for the same dates, filtered to that person.
 
 #### Calculator
 
-Page with three calculators: a Unit Calculator, a Cost Calculator, and a Time Calculator.
+Page with three calculators, open to everyone who can see the page.
+
+- **Unit Calculator**: tick the tests you plan to give to get total time, and turn on **Show Units** to see the billing codes and units that time works out to.
+- **Cost Calculator**: enter a **Target Total ($)** and your billing codes, lock the rows you want to keep, and **Calculate Rates** splits the rest of the total across the unlocked rows.
+- **Time Calculator**: enter a start and end time for each code to get the duration and a total.
+
+**Manage Tests** (needs **Manage Questionnaire Rules**) edits the list of tests and their default minutes.
 
 #### Fax Categorization
 
-Page for viewing information about incoming faxes. This page includes:
-- **Pending Tab**: This page displays all incoming faxes. These are analyzed by AI and displayed here to await review.
-- **Reviewed Tab**: This page displays all **reviewed** incoming faxes. These have been reviewed by a person and confirmed to be correctly analyzed.
+Needs the **Review Fax Categorization Guesses** permission. Incoming faxes are read by AI, which guesses a category (such as Referral, Records Request or Insurance Approval) and which client they belong to.
+
+- **Pending Tab**: Faxes waiting for review. Click one to see the PDF, fix the category, remove or link a different client, then click **Mark Reviewed**. **Re-run AI** asks for a fresh guess.
+- **Reviewed Tab**: Faxes a person has confirmed, with any category or client changes shown. There is no way to un-review a fax.
 
 #### Logins
 
-Page for viewing logins and getting verification info for different accounts used throughout Driftwood processes. Accessible on an "as needed" permission basis, aka, if you don't need to know the password, you can't see it!
+Page for viewing the logins used for outside services, and for fetching verification codes. You only see the logins you've been given access to, so if you don't need a password, you can't see it. Passwords stay hidden until you click the eye button, and each field has a **Copy** button. The MHS and QGlobal cards have **Fetch token email**, which pulls the latest verification code. Deleting a login is permanent.
 
 #### My Bug Reports 
 
