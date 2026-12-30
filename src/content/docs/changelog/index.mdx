@@ -21,7 +21,7 @@ title: Changelog
 ## 2026-12-23
 
 **Improved**
-- Automated texts no longer go out on Christmas Day, Easter, or Thanksgiving. This covers appointment reminders, questionnaire reminders, new referral messages, and charter-school forms messages. An appointment reminder that comes due on one of those days is skipped if its timing would be wrong by the next day, so nobody gets a "your appointment is tomorrow" text on the day of the appointment. The other texts go out on their next regular send day. Automatic replies to people who text us, and texts you send from a client's Referral tab, still work as usual.
+- Automated texts no longer go out on Christmas Day, Easter, or Thanksgiving. This covers appointment reminders, questionnaire reminders, new referral messages, and charter-school forms messages. An appointment reminder that comes due on one of those days is skipped if it would go out too late to be accurate, so nobody gets a "your appointment is tomorrow" text on the day of the appointment. The other texts go out on their next regular send day. Automatic replies to people who text us, and texts you send from a client's Referral tab, still work as usual.
 
 ## 2026-12-22
 
@@ -75,7 +75,7 @@ title: Changelog
 **New**
 - New Interpreters list in Settings, like EI Contacts. Each interpreter has a name, phone number, and one or more languages, and the language box suggests languages already used by clients or other interpreters. You can pick an interpreter on a client with a non-English language, and turn on Interpreter Reminders to send messages marked "Interpreter Reminder" to the interpreter instead of the client.
 - The "Evaluation In Process" checkbox is now "School Evaluation In Process". Checking it adds a line to the client's Notes with the date and who checked it, placed in the same spot as an Admin Review.
-- A new optional "90000 billing code" badge can show on the client hover card when the client's primary insurance bills with the 90000 code. It is off by default, turn it on in your client card preferences.
+- A new optional "90000 billing code" badge can show on the client hover card when the client's primary insurance bills with the 90000 code. It is off by default. Turn it on in your client card preferences.
 
 **Improved**
 - The evaluator report dashboard now has a client search box. Type a name and the page scrolls to the match, then use Enter or the arrows to move between matches.
@@ -587,7 +587,7 @@ title: Changelog
 - The client page's History card (formerly "Dashboard History") now also shows which issues lists a client is on (Paused Clients, Autism Stops, Drop List, District Issues, Too Old for BabyNet, Not in TA, No Drive IDs, Unreviewed Records, Appointments to be Created, Duplicate Questionnaires, Partial Questionnaire Battery, and more) and their failure history (portal not opened, docs not signed, and similar), alongside the workflow stage changes it already tracked.
 
 **Fixed**
-- Insurance codes by appointment now respects the per-code unit maximums (Max 96136, Max 96137, Max 96130, Max 96131) as a max TOTAL across all appointments, not a max per appointment. Previously each appointment got its own fresh allowance, so an extra appointment could appear billing more units of a code than the configured maximum allowed.
+- Insurance codes by appointment now respect the per-code unit maximums (Max 96136, Max 96137, Max 96130, Max 96131) as a maximum total across all appointments, not a max per appointment. Previously each appointment got its own fresh allowance, so an extra appointment could appear billing more units of a code than the configured maximum allowed.
 - Clients on a 90000 billing code insurance no longer show up on the "Appointments to be Created" issues list.
 - Recomputing a client's assessment minutes now immediately updates their expected appointment count on the Missing Appointments issues dashboard. Previously that count could stay stale for up to an hour after a recompute.
 
@@ -727,7 +727,7 @@ title: Changelog
 
 ## 2026-08-14
 **New**
-- Added questionnaire logins page, requires new "View questionnaire logins" permission.
+- Added a questionnaire logins page. It requires the new "View questionnaire logins" permission.
 - The Questionnaire Logins page can now fetch the latest Pearson verification code email straight from the QGlobal card.
 - Evaluators can now be checked in and out for the whole day. Look for the button next to their name in Who's In and the Day calendar view.
 - Work Summary now shows an Evaluator Arrival Lateness card, comparing each evaluator's day check-in time against their first scheduled appointment.
@@ -1113,7 +1113,7 @@ title: Changelog
 - Updated the app's color scheme and branding.
 - Pages load progressively now instead of waiting for everything at once, with better loading placeholders.
 - The app version display moved to the user menu.
-- The Greeter Proxy settings tab was removed; rather than a complex proxy, users can now just lookup the greeter they're trying to reach.
+- The Greeter Proxy settings tab was removed; rather than a complex proxy, users can now just look up the greeter they're trying to reach.
 
 ## 2026-05-29
 **New**
@@ -1743,7 +1743,7 @@ title: Changelog
 ## 2025-09-11
 **New**
 - Clients with a Google Drive folder now show a link to it.
-- Added a BabyNet checkbox on the client page for clients who are BabyNet-referred but whose insurance record doesn't say so — it affects priority sorting and turns off automatically once the client ages out.
+- Added a BabyNet checkbox on the client page for clients who are BabyNet-referred but whose insurance record doesn't say so. It affects priority sorting and turns off automatically once the client ages out.
 - Added an issue flag for notes-only clients.
 
 **Improved**
