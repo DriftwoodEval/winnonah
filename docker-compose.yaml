@@ -264,6 +264,9 @@ services:
       - WATCHTOWER_CLEANUP=true
       - WATCHTOWER_HTTP_API_UPDATE=true
       - WATCHTOWER_HTTP_API_TOKEN=${WATCHTOWER_HTTP_API_TOKEN}
+      # Lets a container skip an update through its own lifecycle labels.
+      # qreceive (questionnaires repo) uses this so an update never stops a run.
+      - WATCHTOWER_LIFECYCLE_HOOKS=true
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /etc/localtime:/etc/localtime:ro
