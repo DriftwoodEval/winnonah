@@ -1445,6 +1445,12 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 								{isNeedsReview ? "Marked for Review" : "Mark for Review"}
 							</Button>
 
+							{isOnPunch && (
+								<span className="self-center text-sm text-muted-foreground">
+									Already on the punchlist
+								</span>
+							)}
+
 							{isNeedsReview &&
 								(can("clients:referral:pushtopunch") || canBabyNetLimited) && (
 									<Button
