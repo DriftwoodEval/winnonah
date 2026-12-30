@@ -1,32 +1,56 @@
 ---
 title: Records Request Process
-needsCleanup: true
 ---
 
-Getting a client's school records is a mix of manual review in the EMR and an automated script that sends the actual request.
+Getting a client's school records takes two kinds of work. Staff decide who needs records and review the results in the EMR. An automatic tool does the actual sending of the request.
 
 ## 1. Determine if records are needed
 
-On intake, staff set the client's `Records Needed` status to `Needed` or `Not Needed`. Both "Notes Only" and real clients can have this status set, although Notes Only clients do not have requests sent. The status is only saved for later. Until this is set, the client shows up under **Records Status Not Set** on the dashboard.
+On intake, staff set the client's **Records Needed** status to **Needed** or **Not Needed**. Both "Notes Only" and real clients can have this status set, although Notes Only clients do not have requests sent. The status is only saved for later.
+
+Until the status is set, the client shows up under **Records Status Not Set** on the dashboard.
 
 ## 2. Automated requesting
 
-Someone runs the records request script by hand (it is not on a schedule). When run, it picks up all pending requests and does the actual sending:
+A team member starts the records request tool by hand. It does not run on a schedule, so requests only go out when someone runs it. Each time it runs, it finds every client who qualifies (listed below) and sends their request.
 
-1. Finds clients that need records, have no requested date yet, and aren't paused or on hold. The client must be active, English-speaking, and under 22. The request must have been created after the client's current session started. Notes Only clients (which have 5-digit IDs) are skipped. An autism stop doesn't prevent a request from going out. Clients marked Charter School on the Referral tab are skipped until someone with permission presses **Confirm Charter School** under the "Which school?" box on that tab, so an intake answer is never trusted on its own. Those clients are listed under **Charter School Awaiting Confirmation** on the Issues page until then.
-2. For confirmed charter school clients, it assigns the "Charter School Receiving / Sending Release of Information" forms in TherapyAppointment if they don't already have them. On a later day (the Monday to Thursday morning texts), the family gets a text saying we sent them these forms. This only happens for clients whose current session started on or after the cutoff date the automation was turned on; older charter-school clients aren't touched, so if one still needs those forms, assign them by hand.
-3. Logs into the client portal and confirms the consent forms have been signed.
-4. Downloads the "Receiving" and "Sending" Consent to Release of Information forms as PDFs. For charter school clients, it uses the "Charter School Receiving / Sending Release of Information" forms instead.
-5. Reads the school name off the consent PDF. For a standard-form client it checks that against the district on file, and falls out for manual review if they don't match. For a charter school client, it uses whatever school they entered on the charter-school form, as long as it's a known charter school in the Records Config. If the charter-school forms have been assigned but not signed yet, the client just waits for a later run like any other unsigned document. If an older charter-school client has no such forms at all, or the school they entered isn't a recognized charter school, it falls out for manual review.
-6. Looks up the school's contact info (email, and whether to fax instead of email) from the QSuite Records Config, which lists both public districts and charter schools. If there's no contact on file, it falls out for manual review.
-7. Builds the outgoing message (student name, date of birth, standard request language plus any custom message) and sends it, attaching a fax cover sheet if needed.
-8. Marks the request as sent, which just means filling in the **Requested** date field on the client's Records section.
+### Which clients it picks up
 
-If any step fails (portal not opened, docs not signed, district mismatch, no contact on file, etc.), it logs a failure that shows up as an alert on the client's page in the EMR.
+A client is picked up when all of these are true:
+
+- Their **Records Needed** status is **Needed**, and no request has been sent yet.
+- They are an active, real client (not [Notes Only](/docs/documentation/home/intro-to-home#creating-a-notes-only-client)), under 22, and their language is English. Clients 22 and older never get a school records request.
+- They are not paused, and they don't have a **Hold until** date in the future.
+- The request was queued after their current session started.
+
+A client flagged as an autism stop (see the **Autism Stops** list on the Issues page) still gets a request.
+
+### Charter school clients
+
+An intake answer of "Charter School" is never trusted on its own. A client marked Charter School on the Referral tab is skipped until someone with the **Confirm Charter School** permission presses **Confirm Charter School** under the "Which school?" box on that tab. Until then, they are listed under **Charter School Awaiting Confirmation** on the Issues page.
+
+For confirmed charter school clients, the tool assigns the "Charter School Receiving / Sending Release of Information" forms in TherapyAppointment if the client doesn't already have them. On a later day (the Monday to Thursday morning texts), the family gets a text saying we sent them these forms.
+
+This only happens for clients whose current session started on or after the date this was turned on. The tool does not assign forms to older charter school clients. If one has no charter school forms, their request goes to manual review, so assign the forms in TherapyAppointment by hand.
+
+### What it does for each client
+
+1. Checks the client portal to confirm the family has signed the consent forms. If the forms are assigned but not signed yet, the client is checked again the next time the tool runs.
+2. Downloads the signed "Receiving" and "Sending" Consent to Release of Information forms. Charter school clients use the charter school forms instead.
+3. Reads the school name from the signed form.
+   - For a standard form, it checks the school against the client's district on file. If they don't match, the request goes to manual review.
+   - For a charter school form, it uses the school the family entered, as long as it is a known charter school in the school contacts list. If the school isn't recognized, or an older charter school client has no charter school forms at all, the request goes to manual review.
+4. Looks up the school's contact (email, or fax instead of email) in the school contacts list under **Settings > QSuite > Records**, which holds both public districts and charter schools. If there is no contact on file, the request goes to manual review.
+5. Sends the request. The message includes the student's name and date of birth, standard request wording, and any custom message you added. A fax cover sheet is attached if the school takes faxes.
+6. Fills in the **Requested** date in the client's Records section, which marks the request as sent.
+
+If any step fails (the portal won't open, the forms aren't signed, the district doesn't match, there's no contact on file, and so on), the tool records a failure. It shows up as an alert on the client's page in the EMR.
 
 ## 3. Manual review
 
-In the event a records request falls out for manual review, the forms will be put in a Google Drive folder. Then, someone can run the Google Apps Script to generate drafts for manual sending. After manually sending a request this way, remember to also fill in the **Requested** date field on the client's Records section, since nothing does this automatically for manual sends.
+When a request goes to manual review, the forms are put in a Google Drive folder. Someone can then run the Google Apps Script (a Google tool that creates email drafts) to prepare drafts for manual sending.
+
+After you send a request by hand, fill in the **Requested** date in the client's Records section yourself. Nothing does this automatically for manual sends.
 
 ## 4. Queuing more requests
 
@@ -34,21 +58,21 @@ From the client's Records section, staff with the **Set School Records Requested
 
 - Check **Request again?** to queue a follow-up request. This can be done as many times as needed. Each queued request shows as its own card with the date it was queued.
 - While a request is still queued (not yet sent), use **Cancel request** on its card to remove it if it was added by mistake. Once a request has a **Requested** date it has gone out and can no longer be cancelled.
-- Fill in the **Email request line** field, the second line of the outgoing email/fax, for any non-standard requests.
-- Set the **Hold until** date to delay when the automation should send it.
+- Fill in the **Email request line** field, the second line of the outgoing email or fax, for any non-standard requests.
+- Set the **Hold until** date to delay when the tool should send it.
 
-Clients that need records but don't have a request sent yet show up under **Records Needed - Not Requested** on the dashboard, which shows the date the pending request was queued and, if a request isn't going out automatically, why (charter school not yet confirmed, a language other than English, or an active hold).
+Clients who need records but don't have a request sent yet show up under **Records Needed - Not Requested** on the dashboard. It shows the date the pending request was queued. If a request isn't going out automatically, it also shows the reason when it is one of these: the charter school isn't confirmed yet, the language isn't English, or there is a hold.
 
 ## 5. Review and log the response
 
-Once the district responds, staff add a note in the client's Records section, using one of the note templates (District/Outside - Autism, No Autism, No Response, No Records). Using one of the two **Autism** templates automatically flags the client as an autism stop case.
+Once the district responds, add a note in the client's Records section using one of the note templates (District or Outside, each with Autism or No Autism, plus No Response and No Records). Using either **Autism** template automatically flags the client as an autism stop case.
 
 Adding a note marks the records process as done, which allows questionnaires to be sent to the family.
 
-If the client's primary insurance is SH, adding the first records note also turns on Admin Review for the client and assigns it to Andrew.
+If the client's primary insurance is Select Health (SH), adding the first records note also turns on Admin Review for the client and assigns it to Andrew.
 
 Clients with a request sent but no note yet show up under **Records Requested - Not Returned** on the dashboard.
 
 ## BabyNet evaluation reports
 
-BabyNet evaluation reports are tracked separately with their own Needed/Downloaded status. There is no automation for them. They just show up on various lists.
+BabyNet evaluation reports are tracked separately, with their own Needed and Downloaded status. Nothing happens automatically for them. They just show up on various lists.

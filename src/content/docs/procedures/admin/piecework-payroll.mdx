@@ -1,0 +1,94 @@
+---
+title: Piecework (Payroll)
+---
+
+Piecework is how evaluators and report writers are paid. Every appointment and every finished report is one "piece", and each piece has a rate. Someone runs the piecework tool by hand for a past week. It counts the pieces, multiplies by the rates, and produces a payroll spreadsheet in Google Drive.
+
+It does not run on a schedule, so nobody is paid through it until a team member runs it. **Settings > Downloads** shows when Piecework last ran.
+
+## 1. What gets counted
+
+Each person is paid for three kinds of pieces:
+
+- **Appointments:** every appointment in the chosen week that has an evaluator and an appointment type (DA, EVAL, or DAEVAL) and isn't cancelled. A DA for a client whose "This is for" is ADHD is counted as its own type, **ADHD DA**.
+- **Reports:** every finished report that is ready for payment (see step 3).
+- **Rates:** each type has its own rate per piece. A person's pay is the number of pieces times the rate.
+
+## 2. Before you run it
+
+Check these first, because the tool stops and asks questions when something is missing.
+
+- **The punch list is up to date.** Reports are read from the punch list (the prioritization spreadsheet). A report is only included when its **Billed?** column is TRUE.
+- **Report writers are filled in.** The **Assigned to OR added to report writing folder** column holds the writer's initials. If it is blank, the tool pays the evaluator who did the client's most recent testing appointment, but only if that evaluator has **Writes Own Reports** turned on. Otherwise it asks you to fix the sheet.
+- **Everyone is set up in Settings.** Each writer's initials, name, and payroll email are in **Settings > QSuite > Piecework**, and their rates are set there too. See the setup section at the bottom.
+
+## 3. Which reports are included
+
+A report is included when all of these are true on the punch list:
+
+- **Billed?** is TRUE.
+- **AJP Review Done/Hold for payroll** is not TRUE. Setting that column to TRUE keeps a report out of payroll.
+- The report is not for an ADHD-only evaluation, unless the evaluator on the sheet is AP.
+
+Each report is paid once. The tool remembers which clients' reports it has already included. Running it again on the same day includes them again, but running it on a later day does not.
+
+If a row is still waiting on review (**MCS Review Needed** is TRUE but **Billed?** is not), the tool lists those clients and asks whether to reload the sheet or skip the check.
+
+> [!WARNING]
+> A report row that is removed from the punch list before **AJP Review Done** is marked is never paid by the tool. The tool prints the names in a warning when this happens. Pay those by hand.
+
+## 4. Running it
+
+1. Start the tool (see the technical note below).
+2. Choose the week: **Last week** or **Week before last**. Weeks run Sunday to Saturday.
+3. Answer any questions about the punch list or missing writers (see the next section).
+4. Wait for it to finish. It writes the spreadsheets and uploads them to the payroll folder in Google Drive.
+
+> [!NOTE]
+> The payroll folder is set by **Payroll Folder ID** in **Settings > QSuite > General**.
+
+### Questions the tool may ask
+
+- **Reports are awaiting review.** Choose **I've reviewed them, reload the sheet** after you fix the sheet, or **Skip this check and continue**.
+- **Missing writers for these clients.** Choose **I've made changes, refetch the sheet** after you fill in the writer, or **Continue, ignore these clients** to leave them out this time.
+- **Could not resolve a writer name from initials.** The initials on the sheet aren't in the Staff list. Fix the initials on the sheet and choose **refetch**, or add them in **Settings > QSuite > Piecework** and choose **reload it and refetch**. You can also continue and leave those reports out, or abort.
+
+> [!WARNING]
+> Reports you choose to leave out are still marked as handled for today. They will not show up in later runs, so pay them by hand, or fix the problem and run the tool again the same day.
+
+## 5. What you get
+
+The tool saves the spreadsheets in Google Drive's payroll folder:
+
+- **The main spreadsheet**, named like `piecework_26-12-06_26-12-12`. The **Summary Counts** sheet lists each person with their count, rate, and pay for each type, a total for each person, and a grand total. The **Details** sheet lists every appointment and report behind those counts.
+- **One spreadsheet per person**, in a folder with their name, showing only their own details.
+- **A time clock export** for the same week, when the time clock (Kimai) is connected.
+
+If a previous piecework run is still going, the new run stops and says so.
+
+## Setting up a new person
+
+All of this is in **Settings > QSuite > Piecework**. You need the **Edit QSuite Piecework Config** permission.
+
+- **Costs:** a rate for each type (DA, ADHD DA, EVAL, DAEVAL, REPORT). Add a row for the person by their evaluator name, or use the **default** row for everyone else. A person's own rate is used when they have one. Otherwise the default is used. If neither is set, the pay is $0.00.
+- **Staff:** the person's initials, full name, and payroll email. The full name has to match their **Provider Name** on the evaluator profile exactly, so their appointments and reports are added together under one name.
+- **ADHD-Only Report Billing:** a section for choosing the one evaluator whose ADHD-only reports are still paid.
+
+> [!WARNING]
+> The piecework tool does not read the **ADHD-Only Report Billing** section yet. It pays ADHD-only reports only when the evaluator on the punch list is AP, whatever is chosen there. The section is used by Reports (Beta) to decide which ADHD-only reports are billable.
+
+A person who writes reports but isn't an evaluator needs a **Staff** row. The **Costs** list only offers evaluators and **default**, so they are paid the **default** rate for **REPORT**.
+
+## Work history export
+
+The same tool can also export one or more people's full work history instead of running payroll. It lists their appointments, paid reports, and time clock entries, and saves them on the computer where it runs. It changes nothing in the EMR or in Drive.
+
+## For developers
+
+Run it from the questionnaires repo: `mise run piecework`.
+
+- `--dev` writes the spreadsheets locally and skips the Drive upload and the "already paid" tracking.
+- `--force-ready-clients 123,456` treats the given client IDs as billed and ready for payment without editing the real sheet. Use it for testing.
+- `--history` runs the work history export instead of payroll. It writes to `piecework_output/history/`.
+
+Output also lands in `piecework_output/` on the machine that ran it.

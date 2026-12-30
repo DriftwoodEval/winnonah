@@ -1,0 +1,150 @@
+---
+title: Sending Questionnaires
+---
+
+Questionnaires do not go out on their own. A team member starts the questionnaire send script (called `qsend`) by hand. It finds every client who is marked as needing questionnaires, creates the right questionnaires on the testing websites, and sends the family a message in the TherapyAppointment patient portal. Run it whenever clients are waiting: for example after you mark **DA Qs Needed** or **EVAL Qs Needed** on the prioritization sheet, or after you fix something that was holding a client back.
+
+Checking on the questionnaires afterward is a different tool, `qreceive`. See "How this relates to qreceive" at the bottom.
+
+## 1. Start the script
+
+Run it on the computer that is set up for it, from the questionnaires folder, with the command `mise run qsend`. The exact command and options are under "Technical detail" below.
+
+The script opens a Chrome window and works through the websites by itself. Leave that window alone while it runs. It logs into TherapyAppointment, the WPS site, QGlobal and MHS first. If a login fails it keeps trying until it works, so a stuck login means a website is down or a password changed. A progress bar stays at the bottom of the screen, with a red mark for every client that failed.
+
+If no client qualifies, it says "No clients marked to send" and stops.
+
+> [!TIP]
+> To send for just one client, or to see why one client is being skipped, use the options under "Technical detail". The script has no "dry run" that creates questionnaires without sending them.
+
+## 2. Who it picks up
+
+The script starts from the prioritization sheet (the punch list). A client is picked up when all of these are true:
+
+- **DA Qs Needed** is checked and **DA Qs Sent** is not, or **EVAL Qs Needed** is checked and **EVAL Qs Sent** is not.
+- For ADHD clients, only the DA columns count. Their EVAL columns are ignored.
+- The client has a Client ID on the sheet. Rows with no ID are dropped.
+- Their school records are ready (see below).
+
+If the same client is on the sheet twice, only the first row is used and the script notes the duplicate.
+
+The script then treats each client as one of three kinds of send. **DA** means only the DA questionnaires are waiting. **EVAL** means only the EVAL ones. **DAEVAL** means both are waiting.
+
+### Records must be ready first
+
+A normal run skips any client whose records are not ready, without recording a failure. Records are ready when the client's **Records Needed** status is **Not Needed**, or a records note has been added. If records are still outstanding, the client is skipped for these reasons:
+
+- Records needed but not yet requested.
+- Records needed and requested, but not yet received.
+- Records needed and requested again, but still not received.
+
+ADHD-only clients (ADHD without ASD) are the exception. Outstanding records never hold them back. Anyone with ASD is held back until the records note is added.
+
+If you start the script with the interactive option or for a single client, it stops on each client whose records are not ready, shows the reason in yellow, and asks "Do you want to continue sending questionnaires for (name) anyway?" Answer yes to send anyway or no to skip them.
+
+### Other reasons a client is skipped
+
+- **Paused** or **autism stop** on the client. The script notes it and moves on. No failure is recorded.
+- **Not in the EMR.** The client has no active record, so the script logs "not found in DB" and writes a note on the failure sheet.
+- **Language** is anything other than English, Spanish or blank (blank counts as English). The language itself is recorded as the failure reason.
+- **Too young or too old** for any questionnaire rule that fits their diagnosis and appointment type. Age is counted at their most recent EVAL appointment if they have one, otherwise today.
+- **An unresolved failure from an earlier run.** See "When something goes wrong" below. Records failures do not count here.
+
+For every client except Spanish speakers, the script also opens the client in TherapyAppointment and checks two things. The family must have opened the portal, and every document in **Docs & Forms** must be completed. School records consent forms don't count against clients 22 and older. If either check fails, the client is skipped for now and tried again on the next run.
+
+## 3. Which questionnaires each client gets
+
+The list for each client comes from the battery rules in **Settings > Assessments** (the **Assessment Battery** table). The rules match on DA or EVAL, the ASD or ADHD diagnosis, and age. A client who is ASD+ADHD gets the ASD list plus any extra ones from the ADHD list. LD is treated as part of ASD or ADHD. A DAEVAL send needs ASD or LD in the diagnosis.
+
+If no rule fits, the client gets "unknown questionnaire needs" and is skipped.
+
+Each questionnaire is made on one testing website:
+
+- **MHS:** Conners EC, Conners 4, Conners 4 Self, ASRS (2-5 Years), ASRS (6-18 Years) and CAARS 2.
+- **QGlobal:** BASC Preschool, BASC Child, BASC Adolescent and Vineland. The script creates the client's QGlobal account first if they don't have one.
+- **WPS:** DP-4.
+
+The script skips any questionnaire the client already has. A questionnaire that is pending, completed or external is never sent twice. One that is **Archived** is made again. One that is **Just Added** already has a link, so that link is reused and goes out in this send.
+
+If a client is being sent EVAL questionnaires but was never sent some of their DA questionnaires, the script stops and asks, in red, "(name) is getting an EVAL but has never been sent these DA questionnaires: ..." followed by "Do you want to add these to the list?" Answer yes to send those too.
+
+## 4. What the script asks you
+
+Most runs ask nothing. Expect these:
+
+- The records question in step 2, but only in interactive or single-client runs.
+- The missing DA questionnaires question in step 3, in any run.
+- Fallback prompts if a website misbehaves. If MHS won't let the script click **Generate Links**, it asks you to click it in the browser and press Enter. If WPS won't let it click **Add Forms**, it asks the same. If QGlobal asks for an emailed passcode and the script can't read it from the inbox, it asks you to type the code, or to finish the prompt in the browser and press Enter with nothing typed.
+
+## 5. What the family gets
+
+For clients who are not Spanish speakers, the script sends one message in the TherapyAppointment portal. The subject is "Here is 1 questionnaire - please be sure to answer every question" or "Here are (number) questionnaires - please be sure to answer every question". The message lists a link for each questionnaire. Under each link it says what the final "success screen" says, so the family knows they finished. A self-report questionnaire is marked "For client being tested".
+
+TherapyAppointment emails the family to tell them they have a new portal message. The message goes out during the run, one client at a time. Later reminders are a separate job (see the end of this page).
+
+> [!IMPORTANT]
+> Spanish-speaking families do not get a portal message from the script. The questionnaires are made in Spanish and left as **Just Added**, and the script puts a "Spanish Qs generated to send" line on the failure sheet. Send the links by hand, then set each questionnaire to **Pending**.
+
+## 6. What gets recorded
+
+When a client's questionnaires are made and the message is sent, the script updates the EMR:
+
+- The questionnaires are saved to the client, first as **Just Added**, then switched to **Pending** once the message is sent. If the client has a matching DA or EVAL appointment that is coming up or happened in the last 30 days, they are saved as **Post-DA, Pending** or **Post-Eval, Pending** instead. A DAEVAL send uses Post-Eval.
+- The sent date is today.
+- **DA Qs Sent**, **EVAL Qs Sent**, or both, are checked on the prioritization sheet. The client then moves to the matching "Qs Sent" section on the dashboard.
+- If the client isn't in the EMR yet, a basic client record is created. The ASD/ADHD value is refreshed either way.
+
+Staff can see the result in three places:
+
+- The **Questionnaires** section on the client's page lists each questionnaire with its status and sent date. The **Questionnaire history** button (the clock icon) shows why the client was picked up, such as "New on list", "Automated send", "Resolved: (what was fixed)" or "ASD/ADHD status changed".
+- On the dashboard, the client moves from a section like **DA Qs Pending** to **DA Qs Sent**. Clients that failed stay in the Pending section with the failure shown.
+- On the **Issues** page, **Just Added Questionnaires** lists clients whose questionnaires were made but not sent. **Partial Questionnaire Batteries** lists clients who got only some of what they need.
+
+The run is also listed under **Settings > Run Logs** as "Questionnaire Send", with the number sent, the number that failed and the reason for each failure.
+
+## 7. When something goes wrong
+
+Every failure is written to the failure sheet in Google Sheets and saved on the client. It shows as a red alert on the client's **Questionnaires** section with the first and last date, and in the "Not Sending Questionnaires" box on the client's page. Some failures are tried again on the next run, and some wait for you.
+
+### Tried again automatically
+
+These clear on their own once the cause is fixed. The script marks them resolved when the client passes the check.
+
+- **Too young:** the client reaches the minimum age.
+- **Portal not opened:** the family opens the portal. This one is saved on the client but not added to the failure sheet.
+- **Docs not signed:** the family finishes their documents. Also not added to the failure sheet.
+- **Unable to find client:** the client could not be found in TherapyAppointment. Check the Client ID on the sheet.
+- **Not in the EMR:** the client has no active record. This only goes on the failure sheet. Check that they exist in TherapyAppointment and are active, then run again.
+- **Unknown questionnaire needs:** no battery rule fits. Check the rules in **Settings > Assessments** and the client's **For** value on the sheet.
+
+### Waits for staff
+
+Any other failure stops the script from touching that client until you deal with it. On the next run the script skips them with "has already failed to send". After you fix the cause, open the client's **Questionnaires** section and press **Mark Resolved** on the alert (this needs the **Mark Failures Resolved** permission).
+
+- **A language other than English or Spanish:** send the questionnaires by hand.
+- **Too old:** no battery fits their age.
+- **No link grabbed for (questionnaire)** or **Error assigning (questionnaire)**: a website failed to give a link. Any questionnaires the script did make are left as **Just Added** and nothing is sent. Make the missing one by hand, or mark the failure resolved and run again. The existing links are reused.
+- **All questionnaires have already been sent, but sent box not checked:** the client already has everything, so check **DA Qs Sent** or **EVAL Qs Sent** on the prioritization sheet yourself.
+- **Spanish Qs generated to send:** see the note in step 5.
+- **Unhandled error for (name):** something unexpected happened. Look at the client's **Questionnaires** section first. The script marks questionnaires **Pending** and updates the sheet before it sends the portal message, so if the message step failed, the family may not have the links. In that case select the questionnaires and use **Copy TA Message**, then paste it into a portal message yourself.
+
+> [!NOTE]
+> If the sheet update fails after a message is sent, the script keeps going so the EMR still records the send. Check the box on the sheet yourself if the client doesn't move on the dashboard.
+
+## How this relates to qreceive
+
+`qsend` is the only part you start by hand. `qreceive` runs on a timer. It checks whether the sent questionnaires have been finished, texts the family reminders, updates each questionnaire's status, and emails a summary to admins. You never need to start it.
+
+## Technical detail
+
+Run these from the questionnaires folder. Extra options go after the task name.
+
+```bash
+mise run qsend                          # normal run, only clients whose records are ready
+mise run qsend --client 12345           # one client, by ID or exact name
+mise run qsend --interactive            # ask about clients whose records are not ready (short form: -i)
+mise run qsend --debug-client 12345     # explain why a client isn't ready, send nothing
+mise run qsend --debug-client 12345 --no-login   # same, skipping the TherapyAppointment login
+```
+
+`--debug-client` prints PASS, FAIL or WARN for each check and ends with whether a run would pick the client up. Without `--no-login` it also logs into TherapyAppointment to check the portal, the documents and the battery. It never creates or sends anything.

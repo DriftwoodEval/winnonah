@@ -1,9 +1,8 @@
 ---
 title: Onboarding an Evaluator
-needsCleanup: true
 ---
 
-Adding a new evaluator touches several parts of the app: an evaluator profile, usually a linked user login, matching settings that decide which clients they can see, and a piecework entry so they get paid. This page walks through all of it in order. You need the **Manage Evaluators** permission for most steps, and some steps need other permissions noted as they come up.
+Adding a new evaluator touches several parts of the app: an evaluator profile, usually a linked login, settings that decide which clients they can be matched with, and piecework rates (see [Piecework (Payroll)](/docs/procedures/admin/piecework-payroll)) so they get paid. This page walks through all of it in order. You need the **Manage Evaluators** permission for most steps, and some steps need other permissions noted as they come up.
 
 Everything here lives under **Settings > People** unless stated otherwise.
 
@@ -18,7 +17,7 @@ Before you start, collect:
 - Which **appointment types** they perform (DA, Evaluation, DA+Evaluation, and for evaluations, which diagnosis types).
 
 > [!WARNING]
-> Both the **NPI** and the **email** are permanent once the profile is created. They cannot be edited afterward. Double-check both before saving. If you catch a mistake right after creating the profile, delete it and start over. There is no history to lose on a brand-new profile.
+> Both the **NPI** and the **email** are permanent once the profile is created. They cannot be edited afterward. Double-check both before saving. A profile can't be deleted from the screen either, so if you catch a mistake after saving, ask the tech team to fix it.
 
 ## 2. Make sure they have a Google Workspace account
 
@@ -30,15 +29,15 @@ The evaluator's Google account (their `@driftwoodeval.com` login and its calenda
 
 ## 3. Create the evaluator profile
 
-On the **People** page, click **Add Evaluator**. The form has several sections.
+On the **People** page (**Settings > People**), click **Add Evaluator**. The form has several sections.
 
 ### Basic Info
 
 - **NPI**: the 10-digit number. Permanent.
 - **Provider Name**: their legal name used for billing and insurance, can differ from the name used on their Google account.
 - **Email**: the address they log in with. This is also the link between the evaluator profile and their user account, see [step 5](#5-give-them-a-login). Permanent.
-- **Out of Office Priority**: turn on if this evaluator tells us their out of office times, not their in office times. They can then only declare unavailability in Availability.
-- **Writes Own Reports**: turn on if this evaluator writes the reports for their own clients. When a report's writer is left blank on the punch list (the prioritization spreadsheet), this lets the piecework script credit them automatically based on their most recent testing appointment.
+- **Out of Office Priority**: turn on if this evaluator tells us their out of office times, not their in office times. On their Availability page they can then only enter times they are unavailable, not times they are available.
+- **Writes Own Reports**: turn on if this evaluator writes the reports for their own clients. When a report's writer is left blank on the punch list (the prioritization spreadsheet), the [piecework](/docs/procedures/admin/piecework-payroll) run credits this evaluator automatically, based on their most recent testing appointment.
 
 ### Drive Folders
 
@@ -47,26 +46,24 @@ On the **People** page, click **Add Evaluator**. The form has several sections.
 
 ### Insurance & Offices
 
-- **Insurance**: check every insurance this evaluator accepts. This directly controls which clients they can be matched to, see Evaluator Matching.
-- **Offices**: check each office they can ever work from. This also affects Evaluator Matching.
+- **Insurance**: check every insurance this evaluator accepts. This directly controls which clients they can be matched to.
+- **Offices**: check each office they can ever work from. This also affects which clients they can be matched to.
 - **Blocked School Districts** and **Blocked Zip Codes**: leave empty in the normal case. An evaluator covers everywhere by default. Only add a district or zip here if this evaluator should *never* be matched to clients from that area. Blocked zips can be typed in if they aren't already in the list.
 
 ### Appointment Types & Durations
 
 - **Allowed Appointment Types**: a grid of DA, EVAL, and DAEVAL, with diagnosis subtypes (ASD, ASD+LD, ADHD+LD, LD) for the two eval types. Check "Any" to enable a whole row, or check individual diagnosis boxes. A new profile starts with DA, EVAL, and DAEVAL all fully enabled. Uncheck anything this evaluator does not do.
-- **Appointment Durations (hours)**: how long each appointment type takes for this evaluator, in hours (for example `1.5` means 90 minutes). Leave a box blank to fall back to the practice-wide default (shown as a grayed-out placeholder; those defaults are set at **Settings > Practice > Appointment Durations**). A diagnosis-specific value beats the age-only row, which beats the default. Rows for types this evaluator can't perform are grayed out.
+- **Appointment Durations (hours)**: how long each appointment type takes for this evaluator, in hours (for example `1.5` means 90 minutes). Leave a box blank to fall back to the practice-wide default (shown as a grayed-out placeholder; those defaults are set at **Settings > Practice > Appointment Durations**). If more than one value applies, a value set for a specific diagnosis wins over the age-only row, which wins over the default. Rows for types this evaluator can't perform are grayed out.
 
 Click **Create Evaluator**.
 
 ## 4. What happens automatically when you save
 
-Saving the profile kicks off a background recheck that compares this evaluator against every client and builds their eligible-client links. You don't have to trigger anything. The same recheck runs whenever you later edit, archive, or unarchive the profile. See Evaluator Matching for exactly what makes a client eligible.
+When you save the profile, the app automatically works out which clients this evaluator can be matched with. You don't have to do anything. It does the same check again whenever you later edit, archive, or unarchive the profile. Step 8 shows how to see the result.
 
 ## 5. Give them a login
 
-The evaluator profile by itself does not let anyone log in. A profile and a user account are matched up automatically when their email addresses are identical, which is why step 3 stressed using the real login email. Open their row in the People list and click **Send Invite**. They accept the invite by signing in with Google, at which point their user account exists and links to the profile.
-
-See Permissions and Roles for how invitations and roles work.
+The evaluator profile by itself does not let anyone log in. A profile and a login are linked automatically when their email addresses are identical, which is why step 3 stressed using the real login email. If the emails differ, the login and the profile stay separate. Open their row in the People list and click **Send Invite**. They accept the invite by signing in with Google. That creates their login and links it to the profile.
 
 ## 6. Set their role, permissions, and contact info
 
@@ -75,23 +72,22 @@ Once they have accepted the invite, open the person's row again. The same dialog
 - **Role**: pick the role that matches what this evaluator should be able to do. Permissions checked below the role are applied on top of it as overrides.
 - **Phone Number**: the evaluator's personal phone number, for being reached by staff or automated messages.
 - **Max Claimed Reports**: leave blank unless this evaluator should be allowed more or fewer claimed reports to write at once than the default.
-- **Blocked Evaluators**: unrelated to client matching. It stops *this* person from claiming or being notified about *other* evaluators' reports. Usually left empty.
+- **Blocked Evaluators**: unrelated to matching clients. It stops *this* person from claiming or being notified about *other* evaluators' reports. Usually left empty.
 
 ## 7. Add them to piecework
 
-If this evaluator writes other people's reports, their initials have to resolve to a name and a payroll email, and their per-unit rates have to be set. All of this is in **Settings > QSuite > Piecework** (needs the Edit QSuite Piecework Config permission):
+Piecework is how evaluators and report writers are paid. See [Piecework (Payroll)](/docs/procedures/admin/piecework-payroll) for how the weekly run works. Set the new evaluator up in **Settings > QSuite > Piecework** (needs the Edit QSuite Piecework Config permission):
 
-- Add their **initials** mapped to their full name.
-- Add their **payroll email**.
-- Set their **rates** for each unit type they earn (DA, ADHD DA, EVAL, DAEVAL, REPORT).
+- **Costs:** add a row for them with their rate for each type they earn (DA, ADHD DA, EVAL, DAEVAL, REPORT). Anything you leave blank uses the **default** row. If there is no default either, that type pays $0.00.
+- **Staff:** if they write reports, add their **initials**, **full name**, and **payroll email**. The full name has to match their **Provider Name** exactly, so their appointments and reports are added together. Initials are how the punch list names the report writer.
 
-If this is skipped, the piecework script will stop and prompt whoever runs it when it hits a report or appointment it can't attribute.
+If a report names initials that aren't in **Staff**, the piecework run stops and asks whoever is running it to fix the sheet or the settings.
 
 ## 8. Confirm everything took
 
-- Open a client you know this evaluator should be eligible for and check the **Eligible Evaluators** card. If you have the Manage Evaluators permission, the **Why?** button explains any evaluator's eligibility in plain language.
+- Open a client you know this evaluator should be eligible for and check the **Eligible Evaluators** card on the client's **Info** tab. If you have the Manage Evaluators permission, the **Why?** button explains any evaluator's eligibility in plain language.
 - If they log in, have them open Availability and confirm they can add entries.
 
 ## Offboarding
 
-To remove an evaluator, open their row and click **Archive Person** (the button reads **Archive Account** if they don't have both a user account and an evaluator profile). Archiving the person archives both the user account (they can no longer log in) and the evaluator profile (they are removed from matching and hidden from lists). It can be reversed with **Unarchive Person** (or **Unarchive Account**). Deleting a profile outright is also possible but rarely the right choice. Archiving keeps their history intact.
+To remove an evaluator, open their row and click **Archive Person** (the button reads **Archive Account** if they don't have both a user account and an evaluator profile). Archiving the person archives both the user account (they can no longer log in) and the evaluator profile (they are removed from matching and hidden from lists). It can be reversed with **Unarchive Person** (or **Unarchive Account**). Archiving keeps their history intact.
