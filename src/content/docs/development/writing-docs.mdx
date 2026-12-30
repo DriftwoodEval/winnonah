@@ -15,11 +15,10 @@ notDone: false
 ---
 ```
 
-- `title` (required) — shown in the sidebar, browser tab, and rendered as the page's heading. Must be unique within its category.
-- `needsCleanup` (optional boolean) — renders a "this page is still rough" banner at the top, for a page that's accurate but too technical or missing screenshots.
-- `notDone` (optional boolean) — renders a "work in progress" banner, for a page that isn't finished being written.
-
-- `position` (optional number) — lower numbers sort higher in the sidebar, among the pages in the same folder. Pages without one sort last, alphabetically by title.
+- `title` (required): shown in the sidebar, browser tab, and rendered as the page's heading. Must be unique within its category.
+- `needsCleanup` (optional boolean): renders a "this page is still rough" banner at the top, for a page that's accurate but too technical or missing screenshots.
+- `notDone` (optional boolean): renders a "work in progress" banner, for a page that isn't finished being written.
+- `position` (optional number): lower numbers sort higher in the sidebar, among the pages in the same folder. Pages without one sort last, alphabetically by title.
 
 ## Default page
 
@@ -38,10 +37,10 @@ Each top-level folder under `src/content/docs/` is a sidebar category. Add a `_c
 }
 ```
 
-- `title` — the sidebar heading for the category. Without a `_category.json`, the folder name is title-cased automatically.
-- `position` — lower numbers sort higher in the sidebar. Categories without one sort last.
-- `standalone` (optional boolean) — the category's pages render as a flat list with no heading, and consecutive standalone categories merge into one block. Also hides the category from the "new doc page" folder picker.
-- `permission` (optional permission id) — only users with this permission see the category, and everything under it, in the sidebar and in docs search. The pages are not locked: anyone logged in can still open one by its link. Add the permission in `PERMISSIONS` in `src/lib/constants.ts` first (the Development category uses `pages:docs-development`, shown as "Show Development Docs in Sidebar" under Pages in the permissions editor). Set it on top-level categories; subfolders are hidden along with their parent.
+- `title`: the sidebar heading for the category. Without a `_category.json`, the folder name is title-cased automatically.
+- `position`: lower numbers sort higher in the sidebar. Categories without one sort last.
+- `standalone` (optional boolean): the category's pages render as a flat list with no heading, and consecutive standalone categories merge into one block. Also hides the category from the "new doc page" folder picker.
+- `permission` (optional permission id): only users with this permission see the category, and everything under it, in the sidebar and in docs search. The pages are not locked: anyone logged in can still open one by its link. Add the permission in `PERMISSIONS` in `src/lib/constants.ts` first (the Development category uses `pages:docs-development`, shown as "Show Development Docs in Sidebar" under Pages in the permissions editor). Set it on top-level categories; subfolders are hidden along with their parent.
 
 ### Subfolders
 
@@ -51,7 +50,7 @@ Keep it shallow. One level of subfolders inside a category is almost always enou
 
 ## Callouts
 
-Use callouts to pull something out of the main flow: a warning, a tip, a "this only applies if" note. Lean on them, a page with two or three well-placed callouts is easier to scan than one long wall of text.
+Use callouts to pull something out of the main flow: a warning, a tip, a "this only applies if" note. Lean on them. A page with two or three well-placed callouts is easier to scan than one long wall of text.
 
 Write them as a blockquote with a marker on the first line:
 

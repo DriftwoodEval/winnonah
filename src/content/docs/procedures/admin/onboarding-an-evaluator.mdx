@@ -18,7 +18,7 @@ Before you start, collect:
 - Which **appointment types** they perform (DA, Evaluation, DA+Evaluation, and for evaluations, which diagnosis types).
 
 > [!WARNING]
-> Both the **NPI** and the **email** are permanent once the profile is created. They cannot be edited afterward. Double-check both before saving. If you catch a mistake right after creating the profile, delete it and start over, there is no history to lose on a brand-new profile.
+> Both the **NPI** and the **email** are permanent once the profile is created. They cannot be edited afterward. Double-check both before saving. If you catch a mistake right after creating the profile, delete it and start over. There is no history to lose on a brand-new profile.
 
 ## 2. Make sure they have a Google Workspace account
 
@@ -35,7 +35,7 @@ On the **People** page, click **Add Evaluator**. The form has several sections.
 ### Basic Info
 
 - **NPI**: the 10-digit number. Permanent.
-- **Provider Name**: their legal name used for billing and insurance, can be different than the name used on their Google account.
+- **Provider Name**: their legal name used for billing and insurance, can differ from the name used on their Google account.
 - **Email**: the address they log in with. This is also the link between the evaluator profile and their user account, see [step 5](#5-give-them-a-login). Permanent.
 - **Out of Office Priority**: turn on if this evaluator tells us their out of office times, not their in office times. They can then only declare unavailability in Availability.
 - **Writes Own Reports**: turn on if this evaluator writes the reports for their own clients. When a report's writer is left blank on the punch list (the prioritization spreadsheet), this lets the piecework script credit them automatically based on their most recent testing appointment.
@@ -53,7 +53,7 @@ On the **People** page, click **Add Evaluator**. The form has several sections.
 
 ### Appointment Types & Durations
 
-- **Allowed Appointment Types**: a grid of DA, EVAL, and DAEVAL, with diagnosis subtypes (ASD, ASD+LD, ADHD+LD, LD) for the two eval types. Check "Any" to enable a whole row, or check individual diagnosis boxes. A new profile starts with DA, EVAL, and DAEVAL all fully enabled, uncheck anything this evaluator does not do.
+- **Allowed Appointment Types**: a grid of DA, EVAL, and DAEVAL, with diagnosis subtypes (ASD, ASD+LD, ADHD+LD, LD) for the two eval types. Check "Any" to enable a whole row, or check individual diagnosis boxes. A new profile starts with DA, EVAL, and DAEVAL all fully enabled. Uncheck anything this evaluator does not do.
 - **Appointment Durations (hours)**: how long each appointment type takes for this evaluator, in hours (for example `1.5` means 90 minutes). Leave a box blank to fall back to the practice-wide default (shown as a grayed-out placeholder; those defaults are set at **Settings > Practice > Appointment Durations**). A diagnosis-specific value beats the age-only row, which beats the default. Rows for types this evaluator can't perform are grayed out.
 
 Click **Create Evaluator**.
