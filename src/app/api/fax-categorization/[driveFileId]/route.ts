@@ -8,7 +8,11 @@ export const GET = auth(async (req, { params }) => {
 		return new NextResponse("Unauthorized", { status: 401 });
 	}
 
-	if (!hasPermission(req.auth.user.permissions, "fax:categorization:review")) {
+	const { permissions } = req.auth.user;
+	if (
+		!hasPermission(permissions, "fax:categorization:review") &&
+		!hasPermission(permissions, "issues:dds-requests")
+	) {
 		return new NextResponse("Forbidden", { status: 403 });
 	}
 

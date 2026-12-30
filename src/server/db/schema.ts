@@ -729,13 +729,15 @@ export const DDS_REQUEST_STATUSES = [
 // One row per client matched on a Disability Determination Services fax: the
 // psychological evaluation PDF from the client's Drive folder that staff
 // approve (or deny) sending. selectedFile* starts as the most recent matching
-// PDF and staff can swap it for another file from the folder.
+// PDF and staff can swap it for another file from the folder. A fax that names
+// no client we could match gets one row with a null clientId, for staff to
+// assign a client to before anything can be approved.
 export const ddsFaxRequests = createTable(
 	"dds_fax_request",
 	(d) => ({
 		id: d.int().notNull().autoincrement().primaryKey(),
 		faxCategorizationId: d.int().notNull(),
-		clientId: d.int().notNull(),
+		clientId: d.int(),
 		selectedFileId: d.varchar({ length: 255 }),
 		selectedFileName: d.varchar({ length: 255 }),
 		// Staff-written text for a request sent as the cover page alone (no PDF).

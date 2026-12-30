@@ -2,7 +2,7 @@
 
 import {
 	DDS_REQUESTS_DESCRIPTION,
-	DdsRequestActions,
+	DdsRequestDialog,
 } from "@components/issues/DdsRequestActions";
 import { DdsSentList } from "@components/issues/DdsSentList";
 import {
@@ -47,6 +47,7 @@ function SimpleIssueWidget({
 	title,
 	description,
 	rowAction,
+	rowDialog,
 	footer,
 }: {
 	permission: PermissionId;
@@ -57,6 +58,10 @@ function SimpleIssueWidget({
 	title: string;
 	description: string;
 	rowAction?: (client: ClientWithIssueInfo) => React.ReactNode;
+	rowDialog?: (
+		client: ClientWithIssueInfo,
+		onClose: () => void,
+	) => React.ReactNode;
 	footer?: React.ReactNode;
 }) {
 	const can = useCheckPermission();
@@ -76,6 +81,7 @@ function SimpleIssueWidget({
 				fill
 				footer={footer}
 				rowAction={rowAction}
+				rowDialog={rowDialog}
 				title={title}
 			/>
 		</Shell>
@@ -713,7 +719,9 @@ function DdsRequestsWidget() {
 			isLoading={isLoading}
 			onRetry={refetch}
 			permission="issues:dds-requests"
-			rowAction={(client) => <DdsRequestActions client={client} />}
+			rowDialog={(client, onClose) => (
+				<DdsRequestDialog client={client} onClose={onClose} />
+			)}
 			title={ISSUE_TITLES.ddsRequests}
 		/>
 	);

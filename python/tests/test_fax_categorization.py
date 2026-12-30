@@ -260,6 +260,12 @@ class TestQueueDdsRequests:
             _queue_dds_requests(cursor, 9, [1])
         assert cursor.execute.call_args.args[1] == (9, 1, "f1", "Eval.pdf")
 
+    def test_unmatched_fax_gets_one_row_with_no_client(self):
+        cursor = self._cursor([])
+        _queue_dds_requests(cursor, 9, [])
+        assert cursor.execute.call_args.args[1] == (9,)
+        assert "clientId" not in cursor.execute.call_args.args[0]
+
     def test_leaves_selection_empty_when_no_evaluation_found(self):
         cursor = self._cursor([{"id": 1, "driveId": "N/A"}])
         _queue_dds_requests(cursor, 9, [1])

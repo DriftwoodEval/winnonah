@@ -58,7 +58,7 @@ import {
 import { api, type RouterOutputs } from "~/trpc/react";
 import {
 	DDS_REQUESTS_DESCRIPTION,
-	DdsRequestActions,
+	DdsRequestDialog,
 } from "./DdsRequestActions";
 import { DdsSentList } from "./DdsSentList";
 import { IssueListCustomizer } from "./IssueListCustomizer";
@@ -72,6 +72,11 @@ interface IssueListProps {
 	fill?: boolean;
 	showOutreachLog?: boolean;
 	rowAction?: (client: ClientWithIssueInfo) => React.ReactNode;
+	/** When set, clicking a row opens this dialog instead of the client page. */
+	rowDialog?: (
+		client: ClientWithIssueInfo,
+		onClose: () => void,
+	) => React.ReactNode;
 	/** Rendered below the rows, inside the same scrolling box. */
 	footer?: React.ReactNode;
 }
@@ -122,9 +127,13 @@ export const IssueList = ({
 	fill,
 	showOutreachLog,
 	rowAction,
+	rowDialog,
 	footer,
 }: IssueListProps) => {
 	const place = useSavedPlace(title, clients);
+	// Keyed by request id so the dialog stays open when the row's client changes.
+	const [openRowId, setOpenRowId] = useState<number>();
+	const openClient = clients.find((c) => c.ddsRequestId === openRowId);
 	return (
 		<div className={fill ? "flex h-full w-full" : "flex h-96 w-full sm:w-96"}>
 			<ScrollArea
@@ -159,12 +168,26 @@ export const IssueList = ({
 							<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
 								<Link
 									className="min-w-40 flex-1"
-									href={`/clients/${client.hash}`}
+									href={
+										client.ddsUnmatched
+											? `/api/fax-categorization/${client.ddsFaxDriveFileId}`
+											: `/clients/${client.hash}`
+									}
+									onClick={(event) => {
+										if (!rowDialog) return;
+										event.preventDefault();
+										setOpenRowId(client.ddsRequestId);
+									}}
+									target={client.ddsUnmatched ? "_blank" : undefined}
 								>
 									<div className="text-sm break-words">
-										<ClientHoverCard clientHash={client.hash}>
-											<Redact>{client.fullName}</Redact>{" "}
-										</ClientHoverCard>
+										{client.ddsUnmatched ? (
+											<>{client.fullName} </>
+										) : (
+											<ClientHoverCard clientHash={client.hash}>
+												<Redact>{client.fullName}</Redact>{" "}
+											</ClientHoverCard>
+										)}
 										{client.additionalInfo && (
 											<span className="text-muted-foreground">
 												<Redact>{client.additionalInfo}</Redact>
@@ -228,6 +251,9 @@ export const IssueList = ({
 						</div>
 					))}
 					{footer}
+					{rowDialog &&
+						openClient &&
+						rowDialog(openClient, () => setOpenRowId(undefined))}
 				</div>
 			</ScrollArea>
 		</div>
@@ -1925,7 +1951,9 @@ export function IssuesList() {
 						clients={ddsRequests}
 						description={DDS_REQUESTS_DESCRIPTION}
 						footer={<DdsSentList />}
-						rowAction={(client) => <DdsRequestActions client={client} />}
+						rowDialog={(client, onClose) => (
+							<DdsRequestDialog client={client} onClose={onClose} />
+						)}
 						title={ISSUE_TITLES.ddsRequests}
 					/>
 				)}

@@ -86,8 +86,13 @@ def _match_clients(
 def _queue_dds_requests(cursor, fax_id: int, client_ids: list[int]) -> None:
     """Add one DDS queue row per matched client, preselecting the client's
     most recent psychological evaluation PDF (left empty when none is found,
-    for staff to pick)."""
+    for staff to pick). A fax with no matched client gets one row with no
+    client, for staff to assign one."""
     if not client_ids:
+        cursor.execute(
+            f"INSERT INTO {TABLE_DDS_FAX_REQUEST} (faxCategorizationId) VALUES (%s)",
+            (fax_id,),
+        )
         return
     placeholders = ", ".join(["%s"] * len(client_ids))
     cursor.execute(

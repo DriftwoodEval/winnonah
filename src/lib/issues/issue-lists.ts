@@ -37,6 +37,7 @@ import {
 	externalRecordRequests,
 	externalRecords,
 	failures,
+	faxCategorizations,
 	insuranceMismatchIgnore,
 	questionnaireRules,
 	questionnaires,
@@ -343,18 +344,48 @@ export async function getSpecialAccommodationsList(
 export async function getDdsRequestsList(
 	db: Context["db"],
 ): Promise<ClientWithIssueInfo[]> {
-	return db
+	const rows = await db
 		.select({
-			...getTableColumns(clients),
+			client: clients,
 			ddsRequestId: ddsFaxRequests.id,
 			ddsFileId: ddsFaxRequests.selectedFileId,
 			ddsCoverNote: ddsFaxRequests.coverNote,
-			additionalInfo: sql<string>`COALESCE(${ddsFaxRequests.selectedFileName}, IF(${ddsFaxRequests.coverNote} IS NULL, 'No psychological evaluation found', 'Cover page only'))`,
+			selectedFileName: ddsFaxRequests.selectedFileName,
+			faxFileName: faxCategorizations.fileName,
+			ddsFaxDriveFileId: faxCategorizations.driveFileId,
 		})
 		.from(ddsFaxRequests)
-		.innerJoin(clients, eq(clients.id, ddsFaxRequests.clientId))
+		.innerJoin(
+			faxCategorizations,
+			eq(faxCategorizations.id, ddsFaxRequests.faxCategorizationId),
+		)
+		.leftJoin(clients, eq(clients.id, ddsFaxRequests.clientId))
 		.where(eq(ddsFaxRequests.status, "pending"))
 		.orderBy(asc(ddsFaxRequests.createdAt));
+
+	return rows.map(({ client, selectedFileName, faxFileName, ...dds }) => {
+		if (!client) {
+			// No client yet: a stand-in row (no real client id or page) named after
+			// the fax file, so staff can open the fax and assign one.
+			return {
+				...dds,
+				id: 0,
+				hash: `dds-${dds.ddsRequestId}`,
+				fullName: "Unmatched client",
+				additionalInfo: faxFileName,
+				ddsUnmatched: true,
+			} as ClientWithIssueInfo;
+		}
+		return {
+			...client,
+			...dds,
+			additionalInfo:
+				selectedFileName ??
+				(dds.ddsCoverNote === null
+					? "No psychological evaluation found"
+					: "Cover page only"),
+		};
+	});
 }
 
 /**

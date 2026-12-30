@@ -63,6 +63,18 @@ export const ddsQueueRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
+			if (input.status === "approved") {
+				const request = await ctx.db.query.ddsFaxRequests.findFirst({
+					where: eq(ddsFaxRequests.id, input.id),
+					columns: { clientId: true },
+				});
+				if (request?.clientId === null) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "Pick a client for this fax before approving it",
+					});
+				}
+			}
 			await ctx.db
 				.update(ddsFaxRequests)
 				.set({

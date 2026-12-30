@@ -939,17 +939,14 @@ async def put_post_visit_attachment(
 def preview_dds_request(
     request_id: int, current_user: dict = Depends(get_current_user)
 ):
-    """The completed DDS fax as it would be sent, for approval."""
+    """The completed DDS fax as it would be sent, for approval. With no PDF or
+    note chosen yet it is the unsigned cover page alone."""
     if not has_permission(current_user["permissions"], "issues:dds-requests"):
         raise HTTPException(status_code=403, detail="Not authorized")
 
     dds_request = get_dds_request(request_id)
-    if not dds_request or not (
-        dds_request["selectedFileId"] or dds_request["coverNote"]
-    ):
-        raise HTTPException(
-            status_code=404, detail="No PDF or cover note for this request"
-        )
+    if not dds_request:
+        raise HTTPException(status_code=404, detail="Request not found")
 
     try:
         pdf_bytes = build_request_fax_pdf(dds_request)

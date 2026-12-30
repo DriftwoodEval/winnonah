@@ -22,6 +22,10 @@ export interface ClientWithIssueInfo extends Client {
 	ddsRequestId?: number;
 	ddsFileId?: string | null;
 	ddsCoverNote?: string | null;
+	/** Set on a DDS request whose fax matched no client; the row has no real client yet. */
+	ddsUnmatched?: boolean;
+	/** Drive id of the incoming DDS fax, so staff can open it to find the client. */
+	ddsFaxDriveFileId?: string;
 	/** Date-only "YYYY-MM-DD". */
 	initialFailureDate?: string;
 	referralMessageSentAt?: Date | null;
