@@ -1,0 +1,83 @@
+---
+title: Dashboard
+position: 1
+---
+
+<big>The Dashboard is a set of lists, one for each step a client goes through from referral to the end of their evaluation. Each list shows who is waiting at that step and what moves them to the next one.</big>
+
+Most lists are built from the prioritization sheet in Google Sheets (the punchlist). What you mark on the sheet decides which list a client appears in, so a client moves lists after you update their row. The page needs the **Dashboard** permission.
+
+> [!NOTE]
+> **DA** is the first appointment. For some insurances it is how we get approval for the full evaluation (**Eval**). Other insurances let us go straight ahead with a combined **DA+Eval**. ADHD-only clients only need a DA and no Eval. **Qs** means questionnaires.
+
+## How the lists work
+
+Each list is a row with its name and how many clients are in it. Click the row to open it.
+
+- Inside, a short description says what the list means and what to do to move a client forward. Read it when you aren't sure why someone is there.
+- Click a client's name to open their page. Hover over the name for a quick summary card.
+- A client normally sits in one list. If they match more than one, they show in each of them and also in **Clients in Multiple Filters**, which usually means the sheet is inconsistent.
+- Red badges on a row are worth a look. They show a failure reason, **Autism Stop**, or **Paused**. In **Records Requested - Not Returned** they can also show **Eval In Process**.
+
+## Lists that check the data
+
+These lists don't follow a step. They find clients whose data needs fixing.
+
+- **Active and Not On Punchlist:** active clients missing from the prioritization sheet.
+- **Inactive and On Punchlist:** clients on the sheet who are marked inactive. Remove them from the sheet or reactivate them.
+- **Clients in Multiple Filters:** clients who match more than one list at once, which usually means the sheet is inconsistent. The row says which lists they match.
+- **Just Added/Other:** clients who don't match any list yet.
+
+If the same client is on the sheet more than once, a **Duplicate Punchlist Entries** warning shows at the top of the page. Fix those on the sheet.
+
+## Referrals
+
+These clients are in TherapyAppointment but not on the prioritization sheet yet. They appear under a **Referrals** heading.
+
+- **Needs Outreach:** clients marked as needing outreach. Clients someone tried to reach in the last 3 weeks move to the bottom, and clients with 3 logged attempts leave the list and go to the Drop List on the [Issues page](issues). A row shows the client's language if it isn't English, who claimed them, and how many attempts are logged. Click a row to open the client's Referral tab. If you have the **Claim Clients for Outreach** permission, each row has a **Claim** button (**Unclaim** once you've claimed it).
+- **Reached Out - Needs Review:** clients marked for review before they are pushed to the sheet.
+
+See [Outreach Process](/docs/procedures/greeters/needs-outreach) and [Referral Tab](/docs/procedures/greeters/referral-tab) for the full steps.
+
+## Admin Review
+
+People with the **Edit Admin Review Notes & Claim** permission see an **Admin Review** list above the Records lists, but only when it has clients. **All** and **Mine** buttons switch between everyone's clients and the ones you claimed. The **Waiting** checkbox shows only the clients flagged as waiting.
+
+## Records
+
+- **Records Status Not Set:** nobody has said yet whether school records are needed. Decide, then set it.
+- **Records Needed - Not Requested:** records are needed but not requested from the school district. A row can show when a request is queued, and a red line when something is holding the request back, such as an unconfirmed charter school or a language that can't be requested automatically. See [Records Request](/docs/procedures/admin/records-request).
+- **Records Requested - Not Returned:** the request went out but we haven't entered the records. Sorted by the date requested. To move forward, enter the records notes.
+- **BabyNet Eval Needed - Not Downloaded:** a BabyNet evaluation is marked needed but hasn't been downloaded. Download it, then mark it downloaded.
+
+## Questionnaires
+
+A client only reaches these lists once their records are ready. If they need a BabyNet evaluation, it must be downloaded first.
+
+- **Qs Not Determined:** nobody has marked whether DA or Eval questionnaires are needed. Mark **DA Qs Needed** and/or **EVAL Qs Needed** on the sheet.
+- **DA Qs Pending**, **Eval Qs Pending**, **DA+Eval Qs Pending:** the questionnaires are needed but haven't been sent. Send them, then mark them sent on the sheet.
+- **DA Qs Sent**, **Eval Qs Sent**, **DA+Eval Qs Sent:** sent but not finished. A row shows how many reminders the client has had, or "Sent on punch, no Qs in EMR" if the sheet says sent but the EMR has no questionnaires. Clients with no questionnaires in the EMR show first, then the clients with the most reminders.
+- **DA Qs Done**, **Eval Qs Done**, **DA+Eval Qs Done:** finished. To move forward, schedule the appointment. Mark **DA Scheduled** or **EVAL date** on the sheet with a date or a checkmark.
+
+Failures from the questionnaire tool show on a row as a red badge with the reason, for example when the family hasn't opened the portal.
+
+## Scheduled
+
+- **DA Scheduled:** the DA is booked and hasn't happened yet, or the sheet says scheduled without a date. The date shows on the row, soonest first. Eval questionnaires may need to go out.
+- **Post-DA:** the DA date has passed. Update the sheet with next steps.
+- **Eval Scheduled:** the Eval is booked and hasn't happened yet.
+- **Post-Eval:** the Eval date has passed.
+- **Needs protocols scanned:** the client has a past 96130 appointment but protocols aren't marked scanned on the sheet.
+
+## Tools on each row
+
+![The Needs Outreach list opened, with Claim, Mute, and Pin this list controls](images/dashboard_needs_outreach.png)
+
+- **Mute** (the crossed-out eye on a row): hides the client from that list for you only, until they move to another list. There is no timer, so a muted client stays hidden for as long as they are in that list. You can add a note of up to 500 characters. A muted client shows a **Muted** badge with the note, and a **Hide muted** checkbox appears at the top of the list to hide or show them. Click **Unmute** to bring a client back. Other staff still see them.
+- **Saved client:** hover over the line under a client and click the pin that appears to save your place in a list. The saved place shows as a thicker line, and clicking it again removes it. **Go to saved** at the top of the list jumps back to it. If the saved client leaves the list, your place moves to a nearby client.
+- **Pin this list:** pins the list so every client page shows a **Prev** and **Next** bar for walking through it one client at a time. Click **Unpin this list** to stop. You can pin one list at a time.
+- **Add to Scheduling:** on the three **Qs Done** lists, adds the client to the Scheduling page. The list heading counts how many are already on it (for example "2/5 on scheduling page"), and a client already added shows **Already on scheduling page**.
+
+## Reports lists
+
+People with access to Reports (Beta) also see four lists at the bottom for reports still waiting on a step: **Writer not done**, the second review, the first review, and **Not billed**. Each row has a control to mark that step done, such as **Writer done** or **Billed**.

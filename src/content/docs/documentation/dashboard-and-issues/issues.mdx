@@ -1,0 +1,77 @@
+---
+title: Issues
+position: 2
+---
+
+<big>The Issues page lists everything the EMR has flagged as needing a person to look at it, from jobs you need to finish to data that doesn't add up.</big>
+
+Open it from the red **issues** count in the top bar. The count is the total across all the lists you can see, and it disappears when there are none.
+
+The page has two groups. **Action Items** are things we need to do something with to move a client forward. Everything else is a data problem or a stop to review.
+
+![The Action Items cards on the Issues page, with the reorder button at the top right](images/issues_action_items.png)
+
+## How the lists work
+
+- Each list shows its name and how many clients are in it. A short description says what the list means.
+- Click a client's name to open their page. Hover over the name for a quick summary card.
+- Hover over the line under a client and click the pin that appears to save your place in a list, then use **Go to saved** to jump back to it.
+- A list with no clients is hidden. Empty lists are named in an **Empty Lists** card at the bottom of each group, so you can see they were checked.
+- You only see the lists your permissions allow. If a list you expect is missing, ask an admin.
+- Unlike the [Dashboard](dashboard), the lists here can't be muted.
+
+To reorder the lists, click the button at the top of the page (**Reorder Issue Lists**). Action items and issues are ordered separately, and a list stays inside its own group. Your order is saved for you.
+
+## Action Items
+
+- **Interpreter Notices to Approve:** non-English BabyNet clients with Medicaid and a new appointment. Click **Approve** to email SCDHHS Special Accommodations so an interpreter can be arranged, or **Deny** to skip it.
+- **DDS Records to Send:** Disability Determination Services faxes asking for a psychological evaluation. Click a row to see the fax that would be sent, then approve or deny it. In the same window you can change the client, pick a different PDF, or send just the cover page with a note. A list of requests already sent sits below the list.
+- **Appointments to be Created:** clients with fewer scheduled appointments than the insurance calculation needs.
+- **Charter School Awaiting Confirmation:** intake says charter school. Records requests wait until someone confirms it on the [Referral tab](/docs/procedures/greeters/referral-tab).
+- **Drop List:** clients we have reminded more than 3 times who still aren't finishing their tasks, and referral clients with 3 logged outreach attempts. The row says why each client is there.
+
+## Issues
+
+### The punchlist
+
+- **Punchlist Clients Not In DB:** a client on the prioritization sheet who isn't in the EMR, usually because of a wrong ID. The row suggests matching clients. Click **Update Punch ID** to fix the sheet.
+- **Punchlist Clients Inactive:** inactive clients still on the sheet.
+- **Duplicate Punchlist IDs:** the same client on the sheet more than once.
+
+### Missing or wrong client information
+
+- **No Referral Source:** active clients with no referral source.
+- **Missing Districts:** clients with no school district.
+- **Poor Address Lookup:** an address was only found after trimming it, so double-check it.
+- **No Drive IDs:** clients with no Google Drive folder.
+- **Duplicate Drive Folders:** more than one Drive folder for the same client. A refresh button re-checks Drive.
+- **Duplicate Client Names:** active clients with the same first and last name.
+- **Not in TA:** clients who weren't imported from TherapyAppointment and weren't made with the Notes Only feature.
+- **Notes Only:** Notes Only clients that should be merged with the real client from TherapyAppointment when possible. A row suggests the likely match, and **Merge** opens a preview first. The **Merge Menu** button opens the [merge page](/docs/documentation/client-records/merge).
+
+### Age, insurance, and eligibility
+
+- **Too Old for BabyNet:** clients who have aged out of BabyNet but still have it listed.
+- **Clients 22 and Over:** active clients 22 or older, oldest first.
+- **PA Expiring, No Evaluation Scheduled:** active clients whose PA (the insurance authorization) expires within 30 days and who have no evaluation scheduled. Soonest first.
+- **Potential Private Pay:** clients with no eligible evaluators for their insurance and district or zip code.
+- **Insurance Doesn't Match:** the Medicaid portal lists an organization that doesn't match either insurance on file.
+- **Not Found on Medicaid:** the Medicaid portal couldn't find the client. Check the insurance number on file.
+- **Medicaid Ineligible:** the Medicaid portal reports the client as an ineligible beneficiary. Check the Insurance tab.
+
+### Stops and flags
+
+- **In DD4:** clients located in Dorchester District 4.
+- **Paused Clients:** clients someone paused by hand, for review.
+- **School Evaluation In Process:** clients with an evaluation currently in process.
+- **Autism Stops:** "Autism" was found in school records, so the client should be discharged.
+
+### Questionnaires and records
+
+- **Just Added Questionnaires:** questionnaires were generated but not sent to the client.
+- **Partial Questionnaire Batteries:** clients who were sent some but not all of the questionnaires they need. A badge shows when the family hasn't signed their documents (**Docs not signed**) or hasn't opened the portal (**Portal not opened**).
+- **Clients with Duplicate Questionnaire Links:** the same questionnaire link appears more than once for a client.
+- **Clients Sharing Questionnaires:** the same questionnaire link is shared between several clients.
+- **Unreviewed/Unreceived Records:** records were needed and requested more than 3 weekdays ago, but haven't been reviewed.
+
+See [Sending Questionnaires](/docs/procedures/admin/sending-questionnaires) and [Records Request](/docs/procedures/admin/records-request) for the tools behind these lists.
