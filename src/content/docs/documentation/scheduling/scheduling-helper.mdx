@@ -1,0 +1,71 @@
+---
+title: Scheduling Helper (Beta)
+---
+
+<big>The Scheduling Helper shows evaluators' open time on a calendar so you can hold a slot for a client. The hold is called a placeholder. It is a reminder on the evaluator's calendar, and the real appointment still has to be booked in TherapyAppointment.</big>
+
+You need the **Scheduling Helper (Beta)** permission. Open it from **Schedule > Scheduling Helper (Beta)**, or from the **Create Placeholder** button on a client's row in [Scheduling](scheduling) or on the Appointments card of their client page. Opening it from a client locks it to that client. If you open it from the menu, pick a client first under **Search for a client...**. **Back to Scheduling** returns you to the list.
+
+## Setting up the search
+
+- **Office:** **Any office**, **Virtual**, or one office. It starts on the office from the client's Scheduling row, or their closest office. Only availability marked for that office is shown.
+- **Type:** **DA**, **EVAL** or **DAEVAL**. It starts from the client's Scheduling code (90791 is **DA**, 96136 is **EVAL**), and becomes **DAEVAL** when the client's insurance needs only one appointment. Choosing **Virtual** forces **DA**.
+- **View:** **Calendar**, **By evaluator** or **By date**.
+- **Week arrows and Today:** weeks run Sunday to Saturday, and you can't go back before this week.
+
+Only evaluators who take the chosen type are listed. If the client has an assigned evaluator (shown with a star), the list views show only them until you click **Show all**, and **Calendar** starts with the other evaluators hidden. Click an evaluator's name above the grid to bring them back. Evaluators who don't match the client's insurance or school district sit in a collapsed row, "N evaluators not eligible". You can still pick one, and a warning says scheduling "may need an override". See [Scheduling](scheduling) for how eligibility works.
+
+The **Next available** bar shows the first opening in the next 3 weeks, and **Use this slot** selects it. If an evaluator's calendar can't be loaded, a yellow notice says so, and they may show no openings even when they have some. Click **Try again**.
+
+## Reading the calendar
+
+![The Calendar view for one client, with the office and type filters, the Next available bar and the Key](images/scheduling_helper.png)
+
+Each day has a column per evaluator. The **Key** under the buttons explains the colors:
+
+- **Available** is a light green band, labeled with the office. Time already taken is subtracted.
+- **Booked** is a solid block with the client's name. Click the name to open the client.
+- **Placeholder** is a dashed amber block.
+- **OOO** greys out an evaluator who is out of office all day. If only part of the day is out, the rest still shows as available.
+- A small label at the top of a column shows the planned office for that day.
+
+Click an evaluator's initials to hide or show that evaluator. Your choice is remembered in this browser. If an evaluator seems to be missing, a day only shows evaluators who have time marked or a booking that day.
+
+The calendar shows cells such as "Left: DA 3, EVAL 1", and **Full** when nothing fits. Openings start every 30 minutes.
+
+## Duration
+
+The **Duration** box shows how long the appointment will be, in minutes. It comes from the evaluator's own setting, or the practice default, or 60 minutes. It depends on the type, the diagnosis, and whether the client is under 7. You can type another number, and **reset** goes back to the usual one. Changing the evaluator or type also resets it.
+
+## Placing a placeholder
+
+1. Pick the client, office and type.
+2. In **Calendar**, click an empty spot in an evaluator's column. A slot is staged, and a side panel titled with the evaluator and date opens. In the other views, click the evaluator's day, then a time under **Pick a time**.
+3. Check the badges for the time, type and office. The office comes from the filter at the top, not from the column you clicked.
+4. Click **Create Placeholder**.
+
+If you see "Pick an office in the filter at the top of the page first", choose an office. **Any office** doesn't count, so a placeholder needs one specific office or **Virtual**. Clicking empty space does nothing until a client is selected.
+
+This adds a hold titled "plchldr", then the client's name, the type and the office, to the evaluator's Google Calendar. No one is invited or emailed. Its description has the client's age, ID and Drive link.
+
+A red alert says "Already has an appointment this day" when the evaluator is booked at a different in-person office that day. It's a warning, and you can still go ahead. Placing a slot on top of another appointment is also allowed in **Calendar**, so check for overlaps yourself.
+
+## Working with placeholders
+
+Hover over a placeholder for its buttons.
+
+- **Edit placeholder:** change the client name part of the title and the description. The "plchldr" marker has to stay. Changes are written to the Google Calendar event.
+- **Mark as booked:** use this after you book the real appointment. The hold becomes a regular appointment, and the client's other placeholders of the same type are deleted. It runs right away, with no confirmation.
+- **Add shadowing event:** copies the event to another evaluator's calendar for them to shadow.
+- **Delete placeholder:** removes the hold and its calendar event, and can't be undone.
+
+To move a placeholder, drag it to a new time, evaluator or day, or click it and change its details. In both cases you confirm in a **Move this placeholder?** window. While dragging, holding near the left or right edge flips the week. Only placeholders can be moved. Real appointments can't be dragged or edited here.
+
+On a real appointment, the X says **Mark cancelled or rescheduled**. It opens **Free this appointment's slot?** with **Keep it**, **Cancelled** and **Rescheduled: pick a new time**. This only frees the slot here. You still need to cancel or reschedule it in TherapyAppointment, because the next sync sets the real status.
+
+## Planning an office for a day
+
+To note which office an evaluator will work from on a day, open that evaluator's day, choose an office under **Choose office**, and click **Plan**. It adds an all-day "Planned: office" event to their calendar. Click **Remove plan** to undo it. A plan is removed automatically when a placeholder or booking is made for that day, and the row is hidden once an in-person appointment exists that day.
+
+> [!NOTE]
+> A placeholder shows on the client's page with a **Placeholder** badge, and the client page has a **Delete Placeholder** button too. Book the real appointment in TherapyAppointment, then use **Mark as booked** here.
