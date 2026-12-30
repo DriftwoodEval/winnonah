@@ -1,0 +1,81 @@
+---
+title: Scheduling
+---
+
+<big>Scheduling is the shared list of clients who are waiting to be booked. Schedulers add clients, pick an evaluator, and note the date and time they are working toward.</big>
+
+Open it from **Schedule > Scheduling**. You need the **Scheduling** permission. Everyone who can open the page can change it, and changes are shared, so other schedulers see them right away.
+
+For placing an appointment on an evaluator's calendar, use the [Scheduling Helper (Beta)](/docs/documentation/emr-breakdown#scheduling-helper-beta).
+
+## Adding a client
+
+There are two ways.
+
+- On the [Dashboard](/docs/documentation/dashboard-and-issues/dashboard), click **Add to Scheduling** on a client in one of the **Qs Done** lists. The code is set for you: **90791** from the **DA Qs Done** list, and **96136** from the others. If the client is already on this page, the button says "Already on scheduling page".
+- On this page, type at least three letters of a name into **Search for a client to add...** and click **Add** next to the right person. Results show the date of birth to help you pick the right client. A client already on the list shows "Already on sheet".
+
+Either way, a new client goes to the bottom of the **Active** list.
+
+When a client is added, their row is colored **Interpreter** if their language isn't English, and **Location** is set to **Virtual** if their referral says they prefer virtual visits.
+
+## The list
+
+The **Active** tab is the working list. The **Archived** tab holds clients you've taken off the list, and you can't edit it there, only restore clients. Above the table you see the row count, like "12 rows", or "5 of 12 rows displayed" when a filter is on, and a search box.
+
+![The top of the Scheduling list, with its filters, evaluator, code and location columns](images/scheduling_list.png)
+
+Press Ctrl+F (Cmd+F on a Mac) to search the list instead of the browser. Search jumps between matches and highlights them. It doesn't hide other rows.
+
+- **Name:** the client, which opens their page. The colored dot sets the row color.
+- **Evaluator:** who you plan to schedule with.
+- **Notes:** free text.
+- **Date** and **Time:** free text. Type what you are working toward, for example "Tuesday" and "10 AM".
+- **ASD/ADHD:** from the client's record.
+- **Insurance:** primary and secondary.
+- **Code:** **90791** or **96136**. In practice, 90791 goes with the DA and 96136 with the evaluation.
+- **Location:** **Virtual** (shown as "V") or an office.
+- **District:** the client's school district.
+- **PA Date:** when the client's insurance authorization expires.
+- **Age:** years, or years and months (like 2:5) for children under 3.
+
+Text boxes save when you click away. Dropdowns save as soon as you pick.
+
+Choosing a **Code** also sets the **Location**: **90791** sets it to **Virtual**, and **96136** sets it to the client's closest office. If you haven't picked a location, the closest office is shown for you.
+
+> [!NOTE]
+> Date and Time accept anything you type and the list can't be sorted by them.
+
+### Order
+
+Drag the handle at the left of a row to move it. The order is the same for everyone. Dragging works on a computer only, not on a phone.
+
+### Row colors
+
+The dot beside a name tints the whole row. The choices are **Check insurance**, **Interpreter**, **On hold**, **Priority**, **Ready to reach out**, and **Sent one or more messages**, or **No Color**. Your team decides what each one means.
+
+### Filtering
+
+Click the funnel in a column heading to filter by that column. Each filter has its own search box and a **Clear Filter** button, and counts show how many rows match each value. Blank values show as **None**. The **Name** column's filter filters by color. Your filters are remembered the next time you visit, separately for **Active** and **Archived**, so if a client seems missing, check the row count for "X of Y rows displayed".
+
+## Choosing an evaluator
+
+Open the **Evaluator** dropdown to see **None**, then the evaluators who can see this client, then a gray **Ineligible** label with everyone else. You can still pick an ineligible evaluator, and nothing stops you, so treat the label as a warning.
+
+An evaluator counts as eligible when both of these are true:
+
+- **Insurance:** they accept the client's insurance. Private pay clients can see anyone. If the client has BabyNet, the evaluator must accept BabyNet and the client's primary insurance.
+- **School district and zip code:** the client's district and zip code aren't on the evaluator's blocked lists. This check is skipped when the district is unknown, the client has no address, or the client is over 20.
+
+> [!NOTE]
+> The list of eligible evaluators is worked out in the background. Changing a client's school district, or an admin editing an evaluator's settings, updates it within moments. Other changes, such as a client's insurance, are picked up on the next regular update, usually within a few hours.
+
+## Taking a client off the list
+
+Click the red **X** in the **Actions** column. It moves the client to **Archived** with no confirmation. To bring them back, open **Archived** and click the restore button. They return to the bottom of **Active** and keep their notes, evaluator, date and time. If their code is **96136**, the closest office is picked again, and if it is **90791**, the location is set to **Virtual**.
+
+Adding an archived client again from the search box does the same thing as restoring them.
+
+## Create Placeholder
+
+If you have the **Scheduling Helper (Beta)** permission, a calendar button on each active row opens the Scheduling Helper for that client in a new tab.
