@@ -86,6 +86,35 @@ async function describeCalendarEvent(
 
 const CACHE_KEY_DUPLICATES = "google:drive:duplicate-ids";
 
+// Google Calendar title for an availability event. "Virtual" is a form option,
+// not an office row, so it is mapped here. Used by both create and update so
+// the two always agree.
+async function buildAvailabilitySummary(
+	ctx: Context,
+	input: { isUnavailability: boolean; officeKeys?: string[] },
+): Promise<string> {
+	if (input.isUnavailability) return "Out of office";
+
+	if (!input.officeKeys || input.officeKeys.length === 0) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "At least one office must be selected if not unavailable.",
+		});
+	}
+
+	const allOffices = await ctx.db.select().from(offices);
+	const officeMap = new Map(allOffices.map((o) => [o.key, o.prettyName]));
+	officeMap.set("VIRTUAL", "Virtual");
+
+	const names = input.officeKeys
+		.map((key) => officeMap.get(key))
+		.filter((name): name is string => name !== undefined);
+
+	return names.length === 0
+		? "Available - Location Unknown"
+		: `Available - ${names.join(", ")}`;
+}
+
 const availabilitySchema = z.object({
 	startDate: z.date(),
 	endDate: z.date(),
@@ -524,34 +553,7 @@ export const googleRouter = createTRPCRouter({
 				});
 			}
 
-			let summary: string;
-
-			if (input.isUnavailability) {
-				summary = "Out of office";
-			} else {
-				const allOffices = await ctx.db.select().from(offices);
-				const officeMap = new Map(allOffices.map((o) => [o.key, o.prettyName]));
-				officeMap.set("VIRTUAL", "Virtual");
-
-				if (!input.officeKeys || input.officeKeys.length === 0) {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "At least one office must be selected if not unavailable.",
-					});
-				}
-
-				const selectedOfficeNames = input.officeKeys
-					.map((key) => officeMap.get(key))
-					.filter((name): name is string => name !== undefined);
-
-				if (selectedOfficeNames.length === 0) {
-					summary = "Available - Location Unknown";
-				} else if (selectedOfficeNames.length === 1) {
-					summary = `Available - ${selectedOfficeNames[0]}`;
-				} else {
-					summary = `Available - ${selectedOfficeNames.join(", ")}`;
-				}
-			}
+			const summary = await buildAvailabilitySummary(ctx, input);
 
 			const event = await createAvailabilityEvent(ctx.session, {
 				summary: summary,
@@ -746,36 +748,7 @@ export const googleRouter = createTRPCRouter({
 			}
 
 			try {
-				let summary: string;
-
-				if (input.isUnavailability) {
-					summary = "Out of office";
-				} else {
-					const allOffices = await ctx.db.select().from(offices);
-					const officeMap = new Map(
-						allOffices.map((o) => [o.key, o.prettyName]),
-					);
-
-					if (!input.officeKeys || input.officeKeys.length === 0) {
-						throw new TRPCError({
-							code: "BAD_REQUEST",
-							message:
-								"At least one office must be selected if not unavailable.",
-						});
-					}
-
-					const selectedOfficeNames = input.officeKeys
-						.map((key) => officeMap.get(key))
-						.filter((name): name is string => name !== undefined);
-
-					if (selectedOfficeNames.length === 0) {
-						summary = "Available - Location Unknown";
-					} else if (selectedOfficeNames.length === 1) {
-						summary = `Available - ${selectedOfficeNames[0]}`;
-					} else {
-						summary = `Available - ${selectedOfficeNames.join(", ")}`;
-					}
-				}
+				const summary = await buildAvailabilitySummary(ctx, input);
 
 				const targetId =
 					input.scope === "all" && input.recurringEventId
