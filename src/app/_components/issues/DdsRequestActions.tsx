@@ -183,7 +183,7 @@ export function DdsRequestDialog({
 	const unmatched = client.ddsUnmatched;
 	const preview = useQuery({
 		...ddsPreviewQuery(requestId ?? 0, fileId, coverNote),
-		enabled: requestId !== undefined && !unmatched && !changing,
+		enabled: requestId !== undefined && !unmatched,
 	});
 	const decide = api.ddsQueue.decide.useMutation({
 		onSuccess: async () => {
@@ -197,7 +197,12 @@ export function DdsRequestDialog({
 	// is only embedded once the query has a good blob.
 	const [pdfUrl, setPdfUrl] = useState<string>();
 	useEffect(() => {
-		if (!preview.data) return;
+		// Drop the old PDF while a changed request rebuilds, so Approve can't
+		// go out against a fax that is no longer the one shown.
+		if (!preview.data) {
+			setPdfUrl(undefined);
+			return;
+		}
 		const objectUrl = URL.createObjectURL(preview.data);
 		setPdfUrl(objectUrl);
 		return () => URL.revokeObjectURL(objectUrl);
@@ -243,19 +248,6 @@ export function DdsRequestDialog({
 						/>
 						<div className="flex justify-end">{deny}</div>
 					</>
-				) : changing ? (
-					<>
-						<ChangeForm
-							client={client}
-							onDone={() => setChanging(false)}
-							requestId={requestId}
-						/>
-						<div className="flex justify-end">
-							<Button onClick={() => setChanging(false)} variant="ghost">
-								Back to the fax
-							</Button>
-						</div>
-					</>
 				) : (
 					<>
 						<p className="text-sm text-muted-foreground">
@@ -270,25 +262,39 @@ export function DdsRequestDialog({
 								a PDF to send after it, or to send the cover page with a note.
 							</p>
 						)}
-						{preview.error ? (
-							<p className="text-sm text-destructive">
-								{preview.error.message}
-							</p>
-						) : pdfUrl ? (
-							<iframe
-								className="h-[70vh] w-full rounded border"
-								src={pdfUrl}
-								title="Completed DDS fax"
-							/>
-						) : (
-							<p className="text-sm text-muted-foreground">
-								Building the fax...
-							</p>
-						)}
+						{/* The fax stays on screen beside the change form. */}
+						<div className="flex flex-col gap-3 md:flex-row">
+							<div className="min-w-0 flex-1">
+								{preview.error ? (
+									<p className="text-sm text-destructive">
+										{preview.error.message}
+									</p>
+								) : pdfUrl ? (
+									<iframe
+										className="h-[70vh] w-full rounded border"
+										src={pdfUrl}
+										title="Completed DDS fax"
+									/>
+								) : (
+									<p className="text-sm text-muted-foreground">
+										Building the fax...
+									</p>
+								)}
+							</div>
+							{changing && (
+								<div className="w-full shrink-0 md:w-80">
+									<ChangeForm
+										client={client}
+										onDone={() => setChanging(false)}
+										requestId={requestId}
+									/>
+								</div>
+							)}
+						</div>
 						<div className="flex flex-wrap justify-end gap-2">
 							{deny}
-							<Button onClick={() => setChanging(true)} variant="outline">
-								Change client, PDF or note
+							<Button onClick={() => setChanging(!changing)} variant="outline">
+								{changing ? "Hide changes" : "Change client, PDF or note"}
 							</Button>
 							<Button
 								disabled={!hasChoice || !pdfUrl || decide.isPending}
