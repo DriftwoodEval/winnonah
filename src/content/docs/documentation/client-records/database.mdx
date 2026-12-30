@@ -1,0 +1,43 @@
+---
+title: Database
+---
+
+<big>The Database page lists every questionnaire, school records request and appointment, one table each, so you can check on many clients at once.</big>
+
+Find it under **Clients > Database**. It needs the **Database** page permission. The three tabs are **Questionnaires**, **External Records** and **Appointments**. Each tab remembers your filters, sort and columns for your own account, with no time limit, so you see the same view on any computer. Name search forgives one typo per word. On the **Questionnaires** and **External Records** tabs, hover a row to pin it with a line under it, then use **Go to saved** to scroll back to it.
+
+> [!TIP]
+> If a client seems to be missing, look at the filters first. Every tab starts with some on, and they can hide rows you expect to see.
+
+## Questionnaires
+
+Every questionnaire sent to a client. It shows "N questionnaires across N clients".
+
+- **Search clients...** finds a client. **List** shows one row per questionnaire. **By client** groups them, with "x of y done" for each client. Click a client to expand them.
+- **Current session only** is on at first. Turn it off to include earlier rounds.
+- **Columns:** **Client**, **Questionnaire**, **Status**, **Sent**, **Reminders**, **Last Reminded**, **PDF** and **Appointment**.
+- **Status colors:** green for **Completed**, yellow for **Pending** and **Spanish**, red for **Ignoring** and **Responded**. **Reminders** turns yellow at 2 and red at 3 or more.
+- **PDF** shows **Found**, **Missing** or **Not checked**. A completed questionnaire with no PDF has a refresh button, **Check Drive for this PDF now**, and a **Folder** link opens the Drive folder. If it still shows **Missing** after the refresh, the PDF was never saved, so download it from the questionnaire's own website and put it in the client's Drive folder.
+
+It starts with active clients, appointments **Past** and **Through tomorrow**, and sorted by appointment. That hides clients whose next appointment is later, or who have none. The **Appointment** filter has **Past**, **Through tomorrow**, **Later** and **None** choices, so tick the others to see them. **Clear filters** puts everything back to these starting choices. Archived questionnaires never show.
+
+## External Records
+
+Where each client's school records request stands. Only requests from the current session count.
+
+- **Columns:** **Client**, **Status**, **Last Requested**, **Requests Sent**, **Hold Until** and **Notes Updated**.
+- **Statuses:** **Not requested** (red), **Queued**, **On hold**, **Requested**, **Requested again** (yellow), **Reviewed** (green) and **Not needed** (grey).
+- Yellow badges under the status are blockers, the same idea as the red badges on the [Client Directory](directory). They only show before a request has gone out.
+
+It starts with active clients and every status except **Not needed**, sorted by status. Only clients with a records status, a request, or notes have a row. For how requests get sent, see [Records Request](/docs/procedures/admin/records-request) and the [Records Tab](records-tab).
+
+## Appointments
+
+Every appointment with its check-in times and length.
+
+- **Search client...** and **Current session only** work as above.
+- **Columns:** **Date**, **Status**, **Client**, **Evaluator**, **Type**, **Projected**, **Logged**, **vs Projected**, **Late Start**, **Arrived**, **Started** and **Left**.
+- Hidden at first, and available in the columns menu: **DOB**, **Insurance**, **Member ID**, **TA** (opens the appointment in TherapyAppointment) and **Insurance Verified**. Anyone who can open the page can tick **Insurance Verified**. Ticking it saves today's date, and unticking clears it.
+- **Out of order** means a step has an earlier time than the one before it, such as **Started** before **Arrived**. The steps run in the order **Arrived**, **Started**, **Left**.
+
+It starts with scheduled appointments only (cancelled ones are hidden), active clients, newest first. The [Work Summary](/docs/documentation/emr-breakdown#work-summary) links here with the evaluator and dates already filled in, and those links aren't saved.

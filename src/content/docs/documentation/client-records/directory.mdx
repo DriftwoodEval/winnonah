@@ -1,0 +1,62 @@
+---
+title: Client Directory
+---
+
+<big>The Client Directory is the list of every client, with the columns and filters you need to see who is stuck and what comes next. Anyone signed in can open it.</big>
+
+Find it under **Clients > Directory**. The title shows how many clients match, such as "250 clients".
+
+## Finding clients
+
+- **Search by name or ID:** type at least 3 characters. Press Ctrl+F (Cmd+F on a Mac) to jump to the box. Digits only match the start of a client ID. Names match any part of any word, so a typo won't match here the way it does on the [Database](database) page.
+- **Status dropdown:** **Active**, **Inactive** or **All**, each with a count. It starts on **Active**. A **Status** column appears when you pick **All**.
+- **Clear filters** appears whenever a filter is on.
+
+Clients who only have notes (a Notes Only client) don't appear here.
+
+## Sorting
+
+The list starts sorted by priority:
+
+1. Clients who are both BabyNet and high priority.
+2. BabyNet clients over 2 years 6 months old (and under 3), oldest first.
+3. High priority clients.
+4. Everyone else, by the date they were added.
+
+Priority shows in red in the **Priority** column, for example "BabyNet: 2:6". Click a column heading to sort by it. Your sort stays until you change it.
+
+## Columns and filters
+
+Click **Columns** to show, hide and reorder columns. The choices are **Priority**, **For**, **Language**, **DA Qs**, **EVAL Qs**, **Primary Insurance**, **Secondary Insurance**, **Prior Auth Date**, **DA Scheduled**, **EVAL Scheduled**, **Location**, **Evaluator**, **PA Assigned To**, **Report Writer**, **Protocols Scanned** and **Notes**, plus a **Blockers** toggle. All are on at first.
+
+Each column has its own filter with counts.
+
+- **Name:** the client colors, plus **Blockers**.
+- **DA Qs** and **EVAL Qs:** **Needed** (marked as needed on the Punchlist sheet, not sent yet), **Sent**, **Done** or **None**. A client shows only the furthest stage they've reached, so a client whose questionnaires were sent is under **Sent**, not **Needed**.
+- **Prior Auth Date**, **DA Scheduled** and **EVAL Scheduled:** **Yes** or **No**.
+- **Priority:** **High Priority**, **BabyNet**, or both.
+
+> [!WARNING]
+> Hiding a column also turns off its filter and sort. If clients seem to be missing when you open the page, check for filters left on from your last visit.
+
+Filters are remembered for one day. Your columns and sort are remembered until you change them. The page address holds your search and filters, so you can share a link to a view. The **Location** and **Evaluator** filters are not remembered.
+
+## Reading a row
+
+- **Name:** the client's color dot and name. Click it to open the [client page](client-page). Hover it for the client card you set up in [Client Hover Card Settings](/docs/documentation/tools/client-hover-card). If you turned every card field off, no card appears.
+- **Red badges after the name** are blockers, things that need a person before the client can move forward. Common ones:
+  - A failure on the client, such as a school district that doesn't match.
+  - **Client paused for review.**
+  - **"Autism" in records, client already identified.**
+  - **unsupported language:** questionnaires only go to English and Spanish speakers.
+  - **Missing records-needed status.**
+  - **records needed but not yet requested**, **records request on hold until** a date, **records needed, charter school not yet confirmed**, or records needed for a language other than English (automatic records requests are English only).
+  - **Records aren't requested for clients 22 or older.**
+- **DA Scheduled** and **EVAL Scheduled** show the next appointment that isn't cancelled.
+- **Prior Auth Date** shows the date from the client's record, or the Punchlist sheet date if there isn't one, or **Not on list**.
+- **Report Writer:** hover to see the report status.
+- **Protocols Scanned** shows a dash if the client isn't on the Punchlist sheet.
+- **Notes:** shows the note title. Click to expand it.
+- **PA Assigned To** can be changed only with the **Edit PA Assigned To and Status** permission.
+
+There is no export.
