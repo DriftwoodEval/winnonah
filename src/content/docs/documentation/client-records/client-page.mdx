@@ -1,0 +1,104 @@
+---
+title: Client Page and Info Tab
+---
+
+<big>The client page is where you see everything about one client. The header at the top and the Info tab are what you see first. The other tabs are covered on their own pages.</big>
+
+Open a client from the search bar or any list. The tabs are **Info**, [Records](records-tab), [Insurance](insurance-tab), [Admin Review](admin-review-tab) (only when a review is on), **Referral** (see [Referral Tab](/docs/procedures/greeters/referral-tab)), and **Run History**. The tab you are on is kept in the page address, so a link opens the same tab. For clients who only have notes (a Notes Only client), only **Info** and **Referral** are available.
+
+If a control is greyed out, you're missing its permission. Anyone with the **Edit Users** permission can grant it in **Settings > People**.
+
+## The header
+
+- **Name:** the client's name, with their ID, date of birth, address, phone and email blurred when PII redaction is on.
+- **Pencil icon:** opens **Edit Client**.
+- **Drive icon:** opens the client's Google Drive folder in a new tab. A dim icon means "No Drive folder linked". With the **Edit Drive Links** permission you can add or change the link.
+- **Armchair icon:** opens the client in TherapyAppointment.
+- **Status badges:** **Active** or **Inactive**, **High Priority** if set, and a "$ due" badge when the client has an outstanding balance.
+- **ASD/ADHD** (for example "ASD+LD"): with the **Edit ASD/ADHD** permission, click it to change it to ASD, ADHD, ASD+ADHD, ASD+LD, ADHD+LD or LD. The change is also written to the punch list.
+- **Color dot:** with the **Edit Client Color** permission, click to pick a color.
+- **Dashboard badges:** one for each [Dashboard](/docs/documentation/dashboard-and-issues/dashboard) section the client is in. On the **Qs Done** lists there is also an **Add to Scheduling** button.
+
+The language shows in bold when it isn't English.
+
+## Edit Client
+
+Each field is greyed out unless you have its permission. Click **Save Changes** when done.
+
+- **School District:** pick from the list, or **Unknown**. Changing it updates which evaluators the client can see.
+- **High Priority:** flags the client as high priority.
+- **Pause Client:** stops records requests, questionnaires and automated reminders to log in, sign documents or finish questionnaires. Untick it and save to unpause. The Not Sending alert calls this "Client paused for review."
+- **"Autism" in Records:** shows a warning pop-up on the next few visits to the page and a banner. Only someone with the **Disable Autism Stop** permission can turn it off again.
+- **Already Diagnosed:** shows a banner. It doesn't stop requests, questionnaires or reminders.
+- **BabyNet:** treat the client as BabyNet regardless of insurance. It only shows for clients under 3 with no BabyNet insurance.
+- **EI Contact** and **EI Reminders Enabled:** for clients under 3. Reminders go to the EI contact's number, and you must choose a contact first.
+- **Interpreter** and **Interpreter Reminders Enabled:** for clients whose language isn't English. Reminders go to the interpreter's number.
+- **Admin Review**, **Remind me on** and **Send reminder to:** see [Admin Review Tab](admin-review-tab).
+
+The dialog can save in up to three steps (the client, the autism flag and the admin review), so if one fails, check that the others went through.
+
+## Alerts above the tabs
+
+- **Merge Recommendation:** a Notes Only client looks like this client. Use the buttons to merge them. See [Merge](merge).
+- **"Autism" in Records:** the records suggest the client has already been identified.
+- **Already Diagnosed:** staff flagged the client. A heads-up only.
+- **Dorchester District 4:** the address is in DD4. If that's wrong, fix the school district.
+- **Select Health Adult:** Select Health as primary or secondary insurance and age 21 or older, so an evaluation probably won't be approved.
+- **Insurance Doesn't Match**, **Not Found on Medicaid** and **Medicaid Ineligible:** see [Insurance Tab](insurance-tab).
+
+**Merge Recommendation**, **"Autism" in Records**, **Already Diagnosed** and **Dorchester District 4** also pop up as a window on your first few visits. The count is kept in your browser, so another browser shows them again.
+
+## The Info tab
+
+![The client details card and a Not Sending Records alert at the top of the Info tab](images/client_info_top.png)
+
+From top to bottom:
+
+1. **Client details:** date of birth, age, date of entry, insurance (or "Payment Type: Private Pay") and **PA Expires**, gender, address (a map link), school district, **Closest Office** with the distance and a **Compare** link for drive times to each office, phone, EI contact and interpreter numbers, email and contacts. Phone and email have copy buttons.
+2. **On Drop List** and **Not Sending** alerts, for active clients only. See below.
+3. **Appointments.**
+4. **Notes.**
+5. **Reports (Beta)**, if you can open that page.
+6. **Questionnaires.**
+7. **In-Person Assessments.**
+8. **Eligible Evaluators.**
+
+Two red alerts can show inside the details. "Unable to determine school district, double-check evaluators." means the district is unknown. "Poor address lookup for this client" has a **Manual Input** button so you can type the address.
+
+### On Drop List
+
+The Drop List holds clients who are about to be dropped, meaning discharged from the practice. This alert shows when a client has been reminded more than three times about pending questionnaires, or about an unresolved failure. The alert gives the date it started and the reason, such as "Qs pending (3 reminders)".
+
+### Not Sending
+
+A red alert titled **Not Sending Questionnaires or Records**, **Not Sending Questionnaires**, or **Not Sending Records** lists the reasons. For example "Client paused for review.", "Unsupported language", "Waiting on school records.", "Records request on hold until" a date, or "Records needed but not yet requested." For records reasons, see [Records Tab](records-tab).
+
+The list only appears for active clients, and questionnaire reasons only appear when the client is flagged on the punch list as needing DA or Eval questionnaires.
+
+### Appointments
+
+Each appointment shows its date, time, evaluator, location and type (DA or Eval), with badges such as **Confirmed**, **Cancelled**, **Rescheduled** and **Placeholder**. A cancelled or rescheduled appointment is dimmed and says "No further reminders".
+
+The **...** menu has **Mark Confirmed** or **Remove Confirmation**, **Stop Reminders** or **Resume Reminders**, and **Delete Placeholder** for placeholders. **Create Placeholder** needs the **Scheduling** permission and opens the Scheduling Helper. Check in and out follows [Arrivals and Departures](/docs/documentation/scheduling/arrivals-and-departures), and needs the **Check In/Out Appointments** permission.
+
+### Notes
+
+A title and a notes box that supports pictures. It saves by itself and shows other people's changes. The clock icon opens **Note History**. You need the **Edit Client Note Title & Content** permission to edit.
+
+### Questionnaires
+
+The table lists each questionnaire with its **Date**, **Type**, **Link**, **Reminded** count, **Status**, **PDF** and **As Of** date. Statuses include **Pending**, **Completed**, **Ignoring**, **Responded**, **Spanish**, **Language**, **Teacher**, **External** and **Just Added**.
+
+- A red alert warns that **Just Added** questionnaires haven't been sent to the client yet and won't be reminded. Send them, then set them to **Pending**.
+- **Protocols Scanned** is a checkbox that also updates the punch list. It needs the **Edit Protocols Scanned** permission.
+- **Add Questionnaire** and **Bulk Add** need the create permissions.
+- Rows from an earlier session are dimmed and tagged **Previous session**.
+- Failures show as red alerts with **Mark Resolved**. That button needs the **Mark Failures Resolved** permission.
+
+### In-Person Assessments
+
+Lists assessments done in person, with **Status** and **Source**. With the **Add, Remove, and Update In-Person Assessments** permission, use **Add**, and the row menu has **Mark as External** and **Remove**.
+
+### Eligible Evaluators
+
+The evaluators who can see this client, filtered by office. It starts on the client's closest office, and **All Offices** shows everyone. With the **Manage Evaluators** permission, **Why?** shows whether each evaluator is eligible and why. This list refreshes about once a minute. How eligibility is worked out is on the [Scheduling](/docs/documentation/scheduling/scheduling) page.

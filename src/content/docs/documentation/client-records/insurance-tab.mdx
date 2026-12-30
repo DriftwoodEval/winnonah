@@ -1,0 +1,41 @@
+---
+title: Insurance Tab
+---
+
+<big>The Insurance tab shows a client's insurance policies and, for Medicaid clients, the latest eligibility check. Almost everything on it is read only, because it comes from TherapyAppointment.</big>
+
+Anyone who can open the client page can see the tab. It opens with the same short client card as the other tabs, showing age, insurance and school district.
+
+## PA Assigned to
+
+At the top is **PA Assigned to**, the person handling the client's prior authorization. If you have the **Edit PA Assigned To and Status** permission, click the name (or **Assign**) to open **Edit PA Assigned To**. Pick a first name or **Unassigned** and click **Save**. The change is also written to the punch list right away.
+
+Without that permission, you see the name only.
+
+## Policies
+
+Each policy is a card. Active policies come first, then an **Inactive Policies** label and the rest. A policy is active when its start date has arrived and it hasn't ended. A policy with no start date shows as **Inactive**. Private pay is not listed here. "No insurance policies found." means there are none.
+
+A card shows the insurance company, the plan, and badges for the policy type and **Active** or **Inactive**. Below that it can show:
+
+- **Main details:** **Policy #**, **Group #**, **Payer ID**, **Start Date**, **End Date**, **Employer**, **Phone**, **Precert Phone**, **Website** and **Insurance Type**.
+- **Insured:** the policy holder's name, relationship, date of birth, gender and phone, when they differ from the client.
+- **Benefits:** **Deductible**, **Deductible Met**, **Pays At**, **Copay**, **Precert Required**, and the authorization details.
+- **Pre-Certification:** **Start Date**, **Expire Date**, **Visits Allowed**, **Visits Used**, **Auth #**, **Auth Date**, **Spoke To**, **CPT** and a note.
+- **Notes:** the policy's notes.
+
+A field with nothing in it is left out. Policy numbers and similar details are hidden when PII redaction is on. None of this can be edited here. To change a policy, change it in TherapyAppointment.
+
+## Medicaid Eligibility
+
+If the Medicaid portal was checked for this client, the policy it used has a **Medicaid Eligibility** block. It shows **Qual. Category**, **Payment Category**, **Organization**, **Provider ID**, **Carrier 1**, **Carrier 2**, **Limited Benefit**, **Special Program**, and **Checked At**.
+
+Click **Request recheck** to have the system check the portal again on its next run. A message says "Medicaid eligibility will be rechecked on the next run", and the button changes to **Recheck requested**. You need the **Request Medicaid Eligibility Recheck** permission.
+
+## Alerts on the client page
+
+Insurance problems also show as alerts above the tabs.
+
+- **Insurance Doesn't Match:** the Medicaid organization doesn't match the insurance on file. It says to check the Insurance tab. **Ignore** needs the **Insurance Doesn't Match** permission, and it holds until the client's insurance changes.
+- **Medicaid Ineligible:** the portal says the client is ineligible.
+- Medicaid not found: the alert says to check the insurance number on the Insurance tab.

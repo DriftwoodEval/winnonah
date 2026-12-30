@@ -1,0 +1,60 @@
+---
+title: Records Tab
+---
+
+<big>The Records tab is where you track school records and, for young children, the BabyNet evaluation report: whether they're needed, whether they've been requested, and what they said.</big>
+
+For the steps to ask a school for records, see [Records Request](/docs/procedures/admin/records-request). This page explains the tab itself.
+
+Every control needs its own permission, and a control you can't use is greyed out. Nothing on the tab can be changed on a page that is read only.
+
+![The BabyNet Evaluation Report box and the School Records controls on the Records tab](images/records_tab.png)
+
+## BabyNet Evaluation Report
+
+This box only shows for children under 4. The separate **BabyNet** option in **Edit Client** is for children under 3. It has two checkboxes.
+
+- **Needed** needs the **Set School Records/BabyNet Evaluation Report Needed** permission. Once **Downloaded** is checked, **Needed** is locked.
+- **Downloaded** needs the **Set BabyNet Evaluation Report Downloaded** permission. **Needed** has to be checked first.
+
+Each click saves right away.
+
+## School Records
+
+A red alert shows at the top for each open records failure, such as "docs not signed" or "portal not opened", with when it was first noted and last updated. **Mark Resolved** needs the **Mark Failures Resolved** permission.
+
+Under the **School Records** heading:
+
+- **Records Needed?** is **Not Needed** or **Needed**. It needs the same permission as **Needed** above. Choosing **Needed** queues a records request for the client automatically if there isn't one for their current session.
+- **School Evaluation In Process:** check this when the school said an evaluation is in progress and to check back later. It needs the **Set Evaluation In Process** permission. It adds the client to the Issues page and adds a line to their main notes.
+- The clock icon opens **Note History**.
+
+## Requests
+
+A team member runs the records request tool by hand, and it sends every request that is ready. Nothing goes out on its own, so a request stays queued until someone runs it. See [Records Request](/docs/procedures/admin/records-request).
+
+Once records are **Needed**, each request gets a card: **Request 1**, **Request 2** and so on, with the date it was queued, and "not yet sent" until it goes out. You need the **Set School Records Requested** permission.
+
+- **Requested:** the date the request was sent. Setting it marks the request as sent and marks the client's open records failures as resolved.
+- **Hold until:** on a request that hasn't been sent, delay it until that date. Leave it as **No hold** to send it normally.
+- **Email request line:** the sentence used in the request email. The default asks for "the most recent IEP, any Evaluation Reports, and any Reevaluation Review information." It saves a second after you stop typing.
+- **Cancel request:** removes a request that hasn't been sent. A sent request can't be cancelled.
+- **Request again?:** shows when no unsent request is waiting. Check it to queue another one.
+
+## Records note
+
+The records note is where you summarize what the school sent. It stays locked, with the message "Records summary cannot be added until a request is made", until records are **Needed**, at least one request exists, and you have the **Set School Records Reviewed** permission.
+
+Typing in the note marks the records as received. It saves about 2 seconds after you stop typing.
+
+Use the **Use a template...** menu to start with a ready sentence: **District - Autism**, **District - No Autism**, **Outside - Autism**, **Outside - No Autism**, **No Response**, or **No Records**. The sentence goes at the top of the note, and you can use one template at a time.
+
+> [!IMPORTANT]
+> If the note says "autism is listed in the records", which both **Autism** templates do, the client is flagged as an autism stop. See the [Issues page](/docs/documentation/dashboard-and-issues/issues).
+
+> [!NOTE]
+> For clients whose primary insurance is SH, the first records note also turns on their [Admin Review](admin-review-tab).
+
+## Why records may not send
+
+On the Info tab, the "Not Sending Records" alert lists why a request isn't going out. The reasons are: records-needed status is missing, the client is paused for review, the client is 22 or older, the client's language isn't English, the request is on hold until a date, the charter school isn't confirmed yet, or it hasn't been requested yet.

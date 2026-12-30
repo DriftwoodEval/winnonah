@@ -1,0 +1,47 @@
+---
+title: Admin Review Tab
+---
+
+<big>The Admin Review tab is a shared notepad on a client, used by staff to pass a client back and forth while someone checks it over. When the review is done, the notes are copied into the client's main notes.</big>
+
+The tab only shows on clients whose review is turned on. Anyone logged in can read it. You need the **Edit Admin Review Notes & Claim** permission to write in it, claim it, or use its buttons.
+
+## How a review gets turned on
+
+- **By hand:** tick **Admin Review** in the **Edit Client** window. Its note says "Show the Admin Review tab on this client." If nobody is assigned, the review is assigned to you.
+- **Automatically**, in these cases:
+  - The first school records note is saved for a client whose primary insurance is SH.
+  - Active clients with SCM primary insurance get one in the nightly update.
+  - A client becomes active again within 12 months of going inactive. The notes start with a heading like "Reactivated on 3/1/27, after being deactivated on 9/1/26", and the same line is added to the client's main notes.
+  - A reminder date arrives (see below).
+
+Automatic reviews are assigned to a set person. You can change that with **Whose turn**.
+
+## Using the tab
+
+The tab opens with the client's summary card, then the **Review** box.
+
+- **Notes:** a text box that also takes pictures. It saves by itself about 2 seconds after you stop typing, and again when you leave the page. If the server can't be reached, a message says your notes will save once the connection is back, so keep the page open.
+- **Whose turn:** shows who the review is waiting on. If you can edit, pick a name under **Assign reviewer...** to hand it over. The person you assign gets an email, but only if they've turned on the **Receive Admin Review Claim Email Notifications** permission. The users icon opens **Assignment History**.
+- **Mark as Waiting:** flags that you're waiting on something outside your control. The button then reads **Waiting**, and click it again to clear it. The Dashboard shows a **Waiting** badge for these.
+- **History:** the clock icon opens **Review History**, with older versions of the notes.
+- **Remind me on:** pick a person under **Send reminder to** and a date, which can be tomorrow or later. The review turns off right away and the tab disappears. On that morning's nightly update it turns back on, is assigned to the person you chose, and they get an email if they opted in. You can also set this in **Edit Client**.
+
+## Copying to the main notes
+
+Click **Copy to Main Notes** when the review is finished.
+
+1. If the client's main notes are empty, the review is copied straight in.
+2. Otherwise a **Preview: Copy to Main Notes** window opens. Use the arrows (**Move insertion point**) to choose where the review goes, then click **Confirm**.
+
+Afterward the review turns off and the tab disappears. The text in the main notes can't be un-copied, so check the preview first. If you need the review again, tick **Admin Review** in **Edit Client**. The old notes are still there.
+
+## Where reviews show up
+
+If you have the **Edit Admin Review Notes & Claim** permission:
+
+- The [Dashboard](/docs/documentation/dashboard-and-issues/dashboard) has an **Admin Review** section with **Mine** and **All** buttons and a **Waiting** filter. Each row opens the review tab.
+- Your Home page can show a **My Admin Review Clients** widget.
+- The pinned list in the header can switch to **Admin Review**.
+
+Only reviews that are on, and not yet copied to the notes, count in these lists.
