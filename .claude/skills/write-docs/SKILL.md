@@ -64,9 +64,10 @@ Use the UI preview from "Local Development" in CLAUDE.md. It shows fake data, bu
 1. Start the server in the background: `mise run ui-preview` (port 3100). Stop it when done.
 2. For each screen the page describes: `pnpm exec tsx scripts/ui-preview/shot.ts /path --desktop --click "Toggle PII redaction" --out <file>.png`. Always put the redaction click first: redaction resets on every page load, so it has to be clicked in the same run. Add more `--click "text"` or `--click-selector "css"` after it to open a dialog or tab, and `--full` for a long page.
 3. Check the PNG shows masked text where names or PII appear. If nothing is masked, the field may not use `Redact`: tell the user rather than shipping the shot.
-4. Write to the scratchpad first and Read the PNG. Move it into the docs folder only if it shows the right screen and the labels match the prose.
-5. If the script prints `missing fixtures`, add them to `scripts/ui-preview/fixtures.ts` so the page isn't an empty state.
-6. Skip a screenshot when the fake data would mislead (a state the fixtures can't produce). Say so in the hand-off.
+4. Crop every shot to only the section the prose describes (one card, one dialog, one table), not the whole page with the nav bar and side panels. `shot.ts` has no crop option, so crop after: `uv run --with pillow python -I crop.py`, where the script opens the PNG and calls `im.crop((left, top, right, bottom)).save(dest)`. Coordinates are in the original image pixels, not the scaled size the Read tool displays. Leave a little padding, and Read the cropped file to check that nothing outside the section (a name, a banner from fixture data) is left in.
+5. Write to the scratchpad first and Read the PNG. Move it into the docs folder only if it shows the right screen and the labels match the prose.
+6. If the script prints `missing fixtures`, add them to `scripts/ui-preview/fixtures.ts` so the page isn't an empty state.
+7. Skip a screenshot when the fake data would mislead (a state the fixtures can't produce). Say so in the hand-off.
 
 ## 4. Reader-test the draft
 

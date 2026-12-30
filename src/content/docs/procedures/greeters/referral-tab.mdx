@@ -1,0 +1,61 @@
+---
+title: Referral Tab
+---
+
+<big>The Referral tab on a client's page is where staff make the intake call, record the answers, and send the client to the punchlist (the Client Prioritization sheet).</big>
+
+The tab only shows for people with the **Access Referral Tab** permission. [Notes Only](/docs/documentation/home/intro-to-home#creating-a-notes-only-client) clients get the top box but not the Intake Script. If you can't see a button, or it is greyed out, you don't have the permission it needs. Ask an admin to add it.
+
+> [!WARNING] If the tab shows a red **REFERRAL TAB SHOULD NOT BE USED** banner, the client's insurance is BabyNet. Don't use the tab for these clients. Only people with the **BabyNet Clients Only** permission use the tab's buttons for them.
+>
+> This is separate from the BabyNet question in the script, which asks whether an early interventionist is already following the child. That question is for any child under 3, whatever their insurance.
+
+## The Referral Information box
+
+This is the box at the top of the tab.
+
+![The Referral Information box, with a claimed client, two logged attempts, and Needs Outreach checked](images/referral/referral_information.png)
+
+- **Needs Outreach:** check this to put the client on the Needs Outreach list. It needs the **Fill in Referral Info (Top Box) & Mark for Reach Out** permission. The box is locked once the client is marked for review. See [Outreach Process](needs-outreach) for what happens next.
+- **Claim / Unclaim:** shows the claimer's first name on the dashboard so others know who is working the client. It needs the **Claim Clients for Outreach** permission.
+- **Log Attempt (0/3):** records a phone attempt. After 3 attempts the client moves to the Drop List, a list for review of clients we couldn't reach. [Outreach Process](needs-outreach) explains when not to log one.
+- **Outreach Attempts:** lists each logged attempt with the date, who logged it, and their notes. **Copy to Main Notes** adds them to the client's notes. Clicking it again only adds attempts that aren't there yet.
+- **Notes:** free-text referral notes. They save when you click out of the box.
+- **This is for:** ASD, ADHD, or LD. The script below changes with this answer, so set it first.
+- **Language:** English, Spanish, Portuguese, or Other (type it in). Choosing Spanish switches the whole script to Spanish.
+- **Insurance:** shown for reference only. Change it on the client's Insurance tab.
+- **History icon (Referral history):** opens a list of every change made on the tab, with who and when.
+
+## The Intake Script
+
+The script reads as the words to say on the call, with the client's name, email, and your first name filled in. Questions appear based on the child's age, so you only see the ones that apply. Answer them in the form fields as you go. They need the **Fill in Referral Form & Mark for Review** permission.
+
+1. **Greeting and concerns.** Confirms the family or pediatrician has concerns about the diagnosis chosen in **This is for**.
+2. **BabyNet** (under 3). Asks whether BabyNet is following the child. If yes, click **Text Link** to text the family a link to forward to their early interventionist. The client needs a phone number on file.
+3. **Walking** (ages 2 to under 3). Yes or No.
+4. **Charter School?** (from 2 years 9 months through age 19). If Yes, type the school name under **Which school?**. See "Charter school answers" below.
+5. **Evaluated elsewhere** (same ages as charter school). Asks whether the school district, MUSC, Prisma, or OIDD has evaluated the child or has an evaluation coming. If Yes, add where and when in **Notes**.
+6. **Patient Portal setup** (every client, at every age). Confirm the client's email (or ask for it), then go to the client's TherapyAppointment page with the chair icon and click **Send Portal Invitation**. Walk the family through creating their account and signing the documents that pop up. The script then describes what happens next. ADHD clients are told the questionnaire comes first and the appointment takes about 1 hour, virtual or in person. Other clients are told the process takes about 4 to 6 months.
+7. **Preference** (ADHD only). Virtual or In Person.
+8. **Other Notes:** anything else from the call.
+
+### Charter school answers
+
+Answering Yes to **Charter School?** does not by itself start a records request. Records requests wait until someone with the **Confirm Charter School** permission clicks **Confirm Charter School**. Everyone else sees a note saying so. Changing the answer later resets the confirmation. [Records Request](../admin/records-request) explains what the tool does once it's confirmed.
+
+### Welcome message
+
+Below the script is **TherapyAppointment Message**. Click the copy button, open the client's TherapyAppointment page with the chair icon, and send it as a portal message. It welcomes them, asks them to finish the documents, and links to the evaluation process page.
+
+## Finishing up
+
+1. Click **Mark for Review** at the very bottom once the call is done. This ends outreach: the client can no longer be claimed or logged. Click it again (**Marked for Review**) to undo. You can't undo it once the client is pushed to the punchlist.
+2. Someone with the **Push to Punchlist** permission sees a **Push to Punch Preview** with the primary payer, what the client is for, the language, the location, whether the DA and Eval questionnaires are ready, and a Records line the push will update in the EMR. They check it, then click **Push to Punchlist** to add the client to the punchlist and copy the referral answers into the client's notes.
+
+![The Push to Punch Preview, with the Marked for Review and Push to Punchlist buttons below it](images/referral/review_and_push.png)
+
+## After the client is on the punchlist
+
+Once the client is on the punchlist, the tab shows an **On the punchlist** banner and the outreach and review buttons are locked.
+
+The answer fields stay editable so the current values are always right. Every change you make from then on is tagged **Edited after push**, and hovering the tag shows the old value, who changed it, and when. The punchlist does not update by itself, so someone has to change it there by hand.
