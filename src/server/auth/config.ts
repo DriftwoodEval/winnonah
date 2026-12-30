@@ -1,4 +1,9 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
+import type {
+	MySqlDatabase,
+	MySqlQueryResultHKT,
+	PreparedQueryHKTBase,
+} from "drizzle-orm/mysql-core";
 import { and, eq } from "drizzle-orm/sql";
 import { cookies } from "next/headers";
 import type { DefaultSession, NextAuthConfig } from "next-auth";
@@ -12,6 +17,7 @@ import {
 } from "~/server/auth/impersonation";
 
 import { db } from "~/server/db";
+import type * as schema from "~/server/db/schema";
 import {
 	accounts,
 	auditLogs,
@@ -66,6 +72,17 @@ declare module "next-auth" {
 }
 
 /**
+ * The adapter's types only accept Drizzle's driver-agnostic MySQL database, and
+ * TypeScript does not treat the mysql2 one as assignable to it because their
+ * query result types differ. The adapter works with either at runtime.
+ */
+const adapterDb = db as MySqlDatabase<
+	MySqlQueryResultHKT,
+	PreparedQueryHKTBase,
+	typeof schema
+>;
+
+/**
  * Options for NextAuth.js used to configure adapters, providers, callbacks, etc.
  *
  * @see https://next-auth.js.org/configuration/options
@@ -96,7 +113,7 @@ export const authConfig = {
 		maxAge: 60 * 60 * 5, // 5 hours
 		updateAge: 60 * 10, // 10 minutes
 	},
-	adapter: DrizzleAdapter(db, {
+	adapter: DrizzleAdapter(adapterDb, {
 		usersTable: users,
 		accountsTable: accounts,
 		sessionsTable: sessions,
