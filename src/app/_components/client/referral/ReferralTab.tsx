@@ -42,7 +42,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { usePausedClientWarning } from "~/hooks/use-paused-client-warning";
@@ -137,26 +137,53 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 	const [logAttemptOpen, setLogAttemptOpen] = useState(false);
 	const [attemptNotes, setAttemptNotes] = useState("");
 
+	// Each field re-syncs only when its own saved value changes. A refetch that
+	// returns a new referralData object with the same values must not wipe text
+	// the user is still typing.
+	const rd = client.referralData;
+	useEffect(() => setNotes(rd?.notes ?? ""), [rd?.notes]);
+	useEffect(() => setLanguage(client.language ?? "English"), [client.language]);
+	useEffect(
+		() => setSchoolExplanation(rd?.schoolExplanation ?? ""),
+		[rd?.schoolExplanation],
+	);
+	useEffect(() => setOtherNotes(rd?.otherNotes ?? ""), [rd?.otherNotes]);
+	useEffect(
+		() => setLocationPreference(rd?.locationPreference ?? ""),
+		[rd?.locationPreference],
+	);
+	useEffect(
+		() => setFollowedByBabyNet(rd?.followedByBabyNet ?? null),
+		[rd?.followedByBabyNet],
+	);
+	useEffect(() => setWalking(rd?.walking ?? null), [rd?.walking]);
+	useEffect(
+		() => setCharterSchool(rd?.charterSchool ?? null),
+		[rd?.charterSchool],
+	);
+	useEffect(
+		() => setEvaluatedByAgency(rd?.evaluatedByAgency ?? null),
+		[rd?.evaluatedByAgency],
+	);
+	useEffect(
+		() => setEvaluatedByAgencyNotes(rd?.evaluatedByAgencyNotes ?? ""),
+		[rd?.evaluatedByAgencyNotes],
+	);
+
+	// Latest referralData including saves still in flight. Back-to-back saves
+	// (notes blur, then Mark for Review) build on this instead of the stale
+	// client prop, so the second save can't overwrite the first.
+	const pendingReferralData = useRef(client.referralData);
 	useEffect(() => {
-		setNotes(client.referralData?.notes ?? "");
-		setLanguage(client.language ?? "English");
-		setSchoolExplanation(client.referralData?.schoolExplanation ?? "");
-		setOtherNotes(client.referralData?.otherNotes ?? "");
-		setLocationPreference(client.referralData?.locationPreference ?? "");
-		setFollowedByBabyNet(client.referralData?.followedByBabyNet ?? null);
-		setWalking(client.referralData?.walking ?? null);
-		setCharterSchool(client.referralData?.charterSchool ?? null);
-		setEvaluatedByAgency(client.referralData?.evaluatedByAgency ?? null);
-		setEvaluatedByAgencyNotes(
-			client.referralData?.evaluatedByAgencyNotes ?? "",
-		);
-	}, [client.referralData, client.language]);
+		pendingReferralData.current = client.referralData;
+	}, [client.referralData]);
 
 	const updateClientMutation = api.clients.update.useMutation({
 		onSuccess: () => {
 			utils.clients.getOne.invalidate({ column: "hash", value: client.hash });
 		},
 		onError: (error) => {
+			pendingReferralData.current = client.referralData;
 			toast.error("Failed to update referral info", {
 				description: error.message,
 			});
@@ -353,10 +380,11 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 			}));
 
 		const newReferralData = {
-			...client.referralData,
+			...pendingReferralData.current,
 			...updates,
 			postPunchEdits: buildPostPunchEdits(trackedChanges),
 		};
+		pendingReferralData.current = newReferralData;
 
 		updateClientMutation.mutate({
 			clientId: client.id,
