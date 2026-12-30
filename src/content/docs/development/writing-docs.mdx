@@ -23,7 +23,7 @@ notDone: false
 
 ## Default page
 
-Going to `/docs` redirects to a landing page. By default that's the first page in the sidebar. To pick a specific page, set `DEFAULT_DOC_SLUG` in `src/app/docs/[[...slug]]/page.tsx` to the page's path segments, for example `["procedures", "some-page"]`.
+Going to `/docs` redirects to a landing page. The landing page is set by `DEFAULT_DOC_SLUG` in `src/app/docs/[[...slug]]/page.tsx`, currently `["documentation", "emr-breakdown"]`. To pick a different page, set it to that page's path segments, for example `["procedures", "some-page"]`. If it is `null`, `/docs` redirects to the first page in the sidebar.
 
 ## Categories
 

@@ -4,9 +4,9 @@ title: Merging Client Pages
 
 ## Merge Recommendations
 
-If a “Notes Only” client and a “Real” client page have a similar name, both pages will have an additional “Merge Recommendation” field, including a button which allows you to then merge the suggested client with the current client page.
+If a “Notes Only” client and a “Real” client page have a similar name, both pages will show a “Merge Recommendation” box with a button to merge the suggested client with the current client page. On the “Notes Only” page the button reads “Merge with [client name] ([client ID])”. On the “Real” client's page it reads “Merge [client name] into this client”.
 
-If you believe the two clients are the same person, then you can proceed by clicking the “Merge with [client name]” button. A preview screen will pop up, displaying both clients pages, allowing you to compare and confirm that the merge has been recommended correctly.
+If you believe the two clients are the same person, then you can proceed by clicking that button. A preview screen will pop up, displaying both clients pages, allowing you to compare and confirm that the merge has been recommended correctly.
 
 ![One image with two screenshots showing part of a client page that has a "Merge Recommendation" button, with a red arrow point to the next screenshot which displays the client merge preview page showing the two client pages](images/merge_rec.png)
 
@@ -26,4 +26,12 @@ If the merge suggestion is correct, and the client information matches, then you
 
 ![Screenshots of Test Testerson's client profiles being merged, noting that the notes from the "Notes Only" profile were appended to the bottom of the "Real" client profile notes field](images/merge_sucess.png)
 
-Note that notes from the “Notes Only” client will be added on to the bottom of the “Real” client’s notes, however, all other information from the “Notes Only” client will override and replace the respective information for the “Real” client. This includes title, referral information, records needed status, etc.
+Notes from the “Notes Only” client are added to the bottom of the “Real” client’s notes. The rest of the information is combined like this:
+
+- **Title and referral notes:** both are kept, joined with a "|" between them (real client first).
+- **Records needed, "This is for" (ASD/ADHD), and language:** the “Notes Only” value replaces the “Real” client's value, but only if the “Notes Only” client has one filled in.
+- **Drive folder:** moves over only if the “Real” client doesn't already have one.
+
+If any of the status fields above (records needed, "This is for", language) differ between the two clients, an "Overwrite Status Fields?" box appears. Click "Yes, overwrite and merge" to continue, or cancel to leave both clients as they are.
+
+You need the **Merge with Real Client Record** permission to merge.

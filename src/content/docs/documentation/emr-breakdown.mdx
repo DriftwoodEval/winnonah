@@ -13,7 +13,7 @@ The Navigation Bar by default is broken up into sections, including:
 - [Home](#home)
 - [Clients](#clients)
 - [Schedule](#schedule)
-- [Claim Reports](#claim-reports)
+- [Reports](#reports)
 - [Tools](#tools)
 - [Docs](#docs)
 - [Action Items](#action-items)
@@ -32,12 +32,13 @@ Your Home Page is always the first page you'll see when you sign in. It is also 
 #### Dashboard
 
 This page includes sections for:
-    - Punchlist
-    - Referrals
-    - Records
-    - Questionnaires
-    - Scheduled
-    - Reports
+
+- Punchlist
+- Referrals
+- Records
+- Questionnaires
+- Scheduled
+- Reports
 
 #### Directory
 
@@ -47,9 +48,10 @@ The client directory page.
 #### Database
 
 This page includes:
-    - **Questionnaires Tab**: List of every questionnaire sent to a client.
-    - **External Records Tab**: List of where each client's school records request stands.
-    - **Appointments Tab**: List of every appointment with its check-in times and length.
+
+- **Questionnaires Tab**: List of every questionnaire sent to a client.
+- **External Records Tab**: List of where each client's school records request stands.
+- **Appointments Tab**: List of every appointment with its check-in times and length.
 
 ## Schedule
 
@@ -71,11 +73,33 @@ Page that *only people who work on the schedule* can see, used for planning and 
 
 Page that can be used to see which Greeter is in which office and how to reach them.
 
-## Claim Reports
+#### Scheduling Helper (Beta)
 
-Page for Report Writers to claim a report.
+Page titled "Schedule Appointment", for people who work on the schedule. It has its own link in the Schedule menu, and a **Back to Scheduling** button. Pick a client, office, appointment type, and duration, then place the appointment or a placeholder on a calendar of evaluator availability. Placeholders can be moved, edited, marked as booked, or deleted, and you can plan which office an evaluator works from on a given day.
+
+## Reports
+
+#### Claim Reports
+
+Page for Report Writers to claim a report from the pool of unclaimed reports, and to see the reports they have claimed.
+
+#### Reports (Beta)
+
+Page that lists reports with their status, writer, evaluator, key dates, reviews, billing, and payment. Report writers see only their own reports. People with the **View All Reports** permission see everyone's, plus an **Archived** tab. If you can claim reports, the claim section also appears at the top of this page.
+
+#### Report Dashboard
+
+Page that lists an evaluator's reports and their due dates, with a search box to find a client. Evaluators see their own reports. Admins see **Active** and **Archived** tabs and a button to preview the evaluator's view. A report counts as overdue only after 11:59 PM on its due date. The page title shows the evaluator's first name, like "Andrew's Report Dashboard".
 
 ## Tools
+
+#### Work Summary
+
+Page that summarizes work over a date range, with cards for Appointments by Evaluator, Appointment Timing, Reports Written, and Appointment Check-ins. Clicking an evaluator row, or a client count on the check-ins card, opens the Database Appointments table for the same dates, filtered to that person.
+
+#### Calculator
+
+Page with three calculators: a Unit Calculator, a Cost Calculator, and a Time Calculator.
 
 #### Fax Categorization
 
@@ -105,11 +129,11 @@ All Action Items are icons and buttons found on the right-hand side of the Navig
 
 #### Client Search
 
-The client search action item is only visible on the Navigation Bar if you are not on your home page. The client search function in the Navigation bar is functionally identical to the client search on the Home Page. Learn more about searching for clients works [here](intro-to-home#the-search-bar).
+The client search action item is only visible on the Navigation Bar if you are not on your home page. The client search function in the Navigation bar is functionally identical to the client search on the Home Page. Learn more about how searching for clients works [here](home/intro-to-home#the-search-bar).
 
 ![](images/nav-bar/search_action.png#w=500)
 
-To use the client search action item, click on the magnifying glass or where is says Ctrl + K, or press Ctrl and K simultaneously on your keyboard to bring up the search menu.
+To use the client search action item, click on the magnifying glass or where it says Ctrl + K, or press Ctrl and K simultaneously on your keyboard to bring up the search menu.
 
 Just like on your Home Page, the client search menu shows the list of clients, the search bar, and the recent clients list. However, in this menu, you can only filter by "Active" or "Inactive", so if you need to filter more specifically, you must return to your home page and search from there.
 
@@ -156,7 +180,7 @@ The Theme Switcher allows you to switch between light mode and dark mode, or "sy
 
 Finally, in the top right corner, you'll see your profile picture. Clicking on your profile picture will bring up a menu including:
 - Settings: EMR Settings page. Learn more [here](tools/emr-settings).
-- Customize Header: Learn more [here](header-customization).
-- Sign Out: clicking this will sign you out of the EMR.
+- Customize Header: Learn more [here](home/header-customization).
+- Sign out: clicking this will sign you out of the EMR.
 
 ![](images/nav-bar/setting_menu.png#w=350)

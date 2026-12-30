@@ -37,6 +37,7 @@ On the **People** page, click **Add Evaluator**. The form has several sections.
 - **NPI**: the 10-digit number. Permanent.
 - **Provider Name**: their legal name used for billing and insurance, can be different than the name used on their Google account.
 - **Email**: the address they log in with. This is also the link between the evaluator profile and their user account, see [step 5](#5-give-them-a-login). Permanent.
+- **Out of Office Priority**: turn on if this evaluator tells us their out of office times, not their in office times. They can then only declare unavailability in Availability.
 - **Writes Own Reports**: turn on if this evaluator writes the reports for their own clients. When a report's writer is left blank on the punch list (the prioritization spreadsheet), this lets the piecework script credit them automatically based on their most recent testing appointment.
 
 ### Drive Folders
@@ -63,7 +64,7 @@ Saving the profile kicks off a background recheck that compares this evaluator a
 
 ## 5. Give them a login
 
-The evaluator profile by itself does not let anyone log in. A profile and a user account are matched up automatically when their email addresses are identical, which is why step 3 stressed using the real login email. Oen their row in the People list and click **Send Invite**. They accept the invite by signing in with Google, at which point their user account exists and links to the profile.
+The evaluator profile by itself does not let anyone log in. A profile and a user account are matched up automatically when their email addresses are identical, which is why step 3 stressed using the real login email. Open their row in the People list and click **Send Invite**. They accept the invite by signing in with Google, at which point their user account exists and links to the profile.
 
 See Permissions and Roles for how invitations and roles work.
 
@@ -82,7 +83,7 @@ If this evaluator writes other people's reports, their initials have to resolve 
 
 - Add their **initials** mapped to their full name.
 - Add their **payroll email**.
-- Set their **rates** for each unit type they earn (DA, ADHDDA, EVAL, DAEVAL, REPORT).
+- Set their **rates** for each unit type they earn (DA, ADHD DA, EVAL, DAEVAL, REPORT).
 
 If this is skipped, the piecework script will stop and prompt whoever runs it when it hits a report or appointment it can't attribute.
 
@@ -93,4 +94,4 @@ If this is skipped, the piecework script will stop and prompt whoever runs it wh
 
 ## Offboarding
 
-To remove an evaluator, open their row and **Archive** it. Archiving the person archives both the user account (they can no longer log in) and the evaluator profile (they are removed from matching and hidden from lists). It can be reversed by unarchiving. Deleting a profile outright is also possible but rarely the right choice, archiving keeps their history intact.
+To remove an evaluator, open their row and click **Archive Person** (the button reads **Archive Account** if they don't have both a user account and an evaluator profile). Archiving the person archives both the user account (they can no longer log in) and the evaluator profile (they are removed from matching and hidden from lists). It can be reversed with **Unarchive Person** (or **Unarchive Account**). Deleting a profile outright is also possible but rarely the right choice. Archiving keeps their history intact.

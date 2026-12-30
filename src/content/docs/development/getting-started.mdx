@@ -36,7 +36,7 @@ mise trust
 mise install
 ```
 
-`mise install` pulls the pinned versions of Node, Python, and uv, and installs the pnpm version listed in `package.json`.
+`mise install` pulls the pinned versions of Node and uv, and installs the pnpm version listed in `package.json`. Python 3.14 is pinned separately in `python/mise.toml`, so also run `mise install` once from inside `python/`.
 
 ### 3. Set up environment variables
 
@@ -52,7 +52,9 @@ cp .env.example .env
 mise run dev
 ```
 
-This brings up the required Docker containers (database, Redis, cloudflared), installs dependencies, and starts both the Python API and the Next.js dev server.
+This brings up the required Docker containers (database, Redis, cloudflared), installs dependencies, and starts both the Python API and the Next.js dev server. Stopping it also stops the Docker containers.
+
+It first asks whether to pull the latest git changes and whether to sync the production database. Skip the prompts with `--pull`/`--no-pull` and `--sync-db`/`--no-sync-db`, or set `DEV_PULL` and `DEV_SYNC_DB` (for example in a gitignored `mise.local.toml`).
 
 The EMR will be available at https://dev.driftwoodeval.com.
 
@@ -67,23 +69,22 @@ Run `mise tasks` to see everything available. A few worth knowing:
 | `mise run down` | Stop the Docker containers |
 | `mise run sync-db` | Sync the production database down to your local container |
 
-The `python/` folder has its own `mise.toml` with tasks scoped to that directory, run `mise tasks` from inside it to see the full list.
+The `python/` folder has its own `mise.toml`, which only pins the Python version and uv. All tasks live in the root `mise.toml`.
 
 ### Code style and commits
 
-Before committing, lefthook runs linting, formatting, and a secret scan automatically. Commits will be rejected if it finds issues.
+Before committing, lefthook runs linting, formatting, and the changelog and docs checks automatically. Commits will be rejected if it finds issues.
 
 ## Questionnaires
 
 ### What's in the repo
 
-A Python project that automates multiple things, some run manually, some run on timers:
+A Python project that automates multiple things, some run manually, some run on a timer:
 
 - `qsend.py` (manual) - sends questionnaires to clients ahead of their appointments
 - `qreceive.py` (timer) - checks on sent questionnaires, sends reminders, and syncs completion status
 - `piecework.py` (manual) - piecework/billing related processing
 - `records-request.py` (manual) - automates downloading records request forms and requesting records through email and fax
-- `log-server.py` (always on) - a small TCP listener that collects logs from the other scripts into per-app log files
 
 ### Prerequisites
 
@@ -105,6 +106,7 @@ mise trust
 ```bash
 mise run install
 ```
+
 ### 3. Set up config
 
 The scripts read two kinds of local config that you need to create:
@@ -113,7 +115,6 @@ The scripts read two kinds of local config that you need to create:
 
   ```yaml
   api_url: https://dev.driftwoodeval.com
-  log_host: opti
   api_secret: <matches the EMR's API_KEY env var>
   ```
 

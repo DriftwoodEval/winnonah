@@ -31,8 +31,12 @@ Clients with no changes are not listed.
 The import never deletes a client or appointment from the EMR, and it skips some appointments, such as ones it can't find on a calendar. Each import is also compared with the one before it, so you can still see when TherapyAppointment changed. These are labeled "in TA", like **Removed in TA** or **Moved in TA**, with a note about the EMR:
 
 - **Still in the EMR** or **Still scheduled in the EMR**: TherapyAppointment no longer has it, but the EMR does. If it should be gone, someone needs to cancel or deactivate it.
+- **Cancelled in the EMR**: TherapyAppointment no longer has the appointment, and it is already cancelled in the EMR.
+- **It was never in the EMR**: TherapyAppointment no longer has the appointment, and the EMR never had it.
+- **Also in the EMR**: TherapyAppointment has the client back, and the EMR has them too.
 - **The EMR was not updated**: the EMR still has the old information, or something else.
 - **The EMR already matched**: someone had already made the same change in the EMR.
+- **The EMR already had it**: TherapyAppointment added an appointment that the EMR already had.
 - **Not imported into the EMR** or **Not in the EMR**: the import skipped the appointment.
 
 If a therapist's download from TherapyAppointment fails, nothing of theirs is reported as removed until their download works again. The same goes for a therapist who is no longer in TherapyAppointment's staff list.

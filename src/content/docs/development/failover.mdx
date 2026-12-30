@@ -62,10 +62,12 @@ A single failed health check means nothing. Servers hiccup. The monitor is
 deliberately patient:
 
 1. **First failed check:** the monitor privately notes the time. No alert.
-2. **Still failing after ~90 seconds:** the monitor posts a Slack warning
+2. **Still failing after 90 seconds:** the monitor checks once a minute, so
+   in practice this is the first check at or after 90 seconds, about 2
+   minutes in. It posts a Slack warning
    that failover will trigger soon if the primary does not recover.
-3. **Still failing after 3 minutes straight:** the monitor declares a
-   failover. It records the decision and posts to Slack.
+3. **Still failing after 3 minutes straight:** the first check at or after
+   3 minutes (3 to 4 minutes in) declares a failover. It records the decision and posts to Slack.
 4. **If the primary answers at any point** during that window, the countdown
    is cancelled and (if a warning was already sent) a "recovered" message is
    posted.
@@ -111,8 +113,8 @@ are no Grafana dashboards and no searchable logs; Slack, email, and the
 plain log files on the servers are the only visibility until failback.
 
 The database, Redis, Caddy, and Watchtower run on both machines all the
-time. The web app, the Python sidecar, and the Cloudflare tunnel run only on
-whichever server is currently the active one.
+time. The web app, the Python sidecar, Kimai (the time tracker), and the
+Cloudflare tunnel run only on whichever server is currently the active one.
 
 New code released while the standby is the one serving traffic still reaches
 it automatically, the same way it normally reaches the primary: the build
@@ -158,8 +160,10 @@ What the failback script does, running on the primary:
    that dump is also kept on the standby as a backup. A full copy is used
    rather than "let the primary catch up live" because it is impossible to
    get a false "all caught up" reading from a full copy.
-5. **Switch the tunnel over.** The standby's web app and tunnel are stopped,
-   and the primary's web app, tunnel, and web server are started. The site
+5. **Switch the tunnel over.** The standby's web app, tunnel, Python jobs,
+   and Kimai are stopped. Kimai's data and plugin files are copied from the
+   standby back to the primary, since the standby has the newest copy. Then
+   the primary's web app, tunnel, web server, and Kimai are started. The site
    is now served from the primary again once the script confirms the web app and Kimai answer (Slack says which one is not, if either is stuck).
 6. **Restart the primary's background jobs.**
 7. **Re-establish replication**, this time primary to standby again, so the
