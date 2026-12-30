@@ -1085,9 +1085,14 @@ export function ReferralTab({ client, readOnly }: ReferralTabProps) {
 											<span>Patient Portal</span>
 										)}{" "}
 										. To do that, we need to send you an email.{" "}
-										{client.email
-											? `I want to confirm that your email is "${client.email}"?`
-											: "Can I please have your email address?"}
+										{client.email ? (
+											<>
+												I want to confirm that your email is "
+												<Redact>{client.email}</Redact>"?
+											</>
+										) : (
+											"Can I please have your email address?"
+										)}
 									</p>
 								</div>
 
