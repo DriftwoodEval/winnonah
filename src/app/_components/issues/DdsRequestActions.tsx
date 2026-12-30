@@ -266,8 +266,8 @@ export function DdsRequestDialog({
 						{!hasChoice && (
 							<p className="text-sm">
 								No psychological evaluation was found for this client. This is
-								the cover page alone. Choose Change PDF or add note to pick a
-								PDF to send after it, or to send the cover page with a note.
+								the cover page alone. Choose Change client, PDF or note to pick
+								a PDF to send after it, or to send the cover page with a note.
 							</p>
 						)}
 						{preview.error ? (
@@ -288,7 +288,7 @@ export function DdsRequestDialog({
 						<div className="flex flex-wrap justify-end gap-2">
 							{deny}
 							<Button onClick={() => setChanging(true)} variant="outline">
-								Change PDF or add note
+								Change client, PDF or note
 							</Button>
 							<Button
 								disabled={!hasChoice || !pdfUrl || decide.isPending}
