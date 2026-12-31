@@ -303,7 +303,9 @@ jobs:
       # so neither watchtower's poll nor its HTTP API can update them there
       # beforehand: both only touch already-running containers. `compose
       # pull` fetches the new layers without creating or restarting any
-      # container. continue-on-error because the idle server can be
+      # container. Old untagged images are pruned first, since nothing else
+      # removes them on the idle server and they would fill its disk.
+      # continue-on-error because the idle server can be
       # unreachable, e.g. primary is still down, which is why standby is the
       # active one right now.
       - name: Pull latest images on idle server
@@ -314,4 +316,4 @@ jobs:
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 \
             "${{ secrets.DEPLOY_SSH_USER }}@${{ steps.active.outputs.idle_host }}" \
-            "cd ${{ secrets.DEPLOY_PATH }} && docker compose -f docker-compose.yaml -f docker-compose.${{ steps.active.outputs.idle_role }}.yaml pull winnonah-a winnonah-b winnonah-python"
+            "docker image prune -f; cd ${{ secrets.DEPLOY_PATH }} && docker compose -f docker-compose.yaml -f docker-compose.${{ steps.active.outputs.idle_role }}.yaml pull winnonah-a winnonah-b winnonah-python"

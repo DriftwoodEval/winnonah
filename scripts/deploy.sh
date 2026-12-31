@@ -62,6 +62,13 @@ fi
 
 echo "==> Active slot: ${ACTIVE:-none}. Deploying to idle slot: $IDLE"
 
+# Every pull leaves the image it replaces behind, untagged, and Watchtower only
+# cleans up after containers it updates itself. Pruning before the pull means a
+# disk filled by old images can still recover. Images that are tagged or used by
+# any container, including the stopped slot, are kept.
+echo "==> Removing old untagged images"
+docker image prune -f || echo "WARNING: could not prune old images, continuing." >&2
+
 $COMPOSE pull "$IDLE"
 $COMPOSE up -d --no-deps "$IDLE"
 

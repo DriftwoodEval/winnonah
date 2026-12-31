@@ -36,6 +36,37 @@ trap 'on_error "$?" "${LINENO}" "${BASH_COMMAND}"' ERR
 log "=== FAILBACK STARTING ==="
 slack "Failback initiated. Syncing primary from standby before swapping traffic."
 
+# Check standby's free space before changing anything. A full disk there makes
+# MySQL pause its writes, so the dump in step 2 would hang with no output.
+# The home directory holds the dump's backup copy, Docker's directory holds the
+# database that step 6 reloads, and /tmp (which can be a separate in-memory
+# filesystem) holds the dump that step 6 copies over.
+log "Checking free space on standby..."
+LOW_SPACE=$(ssh -o LogLevel=quiet -i "${STANDBY_SSH_KEY_PATH}" "${STANDBY_SSH_USER}@${STANDBY_TAILSCALE_IP}" \
+  "bash -s" << 'REMOTE'
+set -euo pipefail
+check_space() {
+  local path="$1" needed_mb="$2" free_mb
+  free_mb=$(df --output=avail -BM "$path" | tail -n 1 | tr -dc '0-9')
+  if [ "$free_mb" -lt "$needed_mb" ]; then
+    echo "${path} has ${free_mb} MB free, needs ${needed_mb} MB."
+  fi
+}
+docker_dir=$(docker info --format '{{.DockerRootDir}}')
+check_space "$HOME" 10240
+check_space "$docker_dir" 10240
+check_space /tmp 2048
+REMOTE
+)
+if [ -n "$LOW_SPACE" ]; then
+  log "Not enough free space on standby:"
+  echo "$LOW_SPACE"
+  msg="Failback aborted before changing anything. Not enough free space on standby: ${LOW_SPACE//$'\n'/ } Run \`docker image prune\` on standby, then retry."
+  slack "$msg"
+  slack_alert "$msg"
+  exit 1
+fi
+
 # 0. Kill standby's STONITH loop first. It retries stopping and removing
 # primary's containers every 15s until it succeeds, with no awareness that
 # failback is starting, so if primary becomes reachable while STONITH is still

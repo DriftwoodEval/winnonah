@@ -83,15 +83,16 @@ The reason it is manual: the standby has been the real EMR for a while and now h
 What the failback script does, running on the primary:
 
 1. **Announce** in Slack.
-2. **Stop the fencing loop** on the standby, so it does not tear down the services the script is about to start.
-3. **Bring the primary's database back up** (along with the monitoring tools), and confirm it is healthy. If it is not, the script stops here.
-4. **Copy the standby's data onto the primary.** The script takes a full dump of the standby's database and loads it onto the primary, replacing the primary's stale pre-failure data wholesale. A timestamped copy of that dump is also kept on the standby as a backup. A full copy is used rather than "let the primary catch up live" because it is impossible to get a false "all caught up" reading from a full copy.
-5. **Switch the tunnel over.** The standby's web app, tunnel, Python jobs, and Kimai are stopped. Kimai's data and plugin files are copied from the standby back to the primary, since the standby has the newest copy. Then the primary's web app, tunnel, web server, and Kimai are started. The site is now served from the primary again once the script confirms the web app and Kimai answer (Slack says which one is not, if either is stuck).
-6. **Restart the primary's background jobs.**
-7. **Re-establish replication**, this time primary to standby again, so the standby goes back to being a live read-only copy, ready for next time.
-8. **Clear the failover flags** on both machines and tell the monitor "failback complete". The monitor returns its state to "normal" and resumes its once-a-minute health checks.
-9. **Re-enable automatic updates** (Watchtower) on the primary.
-10. **Email.** A "Failback complete" email is sent to the technical contacts.
+2. **Check free space on the standby.** If the standby's disk is nearly full, the script stops here, before changing anything, and says in Slack how much space is needed. Running `docker image prune` on the standby removes old app images and is the usual fix.
+3. **Stop the fencing loop** on the standby, so it does not tear down the services the script is about to start.
+4. **Bring the primary's database back up** (along with the monitoring tools), and confirm it is healthy. If it is not, the script stops here.
+5. **Copy the standby's data onto the primary.** The script takes a full dump of the standby's database and loads it onto the primary, replacing the primary's stale pre-failure data wholesale. A timestamped copy of that dump is also kept on the standby as a backup. A full copy is used rather than "let the primary catch up live" because it is impossible to get a false "all caught up" reading from a full copy.
+6. **Switch the tunnel over.** The standby's web app, tunnel, Python jobs, and Kimai are stopped. Kimai's data and plugin files are copied from the standby back to the primary, since the standby has the newest copy. Then the primary's web app, tunnel, web server, and Kimai are started. The site is now served from the primary again once the script confirms the web app and Kimai answer (Slack says which one is not, if either is stuck).
+7. **Restart the primary's background jobs.**
+8. **Re-establish replication**, this time primary to standby again, so the standby goes back to being a live read-only copy, ready for next time.
+9. **Clear the failover flags** on both machines and tell the monitor "failback complete". The monitor returns its state to "normal" and resumes its once-a-minute health checks.
+10. **Re-enable automatic updates** (Watchtower) on the primary.
+11. **Email.** A "Failback complete" email is sent to the technical contacts.
 
 A final Slack message confirms the primary is live and the system is back to normal. The yellow banner disappears.
 
