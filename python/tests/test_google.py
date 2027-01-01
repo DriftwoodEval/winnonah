@@ -4,6 +4,7 @@ from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
+import pytest
 
 from utils.google import (
     _compute_age,
@@ -198,15 +199,17 @@ class TestBuildClientLookup:
 
 
 class TestComputeAge:
-    def test_computes_age_for_birthday_already_passed_this_year(self):
-        today = datetime.now()
-        dob = datetime(today.year - 30, 1, 1)
-        assert _compute_age(dob) == 30
-
-    def test_computes_age_for_birthday_not_yet_reached_this_year(self):
-        today = datetime.now()
-        dob = datetime(today.year - 30, 12, 31)
-        assert _compute_age(dob) == 29
+    @pytest.mark.parametrize(
+        ("dob", "expected"),
+        [
+            (datetime(1996, 1, 1), 30),
+            (datetime(1996, 6, 15), 30),
+            (datetime(1996, 12, 31), 29),
+        ],
+    )
+    def test_counts_only_birthdays_reached_this_year(self, dob, expected):
+        with patch("utils.google.now_business", return_value=datetime(2026, 6, 15)):
+            assert _compute_age(dob) == expected
 
 
 class TestPatchInfoLines:
