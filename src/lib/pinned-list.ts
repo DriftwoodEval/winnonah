@@ -7,6 +7,7 @@ import {
 	SECTION_REACHED_OUT_NEEDS_REVIEW,
 	SECTION_RECORDS_REQUESTED_NOT_RETURNED,
 } from "./dashboard";
+import { ISSUE_LIST_IDS, ISSUE_TITLES } from "./issues/issue-titles";
 import type { FullClientInfo } from "./models";
 
 /**
@@ -19,12 +20,20 @@ import type { FullClientInfo } from "./models";
 export const pinnedListSchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("dashboardSection"), title: z.string() }),
 	z.object({ kind: z.literal("adminReview") }),
+	z.object({ kind: z.literal("issueList"), id: z.enum(ISSUE_LIST_IDS) }),
 ]);
 
 export type PinnedList = z.infer<typeof pinnedListSchema>;
 
 export function pinnedListLabel(pinned: PinnedList): string {
-	return pinned.kind === "adminReview" ? "Admin Review" : pinned.title;
+	if (pinned.kind === "adminReview") return "Admin Review";
+	if (pinned.kind === "issueList") return ISSUE_TITLES[pinned.id];
+	return pinned.title;
+}
+
+/** Text that tells pinned lists apart: equal keys mean the same list. */
+export function pinnedListKey(pinned: PinnedList): string {
+	return `${pinned.kind}:${pinnedListLabel(pinned)}`;
 }
 
 /** Outreach sections deep-link to the referral tab, matching Dashboard.tsx. */
@@ -121,12 +130,13 @@ function dashboardEntry(
 }
 
 /**
- * The ordered list of clients for a pinned list. Server ordering is already
- * correct for both kinds (dashboard sections are pre-sorted, getAllEnabled is
+ * The ordered list of clients for a pinned dashboard section or Admin Review
+ * (issue lists use `issueListEntries`). Server ordering is already correct for
+ * both kinds (dashboard sections are pre-sorted, getAllEnabled is
  * ordered by updatedAt/name), so this only filters and maps.
  */
 export function resolvePinnedListEntries(
-	pinned: PinnedList,
+	pinned: Exclude<PinnedList, { kind: "issueList" }>,
 	args: ResolveArgs,
 ): PinnedListEntry[] {
 	if (pinned.kind === "dashboardSection") {
@@ -159,4 +169,30 @@ export function resolvePinnedListEntries(
 				? [`Claimed by ${firstName(c.claimedUserName)}`]
 				: [],
 		}));
+}
+
+/**
+ * Where a client sits in the pinned list and who comes before and after.
+ * `lastIndex` is the position the client held before leaving the list, which
+ * happens when the reason they were listed gets fixed. Their neighbors then
+ * come from that spot, so the walk carries on.
+ */
+export function pinnedListPosition(
+	entries: PinnedListEntry[],
+	hash: string,
+	lastIndex: number | null,
+) {
+	const index = entries.findIndex((e) => e.hash === hash);
+	const onList = index !== -1;
+	if (!onList && lastIndex === null) {
+		return { index, onList, prev: null, next: null };
+	}
+	// Others may have left too, so the old spot can be past the end by now.
+	const at = onList ? index : Math.min(lastIndex ?? 0, entries.length);
+	return {
+		index,
+		onList,
+		prev: entries[at - 1] ?? null,
+		next: entries[onList ? at + 1 : at] ?? null,
+	};
 }

@@ -61,7 +61,7 @@ function ExpandedRow({
 			</div>
 			{hasSubline && (
 				<div className="pl-8 text-xs text-muted-foreground">
-					{entry.meta.join(" · ")}
+					<Redact>{entry.meta.join(" · ")}</Redact>
 					{entry.danger && (
 						<span className="text-destructive">
 							{entry.meta.length > 0 ? " · " : ""}
@@ -76,7 +76,8 @@ function ExpandedRow({
 
 /**
  * Prev/next bar shown on a client page when the user has pinned a list on the
- * dashboard and this client is being walked through it. Click the label to
+ * dashboard or Issues page and this client is being walked through it. A client
+ * who drops off the list while open keeps Prev and Next, so the walk continues. Click the label to
  * expand the whole list, with the same badges and notes the dashboard shows.
  */
 export function PinnedListNav({ clientHash }: { clientHash: string }) {
@@ -171,7 +172,7 @@ export function PinnedListNav({ clientHash }: { clientHash: string }) {
 					)}
 				</div>
 			)}
-			{onList && (
+			{(onList || prev || next) && (
 				<div className="flex gap-1 border-t px-2 py-1">
 					{prev ? (
 						<Button asChild className="flex-1" size="sm" variant="ghost">

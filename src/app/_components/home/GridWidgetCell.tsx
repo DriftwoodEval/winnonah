@@ -33,12 +33,13 @@ const rowClass: Record<number, string> = {
 // (HomePageContent.tsx: p-4 pb-20 = 1rem top + 5rem bottom, the bottom
 // clearing the fixed HomeCustomizer button) = 8.5rem for a full-height
 // (rows:4) widget, plus 1rem per row less for the row-gap freed up when a
-// widget spans fewer rows.
+// widget spans fewer rows. The home page tabs, when shown, take
+// --home-tabs-height (set in HomePageContent.tsx), split by the same share.
 const heightClass: Record<number, string> = {
-	1: "h-[calc(25dvh-5.5rem)]",
-	2: "h-[calc(50dvh-6.5rem)]",
-	3: "h-[calc(75dvh-7.5rem)]",
-	4: "h-[calc(100dvh-8.5rem)]",
+	1: "h-[calc(25dvh-5.5rem-var(--home-tabs-height)*0.25)]",
+	2: "h-[calc(50dvh-6.5rem-var(--home-tabs-height)*0.5)]",
+	3: "h-[calc(75dvh-7.5rem-var(--home-tabs-height)*0.75)]",
+	4: "h-[calc(100dvh-8.5rem-var(--home-tabs-height))]",
 };
 
 export function GridWidgetCell({

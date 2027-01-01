@@ -2,17 +2,17 @@
 
 import { Button } from "@ui/button";
 import { Pin, PinOff } from "lucide-react";
-import { usePinnedList } from "~/hooks/use-pinned-list";
+import { usePinnedListChoice } from "~/hooks/use-pinned-list";
 import type { PinnedList } from "~/lib/pinned-list";
 
 /**
- * Pin/unpin a list (a dashboard section or the Admin Review list) so its
- * clients get a prev/next bar on their pages. Shared by the dashboard
- * (`Dashboard.tsx`) and the home page widgets (`DashboardSectionWidget.tsx`,
- * `ClientListWidgets.tsx`).
+ * Pin/unpin a list (a dashboard section, the Admin Review list, or an issue
+ * list) so its clients get a prev/next bar on their pages. Shared by the
+ * dashboard (`Dashboard.tsx`), the issue lists (`issuesList.tsx`) and the home
+ * page widgets (`DashboardSectionWidget.tsx`, `ClientListWidgets.tsx`).
  */
 export function PinListButton({ pinned }: { pinned: PinnedList }) {
-	const { isPinned, setPinned, clearPinned } = usePinnedList();
+	const { isPinned, setPinned, clearPinned } = usePinnedListChoice();
 	const active = isPinned(pinned);
 
 	return (

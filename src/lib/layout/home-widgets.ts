@@ -12,6 +12,7 @@ export type HomeWidgetDef = {
 	sizing: WidgetSizing;
 	dashboardSection?: string;
 	reportSection?: string;
+	/** False for a widget that has to stay on the main home page. */
 	removable?: false;
 };
 
@@ -547,6 +548,9 @@ export const DEFAULT_WIDGET_CONFIG: Record<
 export function getWidgetDefaults(id: string): { cols: number; rows: number } {
 	return DEFAULT_WIDGET_CONFIG[id] ?? { cols: 1, rows: 2 };
 }
+
+/** Id of the page every user has; pages they save get a random id. */
+export const MAIN_HOME_PAGE_ID = "home";
 
 export const DEFAULT_HOME_WIDGETS: WidgetConfig[] = [
 	{ id: "clients", cols: 4, rows: 4 },

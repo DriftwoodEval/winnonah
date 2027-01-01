@@ -6,7 +6,12 @@ import {
 	mergeClientCardFields,
 } from "~/lib/clients/client-card";
 import { pinnedListSchema } from "~/lib/pinned-list";
-import { homeWidgetSchema, reportsColumnsSchema } from "~/lib/preferences";
+import {
+	homePageSchema,
+	homeWidgetSchema,
+	MAX_HOME_PAGES,
+	reportsColumnsSchema,
+} from "~/lib/preferences";
 import { type PermissionsObject, permissionsSchema } from "~/lib/types";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
 import { patchPreferences, readPreferences } from "~/server/api/preferences";
@@ -445,6 +450,21 @@ export const userRouter = createTRPCRouter({
 			const prefs = await readPreferences(ctx.db, userId);
 			setAuditDetail(ctx, diffValues(prefs.homeWidgets ?? [], input.widgets));
 			await patchPreferences(ctx.db, userId, { homeWidgets: input.widgets });
+		}),
+
+	/** Extra home pages the user saved; the main page is `getHomeWidgets`. */
+	getHomePages: protectedProcedure.query(async ({ ctx }) => {
+		const prefs = await readPreferences(ctx.db, ctx.session.user.id);
+		return prefs.homePages ?? [];
+	}),
+
+	updateHomePages: protectedProcedure
+		.input(z.object({ pages: z.array(homePageSchema).max(MAX_HOME_PAGES) }))
+		.mutation(async ({ ctx, input }) => {
+			const userId = ctx.session.user.id;
+			const prefs = await readPreferences(ctx.db, userId);
+			setAuditDetail(ctx, diffValues(prefs.homePages ?? [], input.pages));
+			await patchPreferences(ctx.db, userId, { homePages: input.pages });
 		}),
 
 	getIssueListOrder: protectedProcedure.query(async ({ ctx }) => {

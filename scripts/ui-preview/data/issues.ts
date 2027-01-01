@@ -15,6 +15,10 @@ const adultCutoff = new Date(NOW - 22 * 365 * DAY).toISOString().slice(0, 10);
 export const ISSUE_LISTS = {
 	"clients.getBabyNetErrors": real.filter((c) => c.babyNet).slice(0, 4),
 	"clients.getAdultClients": real.filter((c) => c.dob && c.dob <= adultCutoff),
+	"clients.getExpiringPaNoEval": withInfo(
+		real.slice(14, 18),
+		(i) => `(PA expires: 12/${10 + i}/26)`,
+	),
 	"clients.getNotInTAErrors": FAKE_CLIENTS.filter((c) => !c.addedDate),
 	"clients.getNoDriveIdErrors": real.filter((c) => !c.driveId).slice(0, 6),
 	"clients.getDD4": real

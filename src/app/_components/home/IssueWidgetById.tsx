@@ -20,7 +20,8 @@ import { Button } from "@ui/button";
 import Link from "next/link";
 import { useCheckPermission } from "~/hooks/use-check-permission";
 import { POLL_INTERVAL_MS } from "~/lib/constants";
-import { ISSUE_TITLES } from "~/lib/issues/issue-titles";
+import { sortNotesOnlyClients } from "~/lib/issues/issue-clients";
+import type { IssueListId } from "~/lib/issues/issue-titles";
 import type { ClientWithIssueInfo } from "~/lib/models";
 import type { PermissionId } from "~/lib/types";
 import { api } from "~/trpc/react";
@@ -44,7 +45,7 @@ function SimpleIssueWidget({
 	isError,
 	onRetry,
 	clients,
-	title,
+	listId,
 	description,
 	rowAction,
 	rowDialog,
@@ -55,7 +56,7 @@ function SimpleIssueWidget({
 	isError: boolean;
 	onRetry: () => void;
 	clients: ClientWithIssueInfo[] | undefined;
-	title: string;
+	listId: IssueListId;
 	description: string;
 	rowAction?: (client: ClientWithIssueInfo) => React.ReactNode;
 	rowDialog?: (
@@ -80,9 +81,9 @@ function SimpleIssueWidget({
 				description={description}
 				fill
 				footer={footer}
+				listId={listId}
 				rowAction={rowAction}
 				rowDialog={rowDialog}
-				title={title}
 			/>
 		</Shell>
 	);
@@ -174,9 +175,9 @@ function DD4Widget() {
 			description="Clients located in Dorchester District 4."
 			isError={isError}
 			isLoading={isLoading}
+			listId="dd4"
 			onRetry={refetch}
 			permission="issues:dd4"
-			title="In DD4"
 		/>
 	);
 }
@@ -194,9 +195,9 @@ function JustAddedWidget() {
 			description="Questionnaires generated but not sent to client."
 			isError={isError}
 			isLoading={isLoading}
+			listId="justAddedQuestionnaires"
 			onRetry={refetch}
 			permission="issues:just-added"
-			title="Just Added Questionnaires"
 		/>
 	);
 }
@@ -216,9 +217,9 @@ function PausedClientsWidget() {
 			description="Manually paused clients for review."
 			isError={isError}
 			isLoading={isLoading}
+			listId="pausedClients"
 			onRetry={refetch}
 			permission="issues:paused-clients"
-			title="Paused Clients"
 		/>
 	);
 }
@@ -236,9 +237,9 @@ function EvaluationInProcessWidget() {
 			description="Clients with an evaluation currently in process."
 			isError={isError}
 			isLoading={isLoading}
+			listId="evaluationInProcess"
 			onRetry={refetch}
 			permission="issues:evaluation-in-process"
-			title="School Evaluation In Process"
 		/>
 	);
 }
@@ -256,9 +257,9 @@ function MissingAppointmentsWidget() {
 			description="Clients with fewer scheduled appointments than the insurance calculation requires."
 			isError={isError}
 			isLoading={isLoading}
+			listId="missingAppointments"
 			onRetry={refetch}
 			permission="issues:missing-appointments"
-			title="Appointments to be Created"
 		/>
 	);
 }
@@ -276,9 +277,9 @@ function AutismStopsWidget() {
 			description='"Autism" found in school records, should be discharged.'
 			isError={isError}
 			isLoading={isLoading}
+			listId="autismStops"
 			onRetry={refetch}
 			permission="issues:autism-stops"
-			title="Autism Stops"
 		/>
 	);
 }
@@ -317,6 +318,7 @@ function ClientsNotInDbWidget() {
 					name: c["Client Name"] ?? "Unknown",
 					suggestions: c.suggestions,
 				}))}
+				listId="punchlistNotInDb"
 				onAction={(itemId, suggestedId) =>
 					updatePunchId({
 						clientId: suggestedId,
@@ -324,7 +326,6 @@ function ClientsNotInDbWidget() {
 						newId: suggestedId,
 					})
 				}
-				title="Punchlist Clients Not In DB"
 			/>
 		</Shell>
 	);
@@ -343,9 +344,9 @@ function PunchlistInactiveWidget() {
 			description="Inactive clients currently on the punchlist."
 			isError={isError}
 			isLoading={isLoading}
+			listId="punchlistInactive"
 			onRetry={refetch}
 			permission="issues:punchlist-inactive"
-			title="Punchlist Clients Inactive"
 		/>
 	);
 }
@@ -375,9 +376,9 @@ function PunchlistDuplicatesWidget() {
 			description="Duplicate client IDs found on the punchlist."
 			isError={isError}
 			isLoading={isLoading}
+			listId="punchlistDuplicateIds"
 			onRetry={refetch}
 			permission="issues:punchlist-duplicates"
-			title="Duplicate Punchlist IDs"
 		/>
 	);
 }
@@ -395,9 +396,9 @@ function NoReferralSourceWidget() {
 			description="Active clients with no referral source."
 			isError={isError}
 			isLoading={isLoading}
+			listId="noReferralSource"
 			onRetry={refetch}
 			permission="issues:no-referral-source"
-			title="No Referral Source"
 		/>
 	);
 }
@@ -415,9 +416,9 @@ function MissingDistrictsWidget() {
 			description="Clients missing a school district."
 			isError={isError}
 			isLoading={isLoading}
+			listId="missingDistricts"
 			onRetry={refetch}
 			permission="issues:district-issues"
-			title="Missing Districts"
 		/>
 	);
 }
@@ -435,9 +436,9 @@ function PoorAddressLookupWidget() {
 			description="Address info was only found after cutting, should be double checked."
 			isError={isError}
 			isLoading={isLoading}
+			listId="poorAddressLookup"
 			onRetry={refetch}
 			permission="issues:district-issues"
-			title="Poor Address Lookup"
 		/>
 	);
 }
@@ -455,9 +456,9 @@ function BabyNetAgeoutWidget() {
 			description="Clients who have aged out of BabyNet eligibility, but still have it listed."
 			isError={isError}
 			isLoading={isLoading}
+			listId="babyNetAgeOut"
 			onRetry={refetch}
 			permission="issues:babynet-ageout"
-			title="Too Old for BabyNet"
 		/>
 	);
 }
@@ -475,10 +476,10 @@ function AdultClientsWidget() {
 			description="Active clients who are 22 or older, oldest first."
 			isError={isError}
 			isLoading={isLoading}
+			listId="adultClients"
 			onRetry={refetch}
 			permission="issues:adult-clients"
 			rowAction={(client) => <ClientAgeLabel client={client} />}
-			title="Clients 22 and Over"
 		/>
 	);
 }
@@ -496,9 +497,9 @@ function ExpiringPaNoEvalWidget() {
 			description="Active clients whose PA expires within the next 30 days and have no evaluation scheduled, soonest first."
 			isError={isError}
 			isLoading={isLoading}
+			listId="expiringPaNoEval"
 			onRetry={refetch}
 			permission="issues:expiring-pa-no-eval"
-			title="PA Expiring, No Evaluation Scheduled"
 		/>
 	);
 }
@@ -516,9 +517,9 @@ function NotInTAWidget() {
 			description="Clients who were not imported from TA and were not added using the Notes Only feature."
 			isError={isError}
 			isLoading={isLoading}
+			listId="notInTA"
 			onRetry={refetch}
 			permission="issues:not-in-ta"
-			title="Not in TA"
 		/>
 	);
 }
@@ -536,9 +537,9 @@ function DropListWidget() {
 			description="Clients who have been reminded more than 3 times and aren't completing tasks."
 			isError={isError}
 			isLoading={isLoading}
+			listId="dropList"
 			onRetry={refetch}
 			permission="issues:droplist"
-			title="Drop List"
 		/>
 	);
 }
@@ -564,14 +565,10 @@ function NotesOnlyWidget() {
 			</Shell>
 		);
 	if (notesOnlyFailed) return <IssueWidgetError onRetry={refetchNotesOnly} />;
-	const clients = notesOnlyClients ?? [];
-	const sorted = clients.toSorted((a, b) => {
-		const aHas = mergeSuggestions?.some((s) => s.notesOnlyClient.id === a.id);
-		const bHas = mergeSuggestions?.some((s) => s.notesOnlyClient.id === b.id);
-		if (aHas && !bHas) return -1;
-		if (!aHas && bHas) return 1;
-		return clients.indexOf(a) - clients.indexOf(b);
-	});
+	const sorted = sortNotesOnlyClients(
+		notesOnlyClients ?? [],
+		mergeSuggestions ?? [],
+	);
 
 	return (
 		<Shell>
@@ -594,7 +591,7 @@ function NotesOnlyWidget() {
 						mergeSuggestions?.find((s) => s.notesOnlyClient.id === client.id)
 							?.suggestedRealClients ?? [],
 				}))}
-				title="Notes Only"
+				listId="notesOnly"
 			/>
 		</Shell>
 	);
@@ -613,9 +610,9 @@ function NoDriveIdsWidget() {
 			description="Clients missing a Google Drive folder ID."
 			isError={isError}
 			isLoading={isLoading}
+			listId="noDriveIds"
 			onRetry={refetch}
 			permission="issues:no-drive-ids"
-			title="No Drive IDs"
 		/>
 	);
 }
@@ -633,9 +630,9 @@ function PrivatePayWidget() {
 			description="Clients with no eligible evaluators based on insurance and district/zip code."
 			isError={isError}
 			isLoading={isLoading}
+			listId="possiblePrivatePay"
 			onRetry={refetch}
 			permission="issues:private-pay"
-			title="Potential Private Pay"
 		/>
 	);
 }
@@ -653,9 +650,9 @@ function UnreviewedRecordsWidget() {
 			description="Records needed and requested more than 3 weekdays ago, but not reviewed."
 			isError={isError}
 			isLoading={isLoading}
+			listId="unreviewedRecords"
 			onRetry={refetch}
 			permission="issues:unreviewed-records"
-			title="Unreviewed/Unreceived Records"
 		/>
 	);
 }
@@ -673,9 +670,9 @@ function CharterSchoolConfirmWidget() {
 			description="Intake says charter school. Records requests wait until someone confirms it on the Referral tab."
 			isError={isError}
 			isLoading={isLoading}
+			listId="charterSchoolConfirm"
 			onRetry={refetch}
 			permission="issues:charter-school-confirm"
-			title="Charter School Awaiting Confirmation"
 		/>
 	);
 }
@@ -693,12 +690,12 @@ function SpecialAccommodationsWidget() {
 			description="Non-English Medicaid or BabyNet clients with a new appointment. Approve to email SCDHHS Special Accommodations so an interpreter can be arranged, or deny to skip it."
 			isError={isError}
 			isLoading={isLoading}
+			listId="specialAccommodations"
 			onRetry={refetch}
 			permission="issues:special-accommodations"
 			rowAction={(client) => (
 				<SpecialAccommodationsActions clientId={client.id} />
 			)}
-			title="Interpreter Notices to Approve"
 		/>
 	);
 }
@@ -717,12 +714,12 @@ function DdsRequestsWidget() {
 			footer={<DdsSentList />}
 			isError={isError}
 			isLoading={isLoading}
+			listId="ddsRequests"
 			onRetry={refetch}
 			permission="issues:dds-requests"
 			rowDialog={(client, onClose) => (
 				<DdsRequestDialog client={client} onClose={onClose} />
 			)}
-			title={ISSUE_TITLES.ddsRequests}
 		/>
 	);
 }
@@ -772,9 +769,9 @@ function DuplicateQLinkWidget() {
 			description="Clients who have the same questionnaire link multiple times."
 			isError={isError}
 			isLoading={isLoading}
+			listId="duplicateQuestionnaireLinks"
 			onRetry={refetch}
 			permission="issues:duplicate-questionnaires"
-			title="Clients with Duplicate Questionnaire Links"
 		/>
 	);
 }

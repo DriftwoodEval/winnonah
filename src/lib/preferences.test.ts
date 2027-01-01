@@ -9,6 +9,13 @@ describe("userPreferencesSchema", () => {
 	it("keeps valid values", () => {
 		const prefs = {
 			homeWidgets: [{ id: "clients", cols: 2, rows: 1 }],
+			homePages: [
+				{
+					id: "billing",
+					name: "Billing",
+					widgets: [{ id: "rs-billing", cols: 4, rows: 2 }],
+				},
+			],
 			headerItems: { desktop: ["docs"], mobile: [] },
 			issueListOrder: ["dd4"],
 			clientCardFields: ["age"],
@@ -19,6 +26,7 @@ describe("userPreferencesSchema", () => {
 	it("reads a malformed value as unset without dropping the other keys", () => {
 		const parsed = userPreferencesSchema.parse({
 			homeWidgets: [{ id: "clients", cols: 9, rows: 1 }],
+			homePages: [{ id: "billing", name: " ", widgets: [] }],
 			headerItems: "not an object",
 			issueListOrder: ["dd4"],
 		});

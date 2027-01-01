@@ -6,6 +6,18 @@ export const homeWidgetSchema = z.object({
 	rows: z.number().int().min(1).max(4),
 });
 
+export const HOME_PAGE_NAME_MAX = 40;
+export const MAX_HOME_PAGES = 12;
+
+/** An extra home page the user saved, with its own widgets. */
+export const homePageSchema = z.object({
+	id: z.string().min(1).max(64),
+	name: z.string().trim().min(1).max(HOME_PAGE_NAME_MAX),
+	widgets: z.array(homeWidgetSchema),
+});
+
+export type HomePage = z.infer<typeof homePageSchema>;
+
 export const reportsColumnsSchema = z.object({
 	order: z.array(z.string()),
 	hidden: z.array(z.string()),
@@ -17,7 +29,10 @@ export const reportsColumnsSchema = z.object({
  * falls back to its own default. Add a new preference by adding a key here.
  */
 export const userPreferencesSchema = z.object({
+	// Widgets on the main home page.
 	homeWidgets: z.array(homeWidgetSchema).optional().catch(undefined),
+	// Extra home pages, in tab order.
+	homePages: z.array(homePageSchema).optional().catch(undefined),
 	headerItems: z
 		.object({
 			desktop: z.array(z.string()).optional().catch(undefined),

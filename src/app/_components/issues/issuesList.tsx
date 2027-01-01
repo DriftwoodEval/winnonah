@@ -2,6 +2,7 @@
 import { ClientHoverCard } from "@components/client/ClientHoverCard";
 import { ManualAddressDialog } from "@components/client/location/ManualAddressDialog";
 import { MergePreviewDialog } from "@components/clients/MergePreviewDialog";
+import { PinListButton } from "@components/dashboard/PinListButton";
 import { Redact } from "@components/redaction/Redact";
 import { EmptyState } from "@components/shared/EmptyState";
 import { ErrorState } from "@components/shared/ErrorState";
@@ -41,6 +42,7 @@ import type {
 	SharedQuestionnaireData,
 } from "~/lib/api-types";
 import { POLL_INTERVAL_MS } from "~/lib/constants";
+import { sortNotesOnlyClients } from "~/lib/issues/issue-clients";
 import {
 	ACTION_ITEM_IDS,
 	ISSUE_LIST_PERMISSIONS,
@@ -65,7 +67,7 @@ import { IssueListCustomizer } from "./IssueListCustomizer";
 import { GoToSavedButton, PinDivider, useSavedPlace } from "./SavedPlace";
 
 interface IssueListProps {
-	title: string;
+	listId: IssueListId;
 	description?: string;
 	clients: ClientWithIssueInfo[];
 	action?: React.ReactNode;
@@ -119,8 +121,28 @@ export const SpecialAccommodationsActions = ({
 	);
 };
 
+/**
+ * "Pin this list" under a list's description. Keeps the gap above the rows when
+ * there is nothing to pin: an empty list, or "Punchlist Clients Not In DB",
+ * whose rows have no client page to walk through.
+ */
+function PinIssueList({
+	listId,
+	empty,
+}: {
+	listId: IssueListId;
+	empty: boolean;
+}) {
+	if (empty || listId === "punchlistNotInDb") return <div className="mb-4" />;
+	return (
+		<div className="my-1 -ml-2.5">
+			<PinListButton pinned={{ kind: "issueList", id: listId }} />
+		</div>
+	);
+}
+
 export const IssueList = ({
-	title,
+	listId,
 	description,
 	clients,
 	action,
@@ -130,6 +152,7 @@ export const IssueList = ({
 	rowDialog,
 	footer,
 }: IssueListProps) => {
+	const title = ISSUE_TITLES[listId];
 	const place = useSavedPlace(title, clients);
 	// Keyed by request id so the dialog stays open when the row's client changes.
 	const [openRowId, setOpenRowId] = useState<number>();
@@ -154,8 +177,9 @@ export const IssueList = ({
 						</div>
 					</div>
 					{description && (
-						<p className="mb-4 text-xs text-muted-foreground">{description}</p>
+						<p className="text-xs text-muted-foreground">{description}</p>
 					)}
+					<PinIssueList empty={clients.length === 0} listId={listId} />
 					{clients.length === 0 && (
 						<EmptyState compact title="No clients in this list" />
 					)}
@@ -376,7 +400,7 @@ function LogOutreachAttemptButton({ client }: { client: ClientWithIssueInfo }) {
 }
 
 interface SuggestionIssueListProps {
-	title: string;
+	listId: IssueListId;
 	description?: string;
 	items: {
 		id: string;
@@ -393,7 +417,7 @@ interface SuggestionIssueListProps {
 }
 
 export const SuggestionIssueList = ({
-	title,
+	listId,
 	description,
 	items,
 	onAction: onFix,
@@ -402,6 +426,7 @@ export const SuggestionIssueList = ({
 	action,
 	fill,
 }: SuggestionIssueListProps) => {
+	const title = ISSUE_TITLES[listId];
 	const utils = api.useUtils();
 	const savedClientRef = useRef<HTMLDivElement>(null);
 	const savedPlaceKey = title
@@ -508,8 +533,9 @@ export const SuggestionIssueList = ({
 						</div>
 					</div>
 					{description && (
-						<p className="mb-4 text-xs text-muted-foreground">{description}</p>
+						<p className="text-xs text-muted-foreground">{description}</p>
 					)}
+					<PinIssueList empty={items.length === 0} listId={listId} />
 					<div>
 						{items.length === 0 && (
 							<EmptyState compact title="No clients in this list" />
@@ -675,10 +701,11 @@ export const DuplicateNamesList = ({
 							({totalPairs} pair{totalPairs !== 1 ? "s" : ""})
 						</span>
 					</h1>
-					<p className="mb-4 text-xs text-muted-foreground">
+					<p className="text-xs text-muted-foreground">
 						Active clients sharing the same first and last name
 						(case-insensitive).
 					</p>
+					<PinIssueList empty={groups.length === 0} listId="duplicateNames" />
 					<div className="space-y-4">
 						{groups.length === 0 && (
 							<EmptyState compact title="No duplicate names" />
@@ -833,6 +860,10 @@ export const DuplicateDriveFoldersList = ({
 						<p className="max-w-md text-sm text-muted-foreground">
 							Multiple Google Drive folders found for the same client ID.
 						</p>
+						<PinIssueList
+							empty={duplicates.length === 0}
+							listId="duplicateDriveFolders"
+						/>
 					</div>
 					<div className="flex flex-col gap-4">
 						{duplicates.length === 0 && (
@@ -908,9 +939,13 @@ export const ClientsSharingQuestionnaires = ({
 							{sharedLinksData.length > 1 ? "s" : ""})
 						</span>
 					</h1>
-					<p className="mb-4 text-xs text-muted-foreground">
+					<p className="text-xs text-muted-foreground">
 						Multiple clients with the same questionnaire link between them.
 					</p>
+					<PinIssueList
+						empty={sharedLinksData.length === 0}
+						listId="sharedQuestionnaires"
+					/>
 					<div className="space-y-4">
 						{sharedLinksData.length === 0 && (
 							<EmptyState compact title="No shared questionnaire links" />
@@ -1017,9 +1052,13 @@ export const PartialBatteryList = ({
 							({clients.length} client{clients.length !== 1 ? "s" : ""})
 						</span>
 					</h1>
-					<p className="mb-4 text-xs text-muted-foreground">
+					<p className="text-xs text-muted-foreground">
 						Clients with some but not all needed questionnaires sent.
 					</p>
+					<PinIssueList
+						empty={clients.length === 0}
+						listId="partialBatteries"
+					/>
 					<div className="flex flex-col gap-4">
 						{clients.length === 0 && (
 							<EmptyState compact title="No clients in this list" />
@@ -1425,21 +1464,10 @@ export function IssuesList() {
 					self.findIndex((c) => c.id === client.id) === index,
 			) ?? [];
 
-	const sortedNotesOnlyClients = (notesOnlyClients ?? []).toSorted((a, b) => {
-		const aHasSuggestion = mergeSuggestions?.some(
-			(s) => s.notesOnlyClient.id === a.id,
-		);
-		const bHasSuggestion = mergeSuggestions?.some(
-			(s) => s.notesOnlyClient.id === b.id,
-		);
-
-		if (aHasSuggestion && !bHasSuggestion) return -1;
-		if (!aHasSuggestion && bHasSuggestion) return 1;
-
-		return (
-			(notesOnlyClients ?? []).indexOf(a) - (notesOnlyClients ?? []).indexOf(b)
-		);
-	});
+	const sortedNotesOnlyClients = sortNotesOnlyClients(
+		notesOnlyClients ?? [],
+		mergeSuggestions ?? [],
+	);
 
 	const {
 		data: noReferralSource,
@@ -1504,7 +1532,7 @@ export function IssuesList() {
 					<IssueList
 						clients={dd4}
 						description="Clients located in Dorchester District 4."
-						title={ISSUE_TITLES.dd4}
+						listId="dd4"
 					/>
 				)}
 			</GuardedIssue>
@@ -1521,7 +1549,7 @@ export function IssuesList() {
 					<IssueList
 						clients={justAddedQuestionnaires}
 						description="Questionnaires generated but not sent to client."
-						title={ISSUE_TITLES.justAddedQuestionnaires}
+						listId="justAddedQuestionnaires"
 					/>
 				)}
 			</GuardedIssue>
@@ -1538,7 +1566,7 @@ export function IssuesList() {
 					<IssueList
 						clients={pausedClients}
 						description="Manually paused clients for review."
-						title={ISSUE_TITLES.pausedClients}
+						listId="pausedClients"
 					/>
 				)}
 			</GuardedIssue>
@@ -1555,7 +1583,7 @@ export function IssuesList() {
 					<IssueList
 						clients={evaluationInProcess}
 						description="Clients with an evaluation currently in process."
-						title={ISSUE_TITLES.evaluationInProcess}
+						listId="evaluationInProcess"
 					/>
 				)}
 			</GuardedIssue>
@@ -1572,7 +1600,7 @@ export function IssuesList() {
 					<IssueList
 						clients={missingAppointments}
 						description="Clients with fewer scheduled appointments than the insurance calculation requires."
-						title={ISSUE_TITLES.missingAppointments}
+						listId="missingAppointments"
 					/>
 				)}
 			</GuardedIssue>
@@ -1589,7 +1617,7 @@ export function IssuesList() {
 					<IssueList
 						clients={autismStops}
 						description='"Autism" found in school records, should be discharged.'
-						title={ISSUE_TITLES.autismStops}
+						listId="autismStops"
 					/>
 				)}
 			</GuardedIssue>
@@ -1612,6 +1640,7 @@ export function IssuesList() {
 							name: c["Client Name"] ?? "Unknown",
 							suggestions: c.suggestions,
 						}))}
+						listId="punchlistNotInDb"
 						onAction={(itemId, suggestedId) =>
 							updatePunchId({
 								clientId: suggestedId,
@@ -1619,7 +1648,6 @@ export function IssuesList() {
 								newId: suggestedId,
 							})
 						}
-						title={ISSUE_TITLES.punchlistNotInDb}
 					/>
 				)}
 			</GuardedIssue>
@@ -1636,7 +1664,7 @@ export function IssuesList() {
 					<IssueList
 						clients={punchlistIssues.inactiveClients}
 						description="Inactive clients currently on the punchlist."
-						title={ISSUE_TITLES.punchlistInactive}
+						listId="punchlistInactive"
 					/>
 				)}
 			</GuardedIssue>
@@ -1653,7 +1681,7 @@ export function IssuesList() {
 					<IssueList
 						clients={punchlistDuplicateIds as ClientWithIssueInfo[]}
 						description="Duplicate client IDs found on the punchlist."
-						title={ISSUE_TITLES.punchlistDuplicateIds}
+						listId="punchlistDuplicateIds"
 					/>
 				)}
 			</GuardedIssue>
@@ -1670,7 +1698,7 @@ export function IssuesList() {
 					<IssueList
 						clients={noReferralSource}
 						description="Active clients with no referral source."
-						title={ISSUE_TITLES.noReferralSource}
+						listId="noReferralSource"
 					/>
 				)}
 			</GuardedIssue>
@@ -1687,7 +1715,7 @@ export function IssuesList() {
 					<IssueList
 						clients={clientsWithoutDistrict}
 						description="Clients missing a school district."
-						title={ISSUE_TITLES.missingDistricts}
+						listId="missingDistricts"
 					/>
 				)}
 			</GuardedIssue>
@@ -1705,7 +1733,7 @@ export function IssuesList() {
 						<IssueList
 							clients={clientsWithPoorAddressLookup}
 							description="Address info was only found after cutting, should be double checked."
-							title={ISSUE_TITLES.poorAddressLookup}
+							listId="poorAddressLookup"
 						/>
 					)}
 			</GuardedIssue>
@@ -1722,7 +1750,7 @@ export function IssuesList() {
 					<IssueList
 						clients={babyNetErrors}
 						description="Clients who have aged out of BabyNet eligibility, but still have it listed."
-						title={ISSUE_TITLES.babyNetAgeOut}
+						listId="babyNetAgeOut"
 					/>
 				)}
 			</GuardedIssue>
@@ -1739,8 +1767,8 @@ export function IssuesList() {
 					<IssueList
 						clients={adultClients}
 						description="Active clients who are 22 or older, oldest first."
+						listId="adultClients"
 						rowAction={(client) => <ClientAgeLabel client={client} />}
-						title={ISSUE_TITLES.adultClients}
 					/>
 				)}
 			</GuardedIssue>
@@ -1757,7 +1785,7 @@ export function IssuesList() {
 					<IssueList
 						clients={expiringPaNoEval}
 						description="Active clients whose PA expires within the next 30 days and have no evaluation scheduled, soonest first."
-						title={ISSUE_TITLES.expiringPaNoEval}
+						listId="expiringPaNoEval"
 					/>
 				)}
 			</GuardedIssue>
@@ -1774,7 +1802,7 @@ export function IssuesList() {
 					<IssueList
 						clients={notInTAErrors}
 						description="Clients who were not imported from TA and were not added using the Notes Only feature."
-						title={ISSUE_TITLES.notInTA}
+						listId="notInTA"
 					/>
 				)}
 			</GuardedIssue>
@@ -1791,7 +1819,7 @@ export function IssuesList() {
 					<IssueList
 						clients={dropList}
 						description="Clients who have been reminded more than 3 times and aren't completing tasks."
-						title={ISSUE_TITLES.dropList}
+						listId="dropList"
 					/>
 				)}
 			</GuardedIssue>
@@ -1827,7 +1855,7 @@ export function IssuesList() {
 									(s) => s.notesOnlyClient.id === client.id,
 								)?.suggestedRealClients ?? [],
 						}))}
-						title={ISSUE_TITLES.notesOnly}
+						listId="notesOnly"
 					/>
 				)}
 			</GuardedIssue>
@@ -1844,7 +1872,7 @@ export function IssuesList() {
 					<IssueList
 						clients={noDriveIds}
 						description="Clients missing a Google Drive folder ID."
-						title={ISSUE_TITLES.noDriveIds}
+						listId="noDriveIds"
 					/>
 				)}
 			</GuardedIssue>
@@ -1861,8 +1889,8 @@ export function IssuesList() {
 					<IssueList
 						clients={possiblePrivatePay}
 						description="Clients with no eligible evaluators based on insurance and district/zip code."
+						listId="possiblePrivatePay"
 						showOutreachLog
-						title={ISSUE_TITLES.possiblePrivatePay}
 					/>
 				)}
 			</GuardedIssue>
@@ -1879,7 +1907,7 @@ export function IssuesList() {
 					<IssueList
 						clients={unreviewedRecords}
 						description="Records needed and requested more than 3 weekdays ago, but not reviewed."
-						title={ISSUE_TITLES.unreviewedRecords}
+						listId="unreviewedRecords"
 					/>
 				)}
 			</GuardedIssue>
@@ -1896,7 +1924,7 @@ export function IssuesList() {
 					<IssueList
 						clients={unconfirmedCharterSchool}
 						description="Intake says charter school. Records requests wait until someone confirms it on the Referral tab."
-						title={ISSUE_TITLES.charterSchoolConfirm}
+						listId="charterSchoolConfirm"
 					/>
 				)}
 			</GuardedIssue>
@@ -1913,7 +1941,7 @@ export function IssuesList() {
 					<IssueList
 						clients={insuranceMismatch}
 						description="Medicaid portal organization doesn't match either insurance on file."
-						title={ISSUE_TITLES.insuranceMismatch}
+						listId="insuranceMismatch"
 					/>
 				)}
 			</GuardedIssue>
@@ -1930,10 +1958,10 @@ export function IssuesList() {
 					<IssueList
 						clients={specialAccommodations}
 						description="Non-English BabyNet clients with Medicaid and a new appointment. Approve to email SCDHHS Special Accommodations so an interpreter can be arranged, or deny to skip it."
+						listId="specialAccommodations"
 						rowAction={(client) => (
 							<SpecialAccommodationsActions clientId={client.id} />
 						)}
-						title={ISSUE_TITLES.specialAccommodations}
 					/>
 				)}
 			</GuardedIssue>
@@ -1951,10 +1979,10 @@ export function IssuesList() {
 						clients={ddsRequests}
 						description={DDS_REQUESTS_DESCRIPTION}
 						footer={<DdsSentList />}
+						listId="ddsRequests"
 						rowDialog={(client, onClose) => (
 							<DdsRequestDialog client={client} onClose={onClose} />
 						)}
-						title={ISSUE_TITLES.ddsRequests}
 					/>
 				)}
 			</GuardedIssue>
@@ -1971,7 +1999,7 @@ export function IssuesList() {
 					<IssueList
 						clients={medicaidNotFound}
 						description="The Medicaid portal couldn't find these clients. Check the insurance number on file."
-						title={ISSUE_TITLES.medicaidNotFound}
+						listId="medicaidNotFound"
 					/>
 				)}
 			</GuardedIssue>
@@ -1988,7 +2016,7 @@ export function IssuesList() {
 					<IssueList
 						clients={medicaidIneligible}
 						description="The Medicaid portal reports these clients as an ineligible beneficiary. Check the Insurance tab."
-						title={ISSUE_TITLES.medicaidIneligible}
+						listId="medicaidIneligible"
 					/>
 				)}
 			</GuardedIssue>
@@ -2021,7 +2049,7 @@ export function IssuesList() {
 					<IssueList
 						clients={clientsWithDuplicateLinks}
 						description="Clients who have the same questionnaire link multiple times."
-						title={ISSUE_TITLES.duplicateQuestionnaireLinks}
+						listId="duplicateQuestionnaireLinks"
 					/>
 				)}
 			</GuardedIssue>
