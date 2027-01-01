@@ -36,6 +36,9 @@ VISION_OCR_MAX_WIDTH = 1000
 VISION_OCR_NUM_CTX = 8192
 # Reserved for the prompt text plus the model's transcription reply.
 VISION_OCR_PROMPT_RESERVE = 200
+# Also the most the model may write for one page. Normal pages stay under about
+# 1000 tokens. On some pages it repeats itself without end, and this stops it
+# well before the request times out.
 VISION_OCR_RESPONSE_RESERVE = 1500
 
 # Context window of the text model that categorizes documents (see load_model).
@@ -423,6 +426,27 @@ def _deskew(binary: np.ndarray) -> np.ndarray:
     )
 
 
+def _parse_transcription(raw: str) -> str:
+    """Gets the transcription out of the vision model's JSON reply. A reply cut
+    off at the token limit has no closing quote or brace, so whatever text came
+    before the cut is kept."""
+    with contextlib.suppress(json.JSONDecodeError):
+        return str(json.loads(raw).get("transcription", ""))
+
+    start = re.search(r'"transcription"\s*:\s*"', raw)
+    if start:
+        partial = raw[start.end() :]
+        # The cut can land inside an escape (at most 6 characters, \uXXXX), so
+        # drop characters from the end until the string is valid.
+        for dropped in range(min(6, len(partial)) + 1):
+            with contextlib.suppress(json.JSONDecodeError):
+                text = json.loads(f'"{partial[: len(partial) - dropped]}"')
+                logger.warning("Vision OCR reply was cut off; keeping its partial text")
+                return text
+    logger.warning("Vision OCR returned malformed JSON")
+    return ""
+
+
 def _transcribe_with_vision(image: Image.Image) -> str:
     """Reads a scanned page's text via a local vision LLM (Ollama), in place
     of Tesseract OCR: markedly better transcription quality (correctly
@@ -430,8 +454,8 @@ def _transcribe_with_vision(image: Image.Image) -> str:
     2-3 minutes/page on CPU-only hardware.
 
     Raises VisionOcrError when the request itself fails (Ollama down, killed or
-    timed out), since trying again later can work. Returns "" when the model
-    answers with malformed JSON, which the same page tends to produce again."""
+    timed out), since trying again later can work. An unusable reply returns ""
+    instead, because the same page tends to produce it again."""
     if image.width > VISION_OCR_MAX_WIDTH:
         ratio = VISION_OCR_MAX_WIDTH / image.width
         image = image.resize((VISION_OCR_MAX_WIDTH, int(image.height * ratio)))
@@ -448,7 +472,11 @@ def _transcribe_with_vision(image: Image.Image) -> str:
         ),
         "images": [base64.b64encode(buf.getvalue()).decode()],
         "stream": False,
-        "options": {"num_ctx": VISION_OCR_NUM_CTX, "temperature": 0.0},
+        "options": {
+            "num_ctx": VISION_OCR_NUM_CTX,
+            "num_predict": VISION_OCR_RESPONSE_RESERVE,
+            "temperature": 0.0,
+        },
         "format": VISION_TRANSCRIBE_SCHEMA,
     }
     try:
@@ -456,13 +484,10 @@ def _transcribe_with_vision(image: Image.Image) -> str:
             f"{VISION_OCR_HOST}/api/generate", json=payload, timeout=600
         )
         response.raise_for_status()
-        data = json.loads(response.json().get("response", "{}"))
-        return str(data.get("transcription", ""))
-    except httpx.HTTPError as e:
+        reply = response.json().get("response", "{}")
+    except (httpx.HTTPError, json.JSONDecodeError) as e:
         raise VisionOcrError(f"{type(e).__name__}: {e}") from e
-    except json.JSONDecodeError as e:
-        logger.warning(f"Vision OCR returned malformed JSON: {e}")
-        return ""
+    return _parse_transcription(reply)
 
 
 def unload_vision_model(timeout_seconds: float = 30) -> None:

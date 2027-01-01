@@ -28,6 +28,7 @@ from utils.document_categorizer import (
     _deskew,
     _estimate_skew_angle,
     _orient_by_reading,
+    _parse_transcription,
     _rotate_clockwise,
     _transcribe_with_vision,
     analyze_document,
@@ -497,6 +498,21 @@ class TestTranscribeWithVision:
             result = _transcribe_with_vision(page)
         assert result == "hello world"
         mock_post.assert_called_once()
+        assert mock_post.call_args.kwargs["json"]["options"]["num_predict"] == 1500
+
+    @pytest.mark.parametrize(
+        ("reply", "expected"),
+        [
+            ('{"transcription": "line one\\nline two', "line one\nline two"),
+            ('{"transcription": "a \\"quoted\\" word', 'a "quoted" word'),
+            ('{"transcription": "cut in an escape\\', "cut in an escape"),
+            ('{"transcription": "cut in unicode \\u00e', "cut in unicode "),
+            ('{"transcription": "', ""),
+            ('{"transcr', ""),
+        ],
+    )
+    def test_keeps_text_from_a_reply_that_was_cut_off(self, reply, expected):
+        assert _parse_transcription(reply) == expected
 
     def test_raises_on_http_error(self):
         page = Image.new("RGB", (100, 100), color="white")
