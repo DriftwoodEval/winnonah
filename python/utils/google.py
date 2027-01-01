@@ -34,6 +34,12 @@ SCOPES = [
 _GOOGLE_DOC_MIME = "application/vnd.google-apps.document"
 _GOOGLE_FOLDER_MIME = "application/vnd.google-apps.folder"
 
+# Retries, with increasing waits, for timeouts, rate limits and server errors.
+DRIVE_RETRIES = 3
+
+# Client folders carry the client's ID in their name, like "Jane Doe [1234567]".
+_FOLDER_CLIENT_ID_RE = re.compile(r"\[(\d+)\]")
+
 
 @lru_cache(maxsize=1)
 def _creds_holder() -> list[Credentials | None]:
@@ -718,6 +724,84 @@ def build_client_lookup(df_clients: pd.DataFrame):
     return client_lookup
 
 
+def find_folders_by_client_id(service) -> dict[str, list[dict]]:
+    """Find every folder with a client ID in its name, grouped by that ID.
+
+    Each folder is a dict with its `id`, `name` and `url`.
+    """
+    folders_by_client_id: dict[str, list[dict]] = {}
+    page_token = None
+    while True:
+        response = (
+            service.files()
+            .list(
+                q=(
+                    f"mimeType = '{_GOOGLE_FOLDER_MIME}' and "
+                    "name contains '[' and trashed = false"
+                ),
+                pageSize=1000,
+                pageToken=page_token,
+                fields="nextPageToken, files(id, name, webViewLink)",
+                supportsAllDrives=True,
+                includeItemsFromAllDrives=True,
+            )
+            .execute(num_retries=DRIVE_RETRIES)
+        )
+        for file in response.get("files", []):
+            match = _FOLDER_CLIENT_ID_RE.search(file.get("name") or "")
+            if match and file.get("id"):
+                folders_by_client_id.setdefault(match.group(1), []).append(
+                    {
+                        "id": file["id"],
+                        "name": file["name"],
+                        "url": file.get("webViewLink"),
+                    }
+                )
+        page_token = response.get("nextPageToken")
+        if not page_token:
+            return folders_by_client_id
+
+
+def _relink_tagged_folders(service, df_clients: pd.DataFrame, db_connection) -> set:
+    """Link clients with no Drive ID to the folder already named with their client ID.
+
+    The name scan skips folders that have an ID in their name, so this is what
+    restores a link that is missing from the database. Clients with several such
+    folders are left for staff, who see them under Duplicate Drive Folders.
+    Returns the IDs of the clients it linked.
+    """
+    folders_by_client_id = find_folders_by_client_id(service)
+    linked_drive_ids = set(df_clients["DRIVE_ID"].dropna())
+    relinked = set()
+
+    for client_id in df_clients.loc[df_clients["DRIVE_ID"].isna(), "CLIENT_ID"]:
+        folders = folders_by_client_id.get(str(client_id), [])
+        if not folders:
+            continue
+        if len(folders) > 1:
+            logger.warning(
+                f"Client {client_id} has {len(folders)} folders with their ID, not linking"
+            )
+            continue
+        drive_id = folders[0]["id"]
+        if drive_id in linked_drive_ids:
+            logger.warning(
+                f"Folder {drive_id} is named for client {client_id} but linked to another client"
+            )
+            continue
+        with db_connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {TABLE_CLIENT} SET driveId = %s "
+                "WHERE id = %s AND driveId IS NULL",
+                (drive_id, client_id),
+            )
+        db_connection.commit()
+        relinked.add(client_id)
+
+    logger.info(f"Relinked {len(relinked)} client(s) to folders named with their ID")
+    return relinked
+
+
 def _process_folders_queued(service, start_folder_id, client_lookup, db_connection):
     """Iterative Breadth-First Search using a Queue."""
     folder_queue = deque([start_folder_id])
@@ -743,12 +827,11 @@ def _process_folders_queued(service, start_folder_id, client_lookup, db_connecti
                         pageToken=page_token,
                         pageSize=1000,
                     )
-                    .execute()
+                    .execute(num_retries=DRIVE_RETRIES)
                 )
-            except HttpError as err:
-                logger.error(f"API Error on folder {current_folder_id}: {err}")
-                time.sleep(2)
-                continue
+            except (HttpError, OSError) as err:
+                logger.error(f"Skipping folder {current_folder_id}: {err}")
+                break
 
             files = response.get("files", [])
 
@@ -822,7 +905,15 @@ def add_client_ids_to_drive():
     logger.debug("Building client lookup index...")
     df_clients = utils.database.get_all_clients()
 
-    df_clients = df_clients[pd.isna(df_clients["DRIVE_ID"])]
+    relinked = set()
+    try:
+        relinked = _relink_tagged_folders(service, df_clients, db_connection)
+    except Exception as e:
+        logger.error(f"Failed to relink folders named with a client ID: {e}")
+
+    df_clients = df_clients[
+        df_clients["DRIVE_ID"].isna() & ~df_clients["CLIENT_ID"].isin(relinked)
+    ]
 
     client_lookup = build_client_lookup(df_clients)
 
