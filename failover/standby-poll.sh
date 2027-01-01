@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # standby-poll.sh - runs on STANDBY via cron every minute
 #
-# Reads state from Cloudflare Worker. Triggers failover.sh if state="failover".
+# Reads state from Cloudflare Worker. Triggers failover.sh if state="failover",
+# and checks that replication is keeping up if state="normal".
 #
 # Crontab:
 #   * * * * * /bin/bash ~/winnonah/failover/standby-poll.sh >> ~/standby-poll.log 2>&1
@@ -48,7 +49,13 @@ case "${state}" in
     log "Triggering failover..."
     bash "$DIR/failover.sh"
     ;;
-  "normal"|"failover_active")
+  "normal")
+    bash "$DIR/check-replication.sh" || log "Replication check failed to run."
+    ;;
+  "failover_active")
+    # The standby is live and not replicating. Forget the last check so the
+    # next one starts fresh once failback is done.
+    rm -rf /tmp/replication-check
     ;;
   *)
     log "Unknown state '${state}' - no action."

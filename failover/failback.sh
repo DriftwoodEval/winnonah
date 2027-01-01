@@ -1,7 +1,23 @@
 #!/usr/bin/env bash
 # failback.sh - run manually on PRIMARY after it has recovered
+#
+# Usage: failover/failback.sh [--discard-primary-data]
+#
+# Replaces the primary's database with the standby's. Refuses to run if the
+# primary holds changes the standby never received, unless
+# --discard-primary-data is given.
 
 set -euo pipefail
+
+DISCARD_PRIMARY_DATA=false
+case "${1:-}" in
+  "") ;;
+  --discard-primary-data) DISCARD_PRIMARY_DATA=true ;;
+  *)
+    echo "Usage: $0 [--discard-primary-data]" >&2
+    exit 1
+    ;;
+esac
 
 DIR="$(dirname "$0")"
 ROOT="$(realpath "$DIR/..")"
@@ -36,6 +52,37 @@ trap 'on_error "$?" "${LINENO}" "${BASH_COMMAND}"' ERR
 log "=== FAILBACK STARTING ==="
 slack "Failback initiated. Syncing primary from standby before swapping traffic."
 
+# Check standby's free space before changing anything. A full disk there makes
+# MySQL pause its writes, so the dump in step 2 would hang with no output.
+# The home directory holds the dump's backup copy, Docker's directory holds the
+# database that step 6 reloads, and /tmp (which can be a separate in-memory
+# filesystem) holds the dump that step 6 copies over.
+log "Checking free space on standby..."
+LOW_SPACE=$(ssh -o LogLevel=quiet -i "${STANDBY_SSH_KEY_PATH}" "${STANDBY_SSH_USER}@${STANDBY_TAILSCALE_IP}" \
+  "bash -s" << 'REMOTE'
+set -euo pipefail
+check_space() {
+  local path="$1" needed_mb="$2" free_mb
+  free_mb=$(df --output=avail -BM "$path" | tail -n 1 | tr -dc '0-9')
+  if [ "$free_mb" -lt "$needed_mb" ]; then
+    echo "${path} has ${free_mb} MB free, needs ${needed_mb} MB."
+  fi
+}
+docker_dir=$(docker info --format '{{.DockerRootDir}}')
+check_space "$HOME" 10240
+check_space "$docker_dir" 10240
+check_space /tmp 2048
+REMOTE
+)
+if [ -n "$LOW_SPACE" ]; then
+  log "Not enough free space on standby:"
+  echo "$LOW_SPACE"
+  msg="Failback aborted before changing anything. Not enough free space on standby: ${LOW_SPACE//$'\n'/ } Run \`docker image prune\` on standby, then retry."
+  slack "$msg"
+  slack_alert "$msg"
+  exit 1
+fi
+
 # 0. Kill standby's STONITH loop first. It retries stopping and removing
 # primary's containers every 15s until it succeeds, with no awareness that
 # failback is starting, so if primary becomes reachable while STONITH is still
@@ -68,6 +115,42 @@ if ! ${PRIMARY_COMPOSE} up -d --wait driftwood-db redis loki promtail grafana; t
   exit 1
 fi
 log "Primary MySQL OK."
+
+# 1b. Refuse to overwrite changes that exist only on the primary. Replication can
+# stop long before a failover, which leaves the standby serving old data. Every
+# transaction has a GTID, so the ones the standby lacks are exactly what the
+# restore below would destroy.
+primary_query() {
+  docker exec -i driftwood-db mysql -N -r -uroot -p"${MYSQL_ROOT_PASSWORD}" 2>/dev/null <<< "$1"
+}
+standby_query() {
+  ssh -o LogLevel=quiet -i "${STANDBY_SSH_KEY_PATH}" "${STANDBY_SSH_USER}@${STANDBY_TAILSCALE_IP}" \
+    "docker exec -i driftwood-db mysql -N -r -uroot -p'${MYSQL_ROOT_PASSWORD}' 2>/dev/null" <<< "$1"
+}
+log "Checking that standby has all of primary's changes..."
+PRIMARY_GTIDS=$(primary_query "SELECT @@global.gtid_executed")
+MISSING_GTIDS=$(standby_query "SELECT GTID_SUBTRACT('${PRIMARY_GTIDS}', @@global.gtid_executed)")
+if [ -n "$MISSING_GTIDS" ]; then
+  # A GTID set looks like "uuid:1-5:9,uuid:3": add up the sizes of its ranges.
+  missing_count=$(tr -d '[:space:]' <<< "$MISSING_GTIDS" | tr ',:' '\n\n' \
+    | awk -F- '/^[0-9]+(-[0-9]+)?$/ {n += (NF == 2 ? $2 - $1 : 0) + 1} END {printf "%d", n}')
+  newest_sql="SELECT MAX(createdAt) FROM \`${MYSQL_DATABASE}\`.emr_audit_log"
+  primary_newest=$(primary_query "$newest_sql") || primary_newest="unknown"
+  standby_newest=$(standby_query "$newest_sql") || standby_newest="unknown"
+  log "Primary has ${missing_count} transactions that standby never received."
+  log "Newest audit entry (UTC): primary ${primary_newest}, standby ${standby_newest}."
+  if [ "$DISCARD_PRIMARY_DATA" = true ]; then
+    log "Continuing because of --discard-primary-data."
+    slack "⚠️ Discarding ${missing_count} transactions that exist only on the primary (--discard-primary-data)."
+  else
+    log "Stopping: failback would erase them. Nothing was overwritten."
+    log "If they are safe to lose, rerun with --discard-primary-data. Otherwise see 'If failback refuses to run' in the failover docs."
+    msg="Failback aborted. Primary has ${missing_count} transactions that standby never received, and failback would erase them. Nothing was overwritten, and standby is still serving."
+    slack "$msg"
+    slack_alert "$msg"
+    exit 1
+  fi
+fi
 
 # 2. Dump standby (the source of truth right now) and load it onto primary,
 # replacing primary's data wholesale instead of catching primary up via live
