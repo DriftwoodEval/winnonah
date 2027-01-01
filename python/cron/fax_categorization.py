@@ -15,6 +15,7 @@ Usage:
 import json
 import os
 import tempfile
+from pathlib import Path
 
 from dotenv import load_dotenv
 from driftwood_common.log_format import json_log_format
@@ -31,11 +32,14 @@ from utils.constants import (
 from utils.database import SYSTEM_ACTOR, db_session, get_all_clients, record_audit_log
 from utils.dds_fax import find_psych_eval
 from utils.document_categorizer import (
+    ModelLoadError,
+    VisionOcrError,
     categorize_document,
     extract_text,
     is_dds_fax,
     limit_cpu_usage,
-    load_model,
+    loaded_model,
+    unload_vision_model,
 )
 from utils.google import (
     build_client_lookup,
@@ -54,6 +58,38 @@ logger.add(
     rotation="50 MB",
 )
 load_dotenv()
+
+# How many runs may fail to read a page of the same fax before giving up on it.
+MAX_READ_ATTEMPTS = 3
+# Failed read attempts per Drive file ID. Kept in the cache volume so the counts
+# survive both the end of a run and a container update.
+READ_ATTEMPTS_FILE = Path("cache/fax_read_attempts.json")
+
+
+def _load_read_attempts() -> dict[str, int]:
+    try:
+        return json.loads(READ_ATTEMPTS_FILE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def _save_read_attempts(attempts: dict[str, int]) -> None:
+    READ_ATTEMPTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    READ_ATTEMPTS_FILE.write_text(json.dumps(attempts))
+
+
+def _record_failed_read(file_id: str) -> int:
+    """Counts one more failed attempt to read a fax and returns the total."""
+    attempts = _load_read_attempts()
+    attempts[file_id] = attempts.get(file_id, 0) + 1
+    _save_read_attempts(attempts)
+    return attempts[file_id]
+
+
+def _clear_failed_reads(file_id: str) -> None:
+    attempts = _load_read_attempts()
+    if attempts.pop(file_id, None) is not None:
+        _save_read_attempts(attempts)
 
 
 def _match_clients(
@@ -122,15 +158,22 @@ def _already_seen_drive_file_ids() -> set[str]:
         return {row["driveFileId"] for row in cursor.fetchall()}
 
 
-def _extract_and_categorize(file: dict, llm) -> tuple[str, str, list[str], float]:
+def _extract_and_categorize(
+    file: dict, threads: int, *, allow_unread_pages: bool
+) -> tuple[str, str, list[str], float]:
     """Download a Drive file, OCR/extract its text, and categorize it.
-    Returns (document_text, category, client names, confidence)."""
+    Returns (document_text, category, client names, confidence).
+
+    The vision model that reads scans and the model that categorizes them are
+    never in memory together, because the host does not have room for both."""
     pdf_bytes = get_file_as_bytes(file)
 
     with tempfile.NamedTemporaryFile(suffix=".pdf") as tmp:
         tmp.write(pdf_bytes)
         tmp.flush()
-        document_text, _sources, corrected_pdf = extract_text(tmp.name, llm)
+        document_text, _sources, corrected_pdf = extract_text(
+            tmp.name, allow_unread_pages=allow_unread_pages
+        )
 
     if corrected_pdf is not None:
         logger.info(f"Fixed page orientation for {file['name']}; updating Drive copy.")
@@ -140,7 +183,9 @@ def _extract_and_categorize(file: dict, llm) -> tuple[str, str, list[str], float
     clients: list[str] = []
     confidence = 0.0
     if document_text.strip():
-        category, clients, confidence = categorize_document(llm, document_text)
+        unload_vision_model()
+        with loaded_model(threads) as llm:
+            category, clients, confidence = categorize_document(llm, document_text)
     else:
         logger.warning(
             f"No text could be extracted from {file['name']} (even with OCR)."
@@ -149,9 +194,23 @@ def _extract_and_categorize(file: dict, llm) -> tuple[str, str, list[str], float
     return document_text, category, clients, confidence
 
 
-def _process_fax(file: dict, llm, client_lookup: list[dict]) -> None:
+def _process_fax(file: dict, threads: int, client_lookup: list[dict]) -> None:
+    """Categorize and record a new fax. If a page can't be read, the fax is left
+    unrecorded so the next run tries it again. On the last attempt it is
+    recorded with that page blank, so staff still see it."""
     logger.info(f"Categorizing fax: {file['name']} ({file['id']})")
-    document_text, category, clients, confidence = _extract_and_categorize(file, llm)
+    is_last_attempt = _load_read_attempts().get(file["id"], 0) >= MAX_READ_ATTEMPTS - 1
+    try:
+        document_text, category, clients, confidence = _extract_and_categorize(
+            file, threads, allow_unread_pages=is_last_attempt
+        )
+    except VisionOcrError as e:
+        attempt = _record_failed_read(file["id"])
+        logger.warning(
+            f"Could not read a page of {file['name']} (attempt {attempt} of "
+            f"{MAX_READ_ATTEMPTS}), will try again next run: {e}"
+        )
+        return
 
     matched_clients = _match_clients(clients, client_lookup)
     is_dds = is_dds_fax(document_text)
@@ -211,6 +270,7 @@ def _process_fax(file: dict, llm, client_lookup: list[dict]) -> None:
         )
         conn.commit()
 
+    _clear_failed_reads(file["id"])
     logger.info(
         f"Recorded fax {file['name']} as {category} (confidence: {confidence:.2f}) "
         f"with {len(matched_clients)} candidate client match(es)."
@@ -229,16 +289,48 @@ def _reprocess_requested_faxes() -> list[dict]:
         return list(cursor.fetchall())
 
 
-def _reprocess_fax(fax: dict, llm, client_lookup: list[dict]) -> None:
+def _cancel_reprocess(fax_id: int) -> None:
+    with db_session() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {TABLE_FAX_CATEGORIZATION} SET reprocessRequestedAt = NULL WHERE id = %s",
+                (fax_id,),
+            )
+        conn.commit()
+
+
+def _reprocess_fax(fax: dict, threads: int, client_lookup: list[dict]) -> None:
     """Re-run extraction and categorization for a fax staff already
     reviewed. Only refreshes the LLM's own columns (llm_category,
     confidence, extracted_text, llm_raw_output) and adds newly-suggested
     candidate clients; a reviewer's chosen category and any client link
     they've already acted on (confirmed, rejected, or manually added) are
-    left untouched."""
+    left untouched.
+
+    If a page can't be read, the request stays queued for the next run. After
+    the last attempt it is dropped and the earlier result kept, since a result
+    with blank pages could be worse than the one already there."""
     logger.info(f"Re-running categorization for fax: {fax['fileName']} ({fax['id']})")
     file = get_file_by_id(fax["driveFileId"])
-    document_text, category, clients, confidence = _extract_and_categorize(file, llm)
+    try:
+        document_text, category, clients, confidence = _extract_and_categorize(
+            file, threads, allow_unread_pages=False
+        )
+    except VisionOcrError as e:
+        attempt = _record_failed_read(fax["driveFileId"])
+        if attempt < MAX_READ_ATTEMPTS:
+            logger.warning(
+                f"Could not read a page of {fax['fileName']} (attempt {attempt} of "
+                f"{MAX_READ_ATTEMPTS}), will try again next run: {e}"
+            )
+            return
+        logger.error(
+            f"Could not read a page of {fax['fileName']} after {attempt} attempts, "
+            f"keeping its earlier result: {e}"
+        )
+        _cancel_reprocess(fax["id"])
+        _clear_failed_reads(fax["driveFileId"])
+        return
 
     matched_clients = _match_clients(clients, client_lookup)
 
@@ -273,6 +365,7 @@ def _reprocess_fax(fax: dict, llm, client_lookup: list[dict]) -> None:
                 )
         conn.commit()
 
+    _clear_failed_reads(fax["driveFileId"])
     logger.info(
         f"Re-ran fax {fax['fileName']}: LLM now guesses {category} "
         f"(confidence: {confidence:.2f})."
@@ -314,15 +407,15 @@ def process_faxes() -> None:
 
         threads = max(1, (os.cpu_count() or 4) - 2)
         limit_cpu_usage(threads)
-        llm = load_model(threads)
-        if llm is None:
-            raise RuntimeError("Could not load LLM")
 
         done = 0
         for file in new_files:
             task.progress(done, total, detail=file["name"])
             try:
-                _process_fax(file, llm, client_lookup)
+                _process_fax(file, threads, client_lookup)
+            except ModelLoadError:
+                # Every other fax would fail the same way, after a slow read.
+                raise
             except Exception:
                 logger.exception(f"Failed to categorize fax {file['name']}")
             done += 1
@@ -331,7 +424,9 @@ def process_faxes() -> None:
         for fax in reprocess_faxes:
             task.progress(done, total, detail=fax["fileName"])
             try:
-                _reprocess_fax(fax, llm, client_lookup)
+                _reprocess_fax(fax, threads, client_lookup)
+            except ModelLoadError:
+                raise
             except Exception:
                 logger.exception(f"Failed to re-run fax {fax['fileName']}")
             done += 1
