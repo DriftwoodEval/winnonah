@@ -4,7 +4,8 @@ import io
 import json
 import os
 import re
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import cast
 
@@ -35,7 +36,25 @@ VISION_OCR_MAX_WIDTH = 1000
 VISION_OCR_NUM_CTX = 8192
 # Reserved for the prompt text plus the model's transcription reply.
 VISION_OCR_PROMPT_RESERVE = 200
+# Also the most the model may write for one page. Normal pages stay under about
+# 1000 tokens. On some pages it repeats itself without end, and this stops it
+# well before the request times out.
 VISION_OCR_RESPONSE_RESERVE = 1500
+
+# Context window of the text model that categorizes documents (see load_model).
+CATEGORIZER_NUM_CTX = 4096
+# Text past this length is sure to be truncated by fit_to_context. English runs
+# about 4 characters per token, so 6 leaves a margin.
+MAX_USEFUL_CHARS = CATEGORIZER_NUM_CTX * 6
+
+
+class VisionOcrError(Exception):
+    """The vision model could not be reached or failed while reading a page."""
+
+
+class ModelLoadError(RuntimeError):
+    """The categorization model could not be loaded."""
+
 
 VISION_TRANSCRIBE_SCHEMA = {
     "type": "object",
@@ -407,12 +426,36 @@ def _deskew(binary: np.ndarray) -> np.ndarray:
     )
 
 
+def _parse_transcription(raw: str) -> str:
+    """Gets the transcription out of the vision model's JSON reply. A reply cut
+    off at the token limit has no closing quote or brace, so whatever text came
+    before the cut is kept."""
+    with contextlib.suppress(json.JSONDecodeError):
+        return str(json.loads(raw).get("transcription", ""))
+
+    start = re.search(r'"transcription"\s*:\s*"', raw)
+    if start:
+        partial = raw[start.end() :]
+        # The cut can land inside an escape (at most 6 characters, \uXXXX), so
+        # drop characters from the end until the string is valid.
+        for dropped in range(min(6, len(partial)) + 1):
+            with contextlib.suppress(json.JSONDecodeError):
+                text = json.loads(f'"{partial[: len(partial) - dropped]}"')
+                logger.warning("Vision OCR reply was cut off; keeping its partial text")
+                return text
+    logger.warning("Vision OCR returned malformed JSON")
+    return ""
+
+
 def _transcribe_with_vision(image: Image.Image) -> str:
     """Reads a scanned page's text via a local vision LLM (Ollama), in place
     of Tesseract OCR: markedly better transcription quality (correctly
     reads faint/skewed fax text Tesseract garbles), at the cost of roughly
-    2-3 minutes/page on CPU-only hardware. Returns "" on any failure so a
-    single bad page doesn't take down the whole document's extraction."""
+    2-3 minutes/page on CPU-only hardware.
+
+    Raises VisionOcrError when the request itself fails (Ollama down, killed or
+    timed out), since trying again later can work. An unusable reply returns ""
+    instead, because the same page tends to produce it again."""
     if image.width > VISION_OCR_MAX_WIDTH:
         ratio = VISION_OCR_MAX_WIDTH / image.width
         image = image.resize((VISION_OCR_MAX_WIDTH, int(image.height * ratio)))
@@ -429,7 +472,11 @@ def _transcribe_with_vision(image: Image.Image) -> str:
         ),
         "images": [base64.b64encode(buf.getvalue()).decode()],
         "stream": False,
-        "options": {"num_ctx": VISION_OCR_NUM_CTX, "temperature": 0.0},
+        "options": {
+            "num_ctx": VISION_OCR_NUM_CTX,
+            "num_predict": VISION_OCR_RESPONSE_RESERVE,
+            "temperature": 0.0,
+        },
         "format": VISION_TRANSCRIBE_SCHEMA,
     }
     try:
@@ -437,11 +484,33 @@ def _transcribe_with_vision(image: Image.Image) -> str:
             f"{VISION_OCR_HOST}/api/generate", json=payload, timeout=600
         )
         response.raise_for_status()
-        data = json.loads(response.json().get("response", "{}"))
-        return str(data.get("transcription", ""))
+        reply = response.json().get("response", "{}")
     except (httpx.HTTPError, json.JSONDecodeError) as e:
-        logger.warning(f"Vision OCR request failed: {e}")
-        return ""
+        raise VisionOcrError(f"{type(e).__name__}: {e}") from e
+    return _parse_transcription(reply)
+
+
+def unload_vision_model(timeout_seconds: float = 30) -> None:
+    """Makes Ollama free the vision model now and waits until it has, so the
+    categorization model is not loaded beside it: the host does not have memory
+    for both. Failing to unload is logged, not raised, because Ollama also
+    unloads on its own after OLLAMA_KEEP_ALIVE."""
+    try:
+        httpx.post(
+            f"{VISION_OCR_HOST}/api/generate",
+            json={"model": VISION_OCR_MODEL, "keep_alive": 0},
+            timeout=timeout_seconds,
+        ).raise_for_status()
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
+            response = httpx.get(f"{VISION_OCR_HOST}/api/ps", timeout=10)
+            response.raise_for_status()
+            if not response.json().get("models"):
+                return
+            time.sleep(0.5)
+        logger.warning("The vision model is still loaded after asking to unload it.")
+    except (httpx.HTTPError, json.JSONDecodeError) as e:
+        logger.warning(f"Could not unload the vision model: {e}")
 
 
 def header_override_category(document_text: str) -> str | None:
@@ -459,16 +528,19 @@ def is_dds_fax(document_text: str) -> bool:
 
 def extract_text(
     pdf_path: str,
-    llm: Llama,
     *,
     clean_faxes: bool = True,
     save_preprocessed_dir: str | None = None,
+    allow_unread_pages: bool = True,
 ) -> tuple[str, list[str], bytes | None]:
+    """Returns (text, source of each page, corrected PDF if a page was turned).
+
+    A page the vision model fails on is left blank when allow_unread_pages is
+    set. Otherwise VisionOcrError is raised."""
     doc = fitz.open(pdf_path)
     pages: list[str] = []
     sources: list[str] = []
     page_count = doc.page_count
-    n_ctx = llm.n_ctx()
     orientation_fixed = False
 
     for page_number, page in enumerate(doc.pages(), start=1):
@@ -498,7 +570,14 @@ def extract_text(
                 out_dir = Path(save_preprocessed_dir)
                 out_dir.mkdir(parents=True, exist_ok=True)
                 preview.save(out_dir / f"{stem}_page{page_number}.png")
-            text = _transcribe_with_vision(image).strip()
+            try:
+                text = _transcribe_with_vision(image).strip()
+            except VisionOcrError as e:
+                if not allow_unread_pages:
+                    doc.close()
+                    raise
+                logger.warning(f"Leaving page {page_number} blank: {e}")
+                text = ""
             source = "image scan (vision LLM)"
 
         logger.debug(f"Page {page_number}/{page_count}: {source}")
@@ -514,13 +593,12 @@ def extract_text(
 
         # Anything beyond the context window gets truncated away later
         # anyway (see fit_to_context), so there's no point paying for OCR
-        # on further pages once we've already got more text than fits.
-        token_count = len(
-            llm.tokenize("\n\n".join(pages).encode("utf-8"), add_bos=False)
-        )
-        if token_count >= n_ctx:
+        # on further pages once we've already got more text than fits. This
+        # goes by length because counting tokens needs the categorization
+        # model, which must not be loaded while the vision model is.
+        if sum(len(page_text) for page_text in pages) >= MAX_USEFUL_CHARS:
             logger.debug(
-                f"Reached the {n_ctx}-token context window after page "
+                f"Read more text than fits the context window after page "
                 f"{page_number}/{page_count}; skipping remaining pages."
             )
             break
@@ -758,7 +836,7 @@ def load_model(n_threads: int) -> Llama | None:
         llm = Llama.from_pretrained(
             repo_id=repo_id,
             filename=filename,
-            n_ctx=4096,
+            n_ctx=CATEGORIZER_NUM_CTX,
             n_threads=n_threads,
             # Left unset, this defaults to using every core for prompt
             # processing regardless of n_threads - explicitly cap it too.
@@ -772,3 +850,16 @@ def load_model(n_threads: int) -> Llama | None:
 
     logger.info("Model loaded.")
     return llm
+
+
+@contextlib.contextmanager
+def loaded_model(n_threads: int) -> Iterator[Llama]:
+    """Loads the categorization model for the length of the block, then frees
+    its memory."""
+    llm = load_model(n_threads)
+    if llm is None:
+        raise ModelLoadError("Could not load LLM")
+    try:
+        yield llm
+    finally:
+        llm.close()

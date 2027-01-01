@@ -2,6 +2,13 @@
 title: Changelog
 ---
 
+## 2026-12-31
+
+**Fixed**
+- When the AI can't read a page of an incoming fax, the fax is now tried again on the next check, up to three times, instead of being saved right away with that page missing. A fax being retried takes longer to show up on the Fax Categorization page. If you click Re-run AI and a page still can't be read, the earlier guess is kept.
+- Some fax pages made the AI repeat itself until it ran out of time, and the whole page was lost. It now stops sooner and keeps the text it had read, which may include some repeated lines.
+- Reading incoming faxes now uses less of the server's memory, which should help the site stay responsive while it happens.
+
 ## 2026-12-30
 
 **Improved**

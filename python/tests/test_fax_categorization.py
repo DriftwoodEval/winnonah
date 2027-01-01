@@ -1,11 +1,20 @@
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from cron.fax_categorization import (
+    MAX_READ_ATTEMPTS,
     _already_seen_drive_file_ids,
+    _extract_and_categorize,
+    _load_read_attempts,
     _match_clients,
+    _process_fax,
     _queue_dds_requests,
+    _reprocess_fax,
     process_faxes,
 )
+from utils.document_categorizer import ModelLoadError, VisionOcrError
 
 
 def _client(client_id, tokens):
@@ -152,7 +161,10 @@ class TestProcessFaxes:
         track_cm = MagicMock()
         track_cm.__enter__.return_value = task
         track_cm.__exit__.return_value = False
-        files = [{"id": "file-1", "name": "fax.pdf"}]
+        files = [
+            {"id": "file-1", "name": "fax1.pdf"},
+            {"id": "file-2", "name": "fax2.pdf"},
+        ]
         with (
             patch("cron.fax_categorization.track_task", return_value=track_cm),
             patch("cron.fax_categorization.list_files_in_folder", return_value=files),
@@ -166,8 +178,10 @@ class TestProcessFaxes:
             patch("cron.fax_categorization.build_client_lookup", return_value=[]),
             patch("cron.fax_categorization.get_all_clients", return_value=[]),
             patch("cron.fax_categorization.limit_cpu_usage"),
-            patch("cron.fax_categorization.load_model", return_value=None),
-            patch("cron.fax_categorization._process_fax") as mock_process,
+            patch(
+                "cron.fax_categorization._process_fax",
+                side_effect=ModelLoadError("Could not load LLM"),
+            ) as mock_process,
         ):
             try:
                 process_faxes()
@@ -175,7 +189,8 @@ class TestProcessFaxes:
             except RuntimeError:
                 raised = True
         assert raised
-        mock_process.assert_not_called()
+        # The run stops at the first fax instead of reading the rest in vain.
+        mock_process.assert_called_once()
 
     def test_processes_each_new_file_and_continues_after_a_failure(self, monkeypatch):
         monkeypatch.setenv("FAX_CATEGORIZATION_FOLDER_ID", "folder-1")
@@ -200,7 +215,6 @@ class TestProcessFaxes:
             patch("cron.fax_categorization.build_client_lookup", return_value=[]),
             patch("cron.fax_categorization.get_all_clients", return_value=[]),
             patch("cron.fax_categorization.limit_cpu_usage"),
-            patch("cron.fax_categorization.load_model", return_value=MagicMock()),
             patch(
                 "cron.fax_categorization._process_fax",
                 side_effect=[Exception("boom"), None],
@@ -235,7 +249,6 @@ class TestProcessFaxes:
             patch("cron.fax_categorization.build_client_lookup", return_value=[]),
             patch("cron.fax_categorization.get_all_clients", return_value=[]),
             patch("cron.fax_categorization.limit_cpu_usage"),
-            patch("cron.fax_categorization.load_model", return_value=MagicMock()),
             patch(
                 "cron.fax_categorization._reprocess_fax",
                 side_effect=[Exception("boom"), None],
@@ -243,6 +256,105 @@ class TestProcessFaxes:
         ):
             process_faxes()
         assert mock_reprocess.call_count == 2
+
+
+class TestExtractAndCategorize:
+    def test_models_are_never_loaded_together(self):
+        events = []
+
+        @contextmanager
+        def fake_loaded_model(_threads):
+            events.append("load text model")
+            yield MagicMock()
+            events.append("free text model")
+
+        def fake_extract(*_args, **_kwargs):
+            events.append("read pages")
+            return "some text", [], None
+
+        with (
+            patch("cron.fax_categorization.get_file_as_bytes", return_value=b""),
+            patch("cron.fax_categorization.extract_text", side_effect=fake_extract),
+            patch(
+                "cron.fax_categorization.unload_vision_model",
+                side_effect=lambda: events.append("unload vision model"),
+            ),
+            patch("cron.fax_categorization.loaded_model", fake_loaded_model),
+            patch(
+                "cron.fax_categorization.categorize_document",
+                return_value=("Referral", [], 0.5),
+            ),
+        ):
+            _extract_and_categorize(
+                {"id": "f", "name": "fax.pdf"}, 2, allow_unread_pages=False
+            )
+        assert events == [
+            "read pages",
+            "unload vision model",
+            "load text model",
+            "free text model",
+        ]
+
+
+UNREAD_FILE = {"id": "file-1", "name": "fax.pdf"}
+UNREAD_FAX = {"id": 7, "driveFileId": "file-1", "fileName": "fax.pdf"}
+
+
+class TestUnreadPages:
+    @pytest.fixture(autouse=True)
+    def _attempts_file(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "cron.fax_categorization.READ_ATTEMPTS_FILE",
+            tmp_path / "cache" / "attempts.json",
+        )
+
+    @pytest.fixture
+    def db(self):
+        with patch("cron.fax_categorization.db_session") as mock_db:
+            yield mock_db
+
+    def test_new_fax_is_retried_then_recorded_with_a_blank_page(self, db):
+        calls = []
+
+        def fake_extract(_file, _threads, *, allow_unread_pages):
+            calls.append(allow_unread_pages)
+            if not allow_unread_pages:
+                raise VisionOcrError("killed")
+            return "", "Unsure", [], 0.0
+
+        with (
+            patch("cron.fax_categorization._extract_and_categorize", fake_extract),
+            patch("cron.fax_categorization.record_audit_log"),
+        ):
+            for _ in range(MAX_READ_ATTEMPTS - 1):
+                _process_fax(UNREAD_FILE, 2, [])
+            db.assert_not_called()
+            _process_fax(UNREAD_FILE, 2, [])
+
+        assert calls == [False] * (MAX_READ_ATTEMPTS - 1) + [True]
+        db.assert_called_once()
+        assert _load_read_attempts() == {}
+
+    def test_rerun_keeps_the_earlier_result_after_the_last_attempt(self, db):
+        with (
+            patch("cron.fax_categorization.get_file_by_id", return_value=UNREAD_FILE),
+            patch(
+                "cron.fax_categorization._extract_and_categorize",
+                side_effect=VisionOcrError("killed"),
+            ),
+        ):
+            for _ in range(MAX_READ_ATTEMPTS - 1):
+                _reprocess_fax(UNREAD_FAX, 2, [])
+            db.assert_not_called()
+            _reprocess_fax(UNREAD_FAX, 2, [])
+
+        cursor = db.return_value.__enter__.return_value.cursor.return_value.__enter__
+        cursor.return_value.execute.assert_called_once()
+        sql, params = cursor.return_value.execute.call_args.args
+        assert "reprocessRequestedAt = NULL" in sql
+        assert "llmCategory" not in sql
+        assert params == (7,)
+        assert _load_read_attempts() == {}
 
 
 class TestQueueDdsRequests:

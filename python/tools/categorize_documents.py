@@ -52,7 +52,6 @@ def _categorize_one(
     logger.info(f"Extracting text from {pdf_path}...")
     document_text, sources, _corrected_pdf = extract_text(
         pdf_path,
-        llm,
         clean_faxes=clean_faxes,
         save_preprocessed_dir=save_preprocessed_dir,
     )
@@ -138,7 +137,6 @@ def _run_eval(
         for run in range(repeat):
             document_text, _, _corrected_pdf = extract_text(
                 str(pdf_path),
-                llm,
                 clean_faxes=clean_faxes,
                 save_preprocessed_dir=save_preprocessed_dir,
             )

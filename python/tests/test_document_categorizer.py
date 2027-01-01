@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 import cv2
 import httpx
 import numpy as np
+import pymupdf as fitz
 import pytesseract
 import pytest
 from llama_cpp import Llama
@@ -17,6 +18,9 @@ except ImportError:
 
 from utils.document_categorizer import (
     CATEGORIES,
+    MAX_USEFUL_CHARS,
+    ModelLoadError,
+    VisionOcrError,
     _clean_client_names,
     _clean_confidence,
     _complete_json,
@@ -24,18 +28,22 @@ from utils.document_categorizer import (
     _deskew,
     _estimate_skew_angle,
     _orient_by_reading,
+    _parse_transcription,
     _rotate_clockwise,
     _transcribe_with_vision,
     analyze_document,
     build_prompt,
     categorize_document,
     extract_clients,
+    extract_text,
     fit_to_context,
     header_override_category,
     is_dds_fax,
     limit_cpu_usage,
     limit_memory_usage,
+    loaded_model,
     page_rotation,
+    unload_vision_model,
 )
 
 
@@ -490,12 +498,29 @@ class TestTranscribeWithVision:
             result = _transcribe_with_vision(page)
         assert result == "hello world"
         mock_post.assert_called_once()
+        assert mock_post.call_args.kwargs["json"]["options"]["num_predict"] == 1500
 
-    def test_returns_empty_string_on_http_error(self):
+    @pytest.mark.parametrize(
+        ("reply", "expected"),
+        [
+            ('{"transcription": "line one\\nline two', "line one\nline two"),
+            ('{"transcription": "a \\"quoted\\" word', 'a "quoted" word'),
+            ('{"transcription": "cut in an escape\\', "cut in an escape"),
+            ('{"transcription": "cut in unicode \\u00e', "cut in unicode "),
+            ('{"transcription": "', ""),
+            ('{"transcr', ""),
+        ],
+    )
+    def test_keeps_text_from_a_reply_that_was_cut_off(self, reply, expected):
+        assert _parse_transcription(reply) == expected
+
+    def test_raises_on_http_error(self):
         page = Image.new("RGB", (100, 100), color="white")
-        with patch("httpx.post", side_effect=httpx.ConnectError("refused")):
-            result = _transcribe_with_vision(page)
-        assert result == ""
+        with (
+            patch("httpx.post", side_effect=httpx.ConnectError("refused")),
+            pytest.raises(VisionOcrError, match="ConnectError"),
+        ):
+            _transcribe_with_vision(page)
 
     def test_returns_empty_string_on_invalid_json(self):
         page = Image.new("RGB", (100, 100), color="white")
@@ -504,6 +529,93 @@ class TestTranscribeWithVision:
         with patch("httpx.post", return_value=fake_response):
             result = _transcribe_with_vision(page)
         assert result == ""
+
+
+class TestExtractText:
+    def _pdf(self, tmp_path, page_texts):
+        doc = fitz.open()
+        for text in page_texts:
+            page = doc.new_page()
+            if text:
+                page.insert_textbox(page.rect, text, fontsize=6)
+        path = tmp_path / "fax.pdf"
+        doc.save(path)
+        return str(path)
+
+    @pytest.fixture(autouse=True)
+    def _upright_pages(self):
+        with patch("utils.document_categorizer.page_rotation", return_value=0):
+            yield
+
+    def test_leaves_unread_page_blank_when_allowed(self, tmp_path):
+        path = self._pdf(tmp_path, ["", ""])
+        with patch(
+            "utils.document_categorizer._transcribe_with_vision",
+            side_effect=[VisionOcrError("killed"), "second page"],
+        ):
+            text, sources, corrected_pdf = extract_text(path, allow_unread_pages=True)
+        assert text.strip() == "second page"
+        assert len(sources) == 2
+        assert corrected_pdf is None
+
+    def test_raises_on_unread_page_when_not_allowed(self, tmp_path):
+        path = self._pdf(tmp_path, [""])
+        with (
+            patch(
+                "utils.document_categorizer._transcribe_with_vision",
+                side_effect=VisionOcrError("killed"),
+            ),
+            pytest.raises(VisionOcrError),
+        ):
+            extract_text(path, allow_unread_pages=False)
+
+    def test_stops_once_there_is_more_text_than_fits(self, tmp_path):
+        path = self._pdf(tmp_path, ["", "", ""])
+        with patch(
+            "utils.document_categorizer._transcribe_with_vision",
+            return_value="x" * (MAX_USEFUL_CHARS // 2),
+        ) as mock_transcribe:
+            extract_text(path)
+        assert mock_transcribe.call_count == 2
+
+
+class TestUnloadVisionModel:
+    def test_waits_until_no_model_is_loaded(self):
+        still_loaded, unloaded = MagicMock(), MagicMock()
+        still_loaded.json.return_value = {"models": [{"name": "vision"}]}
+        unloaded.json.return_value = {"models": []}
+        with (
+            patch("httpx.post") as mock_post,
+            patch("httpx.get", side_effect=[still_loaded, unloaded]) as mock_get,
+            patch("time.sleep"),
+        ):
+            unload_vision_model()
+        assert mock_post.call_args.kwargs["json"]["keep_alive"] == 0
+        assert mock_get.call_count == 2
+
+    def test_does_not_raise_when_ollama_is_down(self):
+        with patch("httpx.post", side_effect=httpx.ConnectError("refused")):
+            unload_vision_model()
+
+
+class TestLoadedModel:
+    def test_frees_the_model_even_after_an_error(self):
+        llm = MagicMock()
+        with (
+            patch("utils.document_categorizer.load_model", return_value=llm),
+            pytest.raises(ValueError, match="boom"),
+            loaded_model(2),
+        ):
+            raise ValueError("boom")
+        llm.close.assert_called_once()
+
+    def test_raises_when_the_model_does_not_load(self):
+        with (
+            patch("utils.document_categorizer.load_model", return_value=None),
+            pytest.raises(ModelLoadError),
+            loaded_model(2),
+        ):
+            pass
 
 
 class TestLimitCpuUsage:
