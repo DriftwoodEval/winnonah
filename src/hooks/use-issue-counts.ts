@@ -1,174 +1,200 @@
 import { useCheckPermission } from "~/hooks/use-check-permission";
-import { buildIssueCounts, type IssueCount } from "~/lib/issues/issue-counts";
+import {
+	buildIssueCounts,
+	type IssueCount,
+	type IssueListData,
+} from "~/lib/issues/issue-counts";
+import {
+	ISSUE_LIST_PERMISSIONS,
+	type IssueListId,
+} from "~/lib/issues/issue-titles";
 import { api } from "~/trpc/react";
 
-interface IssueCountQueryOptions {
+interface IssueQueryOptions {
 	staleTime?: number;
 	refetchInterval?: number;
 }
 
 /**
- * Item counts for every issue list the user has permission to see, keyed by
- * the list's title on the Issues page. Queries share cache entries with the
- * Issues page lists, so calling this alongside them adds no extra requests.
+ * Raw data for the issue lists `wants` accepts that the user has permission to
+ * see. Queries share cache entries with the Issues page lists, so calling this
+ * alongside them adds no extra requests.
  */
-export function useIssueCounts(
-	options: IssueCountQueryOptions = {},
-): IssueCount[] {
+export function useIssueListData(
+	wants: (id: IssueListId) => boolean,
+	options: IssueQueryOptions = {},
+): IssueListData {
 	const can = useCheckPermission();
-	const query = (enabled: boolean) => ({ ...options, enabled });
+	// Some lists come from the same procedure, so one query can serve several.
+	const query = (...ids: IssueListId[]) => ({
+		...options,
+		enabled: ids.some((id) => wants(id) && can(ISSUE_LIST_PERMISSIONS[id])),
+	});
 
 	const { data: districtErrors } = api.clients.getDistrictErrors.useQuery(
 		undefined,
-		query(can("issues:district-issues")),
+		query("missingDistricts", "poorAddressLookup"),
 	);
 	const { data: babyNetErrors } = api.clients.getBabyNetErrors.useQuery(
 		undefined,
-		query(can("issues:babynet-ageout")),
+		query("babyNetAgeOut"),
 	);
 	const { data: adultClients } = api.clients.getAdultClients.useQuery(
 		undefined,
-		query(can("issues:adult-clients")),
+		query("adultClients"),
 	);
 	const { data: expiringPaNoEval } = api.clients.getExpiringPaNoEval.useQuery(
 		undefined,
-		query(can("issues:expiring-pa-no-eval")),
+		query("expiringPaNoEval"),
 	);
 	const { data: notInTAErrors } = api.clients.getNotInTAErrors.useQuery(
 		undefined,
-		query(can("issues:not-in-ta")),
+		query("notInTA"),
 	);
 	const { data: dropList } = api.clients.getDropList.useQuery(
 		undefined,
-		query(can("issues:droplist")),
+		query("dropList"),
 	);
 	const { data: autismStops } = api.clients.getAutismStops.useQuery(
 		undefined,
-		query(can("issues:autism-stops")),
+		query("autismStops"),
 	);
 	const { data: pausedClients } = api.clients.getPaused.useQuery(
 		undefined,
-		query(can("issues:paused-clients")),
+		query("pausedClients"),
 	);
 	const { data: evaluationInProcess } =
 		api.clients.getEvaluationInProcess.useQuery(
 			undefined,
-			query(can("issues:evaluation-in-process")),
+			query("evaluationInProcess"),
 		);
 	const { data: notesOnlyClients } = api.clients.getNotesOnlyClients.useQuery(
 		undefined,
-		query(can("clients:merge")),
+		query("notesOnly"),
 	);
 	const { data: duplicateFolderNames } = api.google.findDuplicates.useQuery(
 		undefined,
-		query(can("issues:duplicate-drive")),
+		query("duplicateDriveFolders"),
 	);
 	const { data: noDriveIds } = api.clients.getNoDriveIdErrors.useQuery(
 		undefined,
-		query(can("issues:no-drive-ids")),
+		query("noDriveIds"),
 	);
-	const { data: dd4 } = api.clients.getDD4.useQuery(
-		undefined,
-		query(can("issues:dd4")),
-	);
+	const { data: dd4 } = api.clients.getDD4.useQuery(undefined, query("dd4"));
 	const { data: possiblePrivatePay } =
 		api.clients.getPossiblePrivatePay.useQuery(
 			undefined,
-			query(can("issues:private-pay")),
+			query("possiblePrivatePay"),
 		);
 	const { data: unreviewedRecords } = api.clients.getUnreviewedRecords.useQuery(
 		undefined,
-		query(can("issues:unreviewed-records")),
+		query("unreviewedRecords"),
 	);
 	const { data: unconfirmedCharterSchool } =
 		api.clients.getUnconfirmedCharterSchool.useQuery(
 			undefined,
-			query(can("issues:charter-school-confirm")),
+			query("charterSchoolConfirm"),
 		);
 	const { data: insuranceMismatch } = api.clients.getInsuranceMismatch.useQuery(
 		undefined,
-		query(can("issues:insurance-mismatch")),
+		query("insuranceMismatch"),
 	);
 	const { data: specialAccommodations } =
 		api.clients.getSpecialAccommodations.useQuery(
 			undefined,
-			query(can("issues:special-accommodations")),
+			query("specialAccommodations"),
 		);
 	const { data: ddsRequests } = api.clients.getDdsRequests.useQuery(
 		undefined,
-		query(can("issues:dds-requests")),
+		query("ddsRequests"),
 	);
 	const { data: medicaidNotFound } = api.clients.getMedicaidNotFound.useQuery(
 		undefined,
-		query(can("issues:insurance-mismatch")),
+		query("medicaidNotFound"),
+	);
+	const { data: medicaidIneligible } =
+		api.clients.getMedicaidIneligible.useQuery(
+			undefined,
+			query("medicaidIneligible"),
+		);
+	const { data: mergeSuggestions } = api.clients.getMergeSuggestions.useQuery(
+		undefined,
+		query("notesOnly"),
 	);
 	const { data: duplicateQLinks } =
 		api.questionnaires.getDuplicateLinks.useQuery(
 			undefined,
-			query(can("issues:duplicate-questionnaires")),
+			query("duplicateQuestionnaireLinks", "sharedQuestionnaires"),
 		);
 	const { data: justAddedQuestionnaires } =
 		api.questionnaires.getJustAdded.useQuery(
 			undefined,
-			query(can("issues:just-added")),
+			query("justAddedQuestionnaires"),
 		);
 	const { data: partialBatteries } =
 		api.questionnaires.getPartialBatteries.useQuery(
 			undefined,
-			query(can("issues:partial-battery")),
+			query("partialBatteries"),
 		);
 	const { data: punchlistIssues } = api.google.verifyPunchClients.useQuery(
 		undefined,
-		query(
-			can("issues:clients-not-in-db") ||
-				can("issues:punchlist-inactive") ||
-				can("issues:punchlist-duplicates"),
-		),
+		query("punchlistNotInDb", "punchlistInactive", "punchlistDuplicateIds"),
 	);
 	const { data: noReferralSource } = api.clients.getNoReferralSource.useQuery(
 		undefined,
-		query(can("issues:no-referral-source")),
+		query("noReferralSource"),
 	);
 	const { data: missingAppointments } =
 		api.clients.getMissingAppointments.useQuery(
 			undefined,
-			query(can("issues:missing-appointments")),
+			query("missingAppointments"),
 		);
 	const { data: duplicateNames } = api.clients.getDuplicateNames.useQuery(
 		undefined,
-		query(can("issues:duplicate-names")),
+		query("duplicateNames"),
 	);
 
+	return {
+		dd4,
+		justAdded: justAddedQuestionnaires,
+		paused: pausedClients,
+		evaluationInProcess,
+		missingAppointments,
+		autismStops,
+		punchlist: punchlistIssues,
+		noReferralSource,
+		districtErrors,
+		babyNetErrors,
+		adultClients,
+		expiringPaNoEval,
+		notInTA: notInTAErrors,
+		dropList,
+		notesOnly: notesOnlyClients,
+		mergeSuggestions,
+		noDriveIds,
+		possiblePrivatePay,
+		unreviewedRecords,
+		charterSchool: unconfirmedCharterSchool,
+		insuranceMismatch,
+		specialAccommodations,
+		ddsRequests,
+		medicaidNotFound,
+		medicaidIneligible,
+		duplicateFolders: duplicateFolderNames,
+		duplicateLinks: duplicateQLinks,
+		duplicateNames,
+		partialBatteries,
+	};
+}
+
+/**
+ * Item counts for every issue list the user has permission to see, keyed by
+ * the list's title on the Issues page.
+ */
+export function useIssueCounts(options: IssueQueryOptions = {}): IssueCount[] {
+	const can = useCheckPermission();
 	return buildIssueCounts(
-		{
-			dd4,
-			justAdded: justAddedQuestionnaires,
-			paused: pausedClients,
-			evaluationInProcess,
-			missingAppointments,
-			autismStops,
-			punchlist: punchlistIssues,
-			noReferralSource,
-			districtErrors,
-			babyNetErrors,
-			adultClients,
-			expiringPaNoEval,
-			notInTA: notInTAErrors,
-			dropList,
-			notesOnly: notesOnlyClients,
-			noDriveIds,
-			possiblePrivatePay,
-			unreviewedRecords,
-			charterSchool: unconfirmedCharterSchool,
-			insuranceMismatch,
-			specialAccommodations,
-			ddsRequests,
-			medicaidNotFound,
-			duplicateFolders: duplicateFolderNames,
-			duplicateLinks: duplicateQLinks,
-			duplicateNames,
-			partialBatteries,
-		},
+		useIssueListData(() => true, options),
 		can,
 	);
 }

@@ -1,15 +1,16 @@
 "use client";
 
-import { HomeWidgetsEditor } from "@components/home/HomeCustomizer";
+import { HomePagesEditor } from "@components/home/HomeCustomizer";
+import { HomePageTabs } from "@components/home/HomePageTabs";
 import { IssueListOrderEditor } from "@components/issues/IssueListCustomizer";
 import { HeaderItemsCustomizer } from "@components/layout/HeaderItemsCustomizer";
 import { ClientCardPreferences } from "@components/settings/ClientCardPreferences";
 import { Card, CardContent, CardHeader, CardTitle } from "@ui/card";
-import { useHomeWidgets } from "~/hooks/use-home-widgets";
+import { useHomePages } from "~/hooks/use-home-pages";
 import { useIssueListOrder } from "~/hooks/use-issue-list-order";
 
 export default function MyPreferencesSettings() {
-	const { widgets, isLoading, setWidgets } = useHomeWidgets();
+	const homePages = useHomePages();
 	const { order, setOrder } = useIssueListOrder();
 
 	return (
@@ -38,9 +39,12 @@ export default function MyPreferencesSettings() {
 					<CardHeader>
 						<CardTitle>Home Page</CardTitle>
 					</CardHeader>
-					<CardContent>
-						{!isLoading && (
-							<HomeWidgetsEditor onChange={setWidgets} widgets={widgets} />
+					<CardContent className="flex flex-col gap-3">
+						{!homePages.isLoading && (
+							<>
+								<HomePageTabs homePages={homePages} />
+								<HomePagesEditor homePages={homePages} />
+							</>
 						)}
 					</CardContent>
 				</Card>

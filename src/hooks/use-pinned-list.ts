@@ -1,27 +1,48 @@
 import { useSession } from "next-auth/react";
-import { useMemo } from "react";
+import { useState } from "react";
+import { useIssueListData } from "~/hooks/use-issue-counts";
+import { issueListEntries } from "~/lib/issues/issue-clients";
 import {
 	type PinnedList,
-	type PinnedListEntry,
+	pinnedListKey,
 	pinnedListLabel,
+	pinnedListPosition,
 	resolvePinnedListEntries,
 } from "~/lib/pinned-list";
 import { api } from "~/trpc/react";
 
-/**
- * The list a user has pinned to walk through client by client, plus its
- * resolved, ordered entries. Pinning is set from the dashboard
- * (`Dashboard.tsx`); the prev/next bar on a client page (`PinnedListNav.tsx`)
- * reads it here.
- */
-export function usePinnedList() {
-	const { data: session } = useSession();
+/** Which list the user has pinned, and the actions to change it. */
+export function usePinnedListChoice() {
 	const utils = api.useUtils();
 
-	const { data: pinned, isLoading } = api.users.getPinnedList.useQuery(
-		undefined,
-		{ refetchOnMount: "always" },
-	);
+	const { data: pinned } = api.users.getPinnedList.useQuery(undefined, {
+		refetchOnMount: "always",
+	});
+	const setPinnedList = api.users.setPinnedList.useMutation({
+		onSuccess: () => utils.users.getPinnedList.invalidate(),
+	});
+	const clearPinnedList = api.users.clearPinnedList.useMutation({
+		onSuccess: () => utils.users.getPinnedList.invalidate(),
+	});
+
+	return {
+		pinned: pinned ?? null,
+		isPinned: (candidate: PinnedList) =>
+			!!pinned && pinnedListKey(pinned) === pinnedListKey(candidate),
+		setPinned: (list: PinnedList) => setPinnedList.mutate(list),
+		clearPinned: () => clearPinnedList.mutate(),
+	};
+}
+
+/**
+ * The pinned list plus its resolved, ordered entries, for the prev/next bar on
+ * a client page (`PinnedListNav.tsx`). Loads the data behind the pinned list,
+ * so a pin button should use `usePinnedListChoice` instead.
+ */
+function usePinnedList() {
+	const { data: session } = useSession();
+	const utils = api.useUtils();
+	const { pinned, clearPinned } = usePinnedListChoice();
 
 	const isSection = pinned?.kind === "dashboardSection";
 	const isAdminReview = pinned?.kind === "adminReview";
@@ -41,45 +62,32 @@ export function usePinnedList() {
 		refetchOnMount: "always",
 	});
 
-	const setPinnedList = api.users.setPinnedList.useMutation({
-		onSuccess: () => utils.users.getPinnedList.invalidate(),
-	});
-	const clearPinnedList = api.users.clearPinnedList.useMutation({
-		onSuccess: () => utils.users.getPinnedList.invalidate(),
-	});
 	const updateListFilters = api.users.updateListFilters.useMutation({
 		onSuccess: () => utils.users.getListFilters.invalidate(),
 	});
 
+	const issueData = useIssueListData(
+		(id) => pinned?.kind === "issueList" && pinned.id === id,
+	);
+
 	const adminFilters = listFilters?.adminReview ?? [];
 
-	const entries = useMemo<PinnedListEntry[]>(() => {
-		if (!pinned) return [];
-		return resolvePinnedListEntries(pinned, {
-			dashboardSections: dashboardData?.sections,
-			adminClients: adminClients ?? undefined,
-			adminFilters: listFilters?.adminReview,
-			userEmail: session?.user?.email,
-		});
-	}, [pinned, dashboardData, adminClients, listFilters, session]);
+	const entries = !pinned
+		? []
+		: pinned.kind === "issueList"
+			? issueListEntries(pinned.id, issueData)
+			: resolvePinnedListEntries(pinned, {
+					dashboardSections: dashboardData?.sections,
+					adminClients: adminClients ?? undefined,
+					adminFilters: listFilters?.adminReview,
+					userEmail: session?.user?.email,
+				});
 
 	return {
-		pinned: pinned ?? null,
+		pinned,
 		label: pinned ? pinnedListLabel(pinned) : null,
 		entries,
-		isLoading,
-		isPinned: (candidate: PinnedList) => {
-			if (!pinned || pinned.kind !== candidate.kind) return false;
-			if (
-				pinned.kind === "dashboardSection" &&
-				candidate.kind === "dashboardSection"
-			) {
-				return pinned.title === candidate.title;
-			}
-			return true;
-		},
-		setPinned: (list: PinnedList) => setPinnedList.mutate(list),
-		clearPinned: () => clearPinnedList.mutate(),
+		clearPinned,
 		adminFilters,
 		setAdminFilter: (key: "mine" | "waiting", on: boolean) => {
 			const next = on
@@ -104,8 +112,18 @@ export function usePinnedListNav(currentHash: string) {
 		clearAdminFilters,
 	} = usePinnedList();
 
-	const index = entries.findIndex((e) => e.hash === currentHash);
-	const onList = index !== -1;
+	// Where this client was last seen in the list, kept so the walk can continue
+	// after they leave it.
+	const spot = pinned ? `${pinnedListKey(pinned)}:${currentHash}` : null;
+	const [lastSeen, setLastSeen] = useState({ spot, index: -1 });
+	const { index, onList, prev, next } = pinnedListPosition(
+		entries,
+		currentHash,
+		lastSeen.spot === spot && lastSeen.index !== -1 ? lastSeen.index : null,
+	);
+	if (onList && (lastSeen.spot !== spot || lastSeen.index !== index)) {
+		setLastSeen({ spot, index });
+	}
 
 	return {
 		pinned,
@@ -114,8 +132,8 @@ export function usePinnedListNav(currentHash: string) {
 		onList,
 		index,
 		total: entries.length,
-		prev: onList && index > 0 ? entries[index - 1] : null,
-		next: onList && index < entries.length - 1 ? entries[index + 1] : null,
+		prev,
+		next,
 		clearPinned,
 		adminFilters,
 		setAdminFilter,

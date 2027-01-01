@@ -27,6 +27,7 @@ export interface IssueListData {
 	notInTA?: Clients["getNotInTAErrors"];
 	dropList?: Clients["getDropList"];
 	notesOnly?: Clients["getNotesOnlyClients"];
+	mergeSuggestions?: Clients["getMergeSuggestions"];
 	noDriveIds?: Clients["getNoDriveIdErrors"];
 	possiblePrivatePay?: Clients["getPossiblePrivatePay"];
 	unreviewedRecords?: Clients["getUnreviewedRecords"];
@@ -35,6 +36,7 @@ export interface IssueListData {
 	specialAccommodations?: Clients["getSpecialAccommodations"];
 	ddsRequests?: Clients["getDdsRequests"];
 	medicaidNotFound?: Clients["getMedicaidNotFound"];
+	medicaidIneligible?: Clients["getMedicaidIneligible"];
 	duplicateFolders?: RouterOutputs["google"]["findDuplicates"];
 	duplicateLinks?: RouterOutputs["questionnaires"]["getDuplicateLinks"];
 	duplicateNames?: Clients["getDuplicateNames"];

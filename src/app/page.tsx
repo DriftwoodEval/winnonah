@@ -12,7 +12,10 @@ export const metadata: Metadata = {
 export default async function Home() {
 	// Start the widget layout fetch on the server so the grid doesn't wait for
 	// the browser to ask. Signed-out visitors get the login prompt instead.
-	if (await auth()) void api.users.getHomeWidgets.prefetch();
+	if (await auth()) {
+		void api.users.getHomeWidgets.prefetch();
+		void api.users.getHomePages.prefetch();
+	}
 
 	return (
 		<Guard>

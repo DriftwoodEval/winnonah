@@ -335,6 +335,25 @@ export const FIXTURES: Fixtures = {
 	"evaluatorDashboard.getAppointments": evaluatorDashboardAppointments,
 	"users.getHeaderPreferences": { desktop: [], mobile: [] },
 	"users.getHomeWidgets": null,
+	"users.getHomePages": [
+		{
+			id: "evaluations",
+			name: "Evaluations",
+			widgets: [
+				{ id: "day-ahead-mine", cols: 2, rows: 2 },
+				{ id: "missing-appointments", cols: 2, rows: 2 },
+				{ id: "expiring-pa-no-eval", cols: 2, rows: 2 },
+			],
+		},
+		{
+			id: "billing",
+			name: "Billing",
+			widgets: [
+				{ id: "rs-billing", cols: 2, rows: 2 },
+				{ id: "notes-only", cols: 2, rows: 2 },
+			],
+		},
+	],
 	"users.getRecentClients": [],
 	"users.getAll": USERS_WITH_REVIEW,
 	"workSummary.getSummary": summary,

@@ -1,12 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import {
-	DEFAULT_HOME_WIDGETS,
-	HOME_WIDGET_DEFS,
-	type WidgetConfig,
-} from "~/lib/layout/home-widgets";
-import { api } from "~/trpc/react";
+import { EmptyState } from "@components/shared/EmptyState";
+import { useHomePages } from "~/hooks/use-home-pages";
+import { HOME_WIDGET_DEFS } from "~/lib/layout/home-widgets";
 import { CalendarViewWidget } from "./CalendarViewWidget";
 import {
 	MyInsuranceClientsWidget,
@@ -19,48 +15,42 @@ import { MyDayWidget, WhosInWidget } from "./DayAheadWidgets";
 import { GreeterScheduleWidget } from "./GreeterScheduleWidget";
 import { GridWidgetCell } from "./GridWidgetCell";
 import { HomeCustomizer } from "./HomeCustomizer";
+import { HomePageTabs } from "./HomePageTabs";
 import { IssueWidgetById } from "./IssueWidgetById";
 import { ReportsSectionWidget } from "./ReportsSectionWidget";
 import { RunSummaryWidget } from "./RunSummaryWidget";
 
 export function HomePageContent() {
-	const utils = api.useUtils();
-	const { data: savedWidgets, isLoading } = api.users.getHomeWidgets.useQuery();
-	const { mutate: saveWidgets } = api.users.updateHomeWidgets.useMutation({
-		onSuccess: () => {
-			utils.users.getHomeWidgets.invalidate();
-		},
-	});
+	const homePages = useHomePages();
+	const { pages, activePage, isLoading } = homePages;
 
-	const [widgets, setWidgets] = useState<WidgetConfig[] | null>(null);
+	// Don't render until we know what the user's config is, to avoid a flash of the default layout
+	if (isLoading) return null;
 
-	useEffect(() => {
-		if (!isLoading && widgets === null) {
-			setWidgets(savedWidgets ?? DEFAULT_HOME_WIDGETS);
-		}
-	}, [isLoading, savedWidgets, widgets]);
-
-	const handleChange = useCallback(
-		(next: WidgetConfig[]) => {
-			setWidgets(next);
-			saveWidgets({ widgets: next });
-		},
-		[saveWidgets],
-	);
-
-	// Don't render until we know what the user's config is — avoids a flash of the default layout
-	if (isLoading && widgets === null) return null;
-
-	const activeWidgets = widgets ?? DEFAULT_HOME_WIDGETS;
+	const hasTabs = pages.length > 1;
 
 	return (
-		<div className="relative h-full w-full overflow-hidden">
+		<div
+			className="relative flex h-full w-full flex-col overflow-hidden [--home-tabs-height:0rem] data-tabs:[--home-tabs-height:3rem] max-md:data-tabs:[--home-tabs-height:3.75rem]"
+			data-tabs={hasTabs || undefined}
+		>
 			<div className="fixed right-4 bottom-4 z-40 shadow-md">
-				<HomeCustomizer onChange={handleChange} widgets={activeWidgets} />
+				<HomeCustomizer homePages={homePages} />
 			</div>
-			<div className="h-full overflow-auto">
+			{hasTabs && (
+				<div className="flex h-(--home-tabs-height) shrink-0 items-end px-4">
+					<HomePageTabs homePages={homePages} />
+				</div>
+			)}
+			<div className="min-h-0 flex-1 overflow-auto">
+				{activePage.widgets.length === 0 && (
+					<EmptyState
+						description="Add some with the settings button in the bottom right corner."
+						title="No widgets on this page"
+					/>
+				)}
 				<div className="grid grid-cols-1 gap-4 p-4 pb-20 sm:grid-flow-dense sm:grid-cols-4">
-					{activeWidgets.map((w) => {
+					{activePage.widgets.map((w) => {
 						const def = HOME_WIDGET_DEFS.find((d) => d.id === w.id);
 						return (
 							<GridWidgetCell
