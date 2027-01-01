@@ -3,7 +3,6 @@ import { z } from "zod";
 import { fetchWithCache, invalidateCache } from "~/lib/cache";
 import { additionalInsuranceAppointmentsSchema } from "~/lib/validations/config";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
-import { CACHE_KEY_MISSING_APPOINTMENTS } from "~/server/api/routers/clients/clientCacheKeys";
 import { CACHE_KEY_ALL_EVALUATORS } from "~/server/api/routers/scheduling/evaluator";
 import {
 	createTRPCRouter,
@@ -121,7 +120,6 @@ export const insuranceRouter = createTRPCRouter({
 			await invalidateCache(
 				ctx,
 				CACHE_KEY_ALL_INSURANCES,
-				CACHE_KEY_MISSING_APPOINTMENTS,
 				CACHE_KEY_ALL_EVALUATORS,
 			);
 			return result;
@@ -205,7 +203,6 @@ export const insuranceRouter = createTRPCRouter({
 			await invalidateCache(
 				ctx,
 				CACHE_KEY_ALL_INSURANCES,
-				CACHE_KEY_MISSING_APPOINTMENTS,
 				CACHE_KEY_ALL_EVALUATORS,
 			);
 		}),
@@ -233,7 +230,6 @@ export const insuranceRouter = createTRPCRouter({
 			await invalidateCache(
 				ctx,
 				CACHE_KEY_ALL_INSURANCES,
-				CACHE_KEY_MISSING_APPOINTMENTS,
 				CACHE_KEY_ALL_EVALUATORS,
 			);
 		}),

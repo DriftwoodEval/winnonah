@@ -1599,7 +1599,7 @@ export function IssuesList() {
 				{missingAppointments && missingAppointments.length !== 0 && (
 					<IssueList
 						clients={missingAppointments}
-						description="Clients with fewer scheduled appointments than the insurance calculation requires."
+						description="Clients with fewer appointments than the insurance calculation requires, starting the day after their evaluation."
 						listId="missingAppointments"
 					/>
 				)}
