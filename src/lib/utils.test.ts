@@ -20,6 +20,7 @@ import {
 	getReminderColorClass,
 	getStatusColorClass,
 	hasPermission,
+	isBeforeBusinessToday,
 	isNotesOnlyClientId,
 	localDateToDateOnly,
 	mapInsuranceToShortNames,
@@ -443,6 +444,24 @@ describe("formatInBusinessTime", () => {
 		expect(formatInBusinessTime("2026-07-15T13:00:00Z", "h:mm a")).toBe(
 			"9:00 AM",
 		);
+	});
+});
+
+describe("isBeforeBusinessToday", () => {
+	// 2:00 PM on 1/5 in New York.
+	const appointment = new Date("2027-01-05T19:00:00Z");
+
+	it.each([
+		["the day before", "2027-01-04T19:00:00Z", false],
+		["later the same day", "2027-01-05T22:00:00Z", false],
+		[
+			"the same evening, already the next day in UTC",
+			"2027-01-06T04:59:00Z",
+			false,
+		],
+		["midnight the next day", "2027-01-06T05:00:00Z", true],
+	])("%s", (_label, now, expected) => {
+		expect(isBeforeBusinessToday(appointment, new Date(now))).toBe(expected);
 	});
 });
 

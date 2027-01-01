@@ -254,7 +254,7 @@ function MissingAppointmentsWidget() {
 	return (
 		<SimpleIssueWidget
 			clients={data}
-			description="Clients with fewer scheduled appointments than the insurance calculation requires."
+			description="Clients with fewer appointments than the insurance calculation requires, starting the day after their evaluation."
 			isError={isError}
 			isLoading={isLoading}
 			listId="missingAppointments"

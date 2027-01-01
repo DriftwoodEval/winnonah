@@ -41,7 +41,6 @@ import {
 import { formatInBusinessTime, localDateToDateOnly } from "~/lib/utils";
 import { lenientPythonConfigSchema } from "~/lib/validations/config";
 import { diffValues, setAuditDetail } from "~/server/api/audit";
-import { CACHE_KEY_MISSING_APPOINTMENTS } from "~/server/api/routers/clients/clientCacheKeys";
 import {
 	assertPermission,
 	type Context,
@@ -1100,8 +1099,6 @@ export const questionnaireRouter = createTRPCRouter({
 				status: input.status,
 			});
 
-			await invalidateCache(ctx, CACHE_KEY_MISSING_APPOINTMENTS);
-
 			if (input.status === "COMPLETED" || input.status === "EXTERNAL") {
 				await checkAndUpdateQsBatteryStatus(ctx, input.clientId);
 			}
@@ -1254,7 +1251,6 @@ export const questionnaireRouter = createTRPCRouter({
 					);
 			}
 
-			await invalidateCache(ctx, CACHE_KEY_MISSING_APPOINTMENTS);
 			return {
 				success: true,
 			};
@@ -1548,7 +1544,6 @@ export const questionnaireRouter = createTRPCRouter({
 					addedDate: localDateToDateOnly(new Date()),
 					appointmentId: input.appointmentId,
 				});
-			await invalidateCache(ctx, CACHE_KEY_MISSING_APPOINTMENTS);
 		}),
 
 	updateInPersonAssessmentStatus: permissionProcedure(

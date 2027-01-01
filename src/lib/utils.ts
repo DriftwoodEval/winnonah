@@ -702,6 +702,17 @@ export const formatShortInstantDate = (
 ): string => formatInBusinessTime(date, "M/d/yy", fallback);
 
 /**
+ * Whether a true-instant value falls on a business-local calendar day before
+ * today, so something that happened earlier today does not count as past.
+ */
+export const isBeforeBusinessToday = (
+	date: Date,
+	now: Date = new Date(),
+): boolean =>
+	formatInBusinessTime(date, "yyyy-MM-dd") <
+	formatInBusinessTime(now, "yyyy-MM-dd");
+
+/**
  * Convert a Date whose local getters (getHours, getDate, etc.) represent
  * business-local wall-clock time, e.g. one produced by a date/time picker or
  * by `toBusinessZonedTime`, into the true UTC instant it refers to. Inverse

@@ -11,6 +11,7 @@ import {
 	isNull,
 	lt,
 	lte,
+	min,
 	not,
 	sql,
 } from "drizzle-orm";
@@ -24,6 +25,7 @@ import {
 	getInsuranceMismatchSignature,
 	getInsuranceShortNamesList,
 	getMedicaidInsuranceShortName,
+	isBeforeBusinessToday,
 	isPolicyActive,
 	localDateToDateOnly,
 } from "~/lib/utils";
@@ -171,6 +173,7 @@ export async function getUnconfirmedCharterSchoolList(db: Context["db"]) {
 /**
  * Clients whose insurance allows additional appointments (96130/96136/96137)
  * beyond the base evaluation, but don't have enough of them scheduled yet.
+ * A client is listed starting the day after their evaluation appointment.
  * Mirrors the /issues page's "Appointments to be Created" list (client.ts's
  * getMissingAppointments).
  */
@@ -237,6 +240,7 @@ export async function getMissingAppointmentsList(
 			clientId: appointments.clientId,
 			cpt: appointments.cpt,
 			cptCount: count(),
+			firstStartTime: min(appointments.startTime),
 		})
 		.from(appointments)
 		.where(
@@ -251,7 +255,14 @@ export async function getMissingAppointmentsList(
 	const count96136ByClient = new Map<number, number>();
 	const has9613637ByClient = new Set<number>();
 	const count96130ByClient = new Map<number, number>();
+	const firstTestingStartByClient = new Map<number, Date>();
 	for (const row of apptCptRows) {
+		if ((row.cpt === "96136" || row.cpt === "96137") && row.firstStartTime) {
+			const known = firstTestingStartByClient.get(row.clientId);
+			if (!known || row.firstStartTime < known) {
+				firstTestingStartByClient.set(row.clientId, row.firstStartTime);
+			}
+		}
 		if (row.cpt === "96136") {
 			count96136ByClient.set(row.clientId, row.cptCount);
 			has9613637ByClient.add(row.clientId);
@@ -261,6 +272,8 @@ export async function getMissingAppointmentsList(
 			count96130ByClient.set(row.clientId, row.cptCount);
 		}
 	}
+
+	const evalStartByClient = await getMostRecentEvalStartTimes(db, clientIds);
 
 	const result: ClientWithIssueInfo[] = [];
 	for (const client of relevantClients) {
@@ -307,6 +320,13 @@ export async function getMissingAppointmentsList(
 		const has9613637WithoutReview =
 			has9613637ByClient.has(client.id) && !has96130;
 		if (!hasExactlyOne96136 && !has9613637WithoutReview) continue;
+
+		// An evaluation that never matched a calendar event has no EVAL/DAEVAL
+		// type, so fall back to the client's first 96136/96137 appointment.
+		const evalStart =
+			evalStartByClient.get(client.id) ??
+			firstTestingStartByClient.get(client.id);
+		if (!evalStart || !isBeforeBusinessToday(evalStart)) continue;
 
 		result.push({
 			...client,

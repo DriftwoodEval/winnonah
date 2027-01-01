@@ -35,7 +35,6 @@ import {
 } from "~/lib/utils";
 import {
 	CACHE_KEY_DROP_LIST,
-	CACHE_KEY_MISSING_APPOINTMENTS,
 	CACHE_KEY_POSSIBLE_PRIVATE_PAY,
 } from "~/server/api/routers/clients/clientCacheKeys";
 import { isNotesOnly } from "~/server/api/routers/clients/clientHelpers";
@@ -508,11 +507,8 @@ export const clientQueuesRouter = createTRPCRouter({
 	getMissingAppointments: permissionProcedure(
 		"issues:missing-appointments",
 	).query(async ({ ctx }) => {
-		return fetchWithCache(
-			ctx,
-			CACHE_KEY_MISSING_APPOINTMENTS,
-			() => getMissingAppointmentsList(ctx.db),
-			6 * 60 * 1000, // 6 hours
+		return fetchIssueList(ctx, "getMissingAppointments", () =>
+			getMissingAppointmentsList(ctx.db),
 		);
 	}),
 

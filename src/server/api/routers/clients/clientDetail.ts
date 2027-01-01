@@ -1,7 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, count, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
-import { invalidateCache } from "~/lib/cache";
 import type { ClientCardSummary } from "~/lib/clients/client-card";
 import { isDropListFailure } from "~/lib/failures";
 import {
@@ -11,7 +10,6 @@ import {
 } from "~/lib/referral-history";
 import { getOfficeDistanceMiles, isBabyNetInsurance } from "~/lib/utils";
 import { setAuditDetail } from "~/server/api/audit";
-import { CACHE_KEY_MISSING_APPOINTMENTS } from "~/server/api/routers/clients/clientCacheKeys";
 import {
 	computeAndStoreAssessmentSnapshot,
 	getPriorityInfo,
@@ -454,7 +452,6 @@ export const clientDetailRouter = createTRPCRouter({
 				before: before?.assessmentData ?? null,
 				after: snapshot,
 			});
-			await invalidateCache(ctx, CACHE_KEY_MISSING_APPOINTMENTS);
 			return snapshot;
 		}),
 });
