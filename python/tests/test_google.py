@@ -4,11 +4,15 @@ from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
+import pytest
+from googleapiclient.errors import HttpError
 
 from utils.google import (
     _compute_age,
     _find_client_info_file,
     _patch_info_lines,
+    _process_folders_queued,
+    _relink_tagged_folders,
     _sync_client_info_file,
     build_client_lookup,
     classify_review_color,
@@ -426,3 +430,86 @@ class TestGetPunchlistReviewColors:
             "utils.google.get_sheets_service", return_value=_mock_grid_service(rows)
         ):
             assert get_punchlist_review_colors("MCS Review Needed") == {}
+
+
+class TestRelinkTaggedFolders:
+    def _relink(self, folders, drive_ids):
+        service = MagicMock()
+        service.files.return_value.list.return_value.execute.return_value = {
+            "files": folders
+        }
+        df_clients = pd.DataFrame(
+            {"CLIENT_ID": [1234567, 7654321], "DRIVE_ID": drive_ids}
+        )
+        connection = MagicMock()
+        relinked = _relink_tagged_folders(service, df_clients, connection)
+        cursor = connection.cursor.return_value.__enter__.return_value
+        return relinked, [call.args[1] for call in cursor.execute.call_args_list]
+
+    def test_links_client_to_folder_named_with_their_id(self):
+        relinked, updates = self._relink(
+            [{"id": "f1", "name": "20270114 Testman Testson [1234567] MOVE TO 001"}],
+            [None, None],
+        )
+        assert relinked == {1234567}
+        assert updates == [("f1", 1234567)]
+
+    @pytest.mark.parametrize(
+        ("folders", "drive_ids"),
+        [
+            pytest.param(
+                [
+                    {"id": "f1", "name": "Testman Testson [1234567]"},
+                    {"id": "f2", "name": "Testman T [1234567]"},
+                ],
+                [None, None],
+                id="several folders for the client",
+            ),
+            pytest.param(
+                [{"id": "f1", "name": "Testman Testson [1234567]"}],
+                [None, "f1"],
+                id="folder linked to another client",
+            ),
+            pytest.param(
+                [{"id": "f1", "name": "Testman Testson [1234567]"}],
+                ["other", None],
+                id="client already linked",
+            ),
+            pytest.param(
+                [{"id": "f1", "name": "Testman Testson [1234567]"}],
+                ["N/A", None],
+                id="client marked N/A",
+            ),
+        ],
+    )
+    def test_leaves_client_alone(self, folders, drive_ids):
+        assert self._relink(folders, drive_ids) == (set(), [])
+
+
+@pytest.mark.parametrize(
+    "error", [TimeoutError("timed out"), HttpError(MagicMock(status=404), b"")]
+)
+def test_folder_scan_continues_past_a_folder_it_cannot_read(error):
+    service = MagicMock()
+    service.files.return_value.list.return_value.execute.side_effect = [
+        {"files": [{"id": "bad", "name": "A"}, {"id": "good", "name": "B"}]},
+        error,
+        {"files": [{"id": "f1", "name": "Testman Testson"}]},
+        {"files": []},
+    ]
+    lookup = build_client_lookup(
+        pd.DataFrame(
+            [
+                {
+                    "CLIENT_ID": 1234567,
+                    "FIRSTNAME": "Testman",
+                    "LASTNAME": "Testson",
+                    "PREFERRED_NAME": None,
+                }
+            ]
+        )
+    )
+    _process_folders_queued(service, "base", lookup, MagicMock())
+    service.files.return_value.update.assert_called_once_with(
+        fileId="f1", body={"name": "Testman Testson [1234567]"}
+    )

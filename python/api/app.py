@@ -74,6 +74,7 @@ from utils.google import (
     create_all_day_event,
     create_placeholder_event,
     delete_calendar_event,
+    find_folders_by_client_id,
     get_gcal_event,
     get_gmail_message,
     google_authenticate,
@@ -416,51 +417,7 @@ def find_duplicates(
 
 
 def _find_duplicates(drive_service):
-    query = "mimeType = 'application/vnd.google-apps.folder' and name contains '[' and trashed = false"
-    duplicates_map = {}
-    page_token = None
-
-    while True:
-        response = (
-            drive_service.files()
-            .list(
-                q=query,
-                pageSize=1000,
-                pageToken=page_token,
-                fields="nextPageToken, files(id, name, webViewLink)",
-                supportsAllDrives=True,
-                includeItemsFromAllDrives=True,
-            )
-            .execute()
-        )
-
-        files = response.get("files", [])
-        id_regex = r"\[(\d+)\]"
-
-        for file in files:
-            name = file.get("name")
-            file_id = file.get("id")
-            if not name or not file_id:
-                continue
-
-            match = re.search(id_regex, name)
-            if match:
-                client_id = match.group(1)
-
-                folder_data = {
-                    "id": file_id,
-                    "name": name,
-                    "url": file.get("webViewLink"),
-                }
-
-                if client_id in duplicates_map:
-                    duplicates_map[client_id].append(folder_data)
-                else:
-                    duplicates_map[client_id] = [folder_data]
-
-        page_token = response.get("nextPageToken")
-        if not page_token:
-            break
+    duplicates_map = find_folders_by_client_id(drive_service)
 
     # Filter for only those with more than 1 folder
     duplicate_client_ids = [
