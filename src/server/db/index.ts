@@ -27,6 +27,11 @@ const conn =
 		// Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date
 		// objects, since date-only columns have no timezone to convert.
 		dateStrings: ["DATE"],
+		// MySQL forgets past logins when it restarts or privileges are flushed
+		// (failover.sh does this). The next login then needs the server's public
+		// key, which mysql2 refuses to fetch without TLS unless this is set.
+		// The app reaches MySQL over Docker's private network on the same host.
+		allowPublicKeyRetrieval: true,
 	});
 if (env.NODE_ENV !== "production") globalForDb.conn = conn;
 
