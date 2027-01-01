@@ -31,9 +31,10 @@ While everything is healthy:
 1. The primary serves the website and runs all the background jobs (imports, reminders, faxes, and so on).
 2. Every change to the primary's database is streamed to the standby within seconds. This is called replication.
 3. The standby's database is kept **read-only**. It accepts the incoming stream of changes but refuses any other writes, which guarantees the two copies cannot silently drift apart.
-4. Once an hour, the primary copies its Google login token to the standby, so that if the standby ever has to send email or touch Google Drive, its credentials are already fresh.
-5. Every time a new version is built, the standby downloads the new web app and Python sidecar images too, so they are ready to go the moment a failover starts it up. This never starts or restarts anything on the standby: it only downloads the new version in the background.
-6. The Cloudflare monitor pings `emr.driftwoodeval.com/api/health` every minute and expects a quick "ok".
+4. The standby checks every minute that the primary's changes are really arriving. If it has not caught up for 10 minutes, it posts a Slack alert, repeated every 6 hours until it recovers. **Treat this alert as urgent:** until it is fixed, a failover would serve outdated data. The usual cause is a full disk on the standby.
+5. Once an hour, the primary copies its Google login token to the standby, so that if the standby ever has to send email or touch Google Drive, its credentials are already fresh.
+6. Every time a new version is built, the standby downloads the new web app and Python sidecar images too, so they are ready to go the moment a failover starts it up. This never starts or restarts anything on the standby: it only downloads the new version in the background.
+7. The Cloudflare monitor pings `emr.driftwoodeval.com/api/health` every minute and expects a quick "ok".
 
 ## How a failure is detected
 
@@ -86,17 +87,25 @@ What the failback script does, running on the primary:
 2. **Check free space on the standby.** If the standby's disk is nearly full, the script stops here, before changing anything, and says in Slack how much space is needed. Running `docker image prune` on the standby removes old app images and is the usual fix.
 3. **Stop the fencing loop** on the standby, so it does not tear down the services the script is about to start.
 4. **Bring the primary's database back up** (along with the monitoring tools), and confirm it is healthy. If it is not, the script stops here.
-5. **Copy the standby's data onto the primary.** The script takes a full dump of the standby's database and loads it onto the primary, replacing the primary's stale pre-failure data wholesale. A timestamped copy of that dump is also kept on the standby as a backup. A full copy is used rather than "let the primary catch up live" because it is impossible to get a false "all caught up" reading from a full copy.
-6. **Switch the tunnel over.** The standby's web app, tunnel, Python jobs, and Kimai are stopped. Kimai's data and plugin files are copied from the standby back to the primary, since the standby has the newest copy. Then the primary's web app, tunnel, web server, and Kimai are started. The site is now served from the primary again once the script confirms the web app and Kimai answer (Slack says which one is not, if either is stuck).
-7. **Restart the primary's background jobs.**
-8. **Re-establish replication**, this time primary to standby again, so the standby goes back to being a live read-only copy, ready for next time.
-9. **Clear the failover flags** on both machines and tell the monitor "failback complete". The monitor returns its state to "normal" and resumes its once-a-minute health checks.
-10. **Re-enable automatic updates** (Watchtower) on the primary.
-11. **Email.** A "Failback complete" email is sent to the technical contacts.
+5. **Check that nothing would be lost.** If the primary holds changes the standby never received, the script stops before overwriting anything. See [If failback refuses to run](#if-failback-refuses-to-run).
+6. **Copy the standby's data onto the primary.** The script takes a full dump of the standby's database and loads it onto the primary, replacing the primary's stale pre-failure data wholesale. A timestamped copy of that dump is also kept on the standby as a backup. A full copy is used rather than "let the primary catch up live" because it is impossible to get a false "all caught up" reading from a full copy.
+7. **Switch the tunnel over.** The standby's web app, tunnel, Python jobs, and Kimai are stopped. Kimai's data and plugin files are copied from the standby back to the primary, since the standby has the newest copy. Then the primary's web app, tunnel, web server, and Kimai are started. The site is now served from the primary again once the script confirms the web app and Kimai answer (Slack says which one is not, if either is stuck).
+8. **Restart the primary's background jobs.**
+9. **Re-establish replication**, this time primary to standby again, so the standby goes back to being a live read-only copy, ready for next time.
+10. **Clear the failover flags** on both machines and tell the monitor "failback complete". The monitor returns its state to "normal" and resumes its once-a-minute health checks.
+11. **Re-enable automatic updates** (Watchtower) on the primary.
+12. **Email.** A "Failback complete" email is sent to the technical contacts.
 
 A final Slack message confirms the primary is live and the system is back to normal. The yellow banner disappears.
 
 If any step fails partway through, Slack gets an alert saying the failback script failed and naming which line, and the script itself stops right there instead of continuing on to later steps. Whoever is running it should check the primary manually before trying again.
+
+### If failback refuses to run
+
+Failback replaces the primary's database with the standby's. If the primary has changes the standby never received, those would be erased, so the script stops and says how many there are and when each server was last active. The standby keeps serving the site.
+
+- **A handful of changes, and both servers were active until about the time of the failover:** these are usually the last few seconds before the primary went down. If they are safe to lose, run `failover/failback.sh --discard-primary-data`.
+- **Many changes, or the standby's last activity before the failover is much older:** replication had stopped and the standby is serving outdated data. Do not use `--discard-primary-data`, and do not run `mysql-replication-init.sh` yet, because it erases whatever was entered on the standby. Stop the site on the standby, back up both databases, move anything entered on the standby over to the primary, and only then bring the primary back and rebuild the standby.
 
 ## Where to look
 
@@ -136,6 +145,7 @@ Some services (the web app slots, Kimai) are gated behind the `web` compose prof
 
 - `worker/index.js` plus `worker/wrangler.toml`: the Cloudflare monitor.
 - `failover/standby-poll.sh`: runs every minute on the standby via cron, checks the monitor, launches the takeover when told to.
+- `failover/check-replication.sh`: called by `standby-poll.sh` while the primary is serving. Alerts Slack when the standby's database stops keeping up.
 - `failover/failover.sh`: the takeover script, run on the standby.
 - `failover/failback.sh`: the return-to-normal script, run by hand on the primary.
 - `failover/mysql-replication-init.sh`: sets up (or resets) database replication. Run from the primary. Used for first-time setup and again at the end of every failback.
